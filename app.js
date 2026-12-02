@@ -117,7 +117,7 @@
   }
 
   /* ---------------- root ---------------- */
-  const readOnboard = () => { if (location.hash === '#onboarding') return true; try { return !localStorage.getItem('dentflow-onboarded'); } catch (e) { return true; } };
+  const readOnboard = () => { if (location.hash === '#onboarding') return true; try { return !localStorage.getItem('dentflow-onboarded-v3'); } catch (e) { return true; } };
   const readOut = () => { try { return localStorage.getItem('dentflow-signed-out') === '1'; } catch (e) { return false; } };
   const readMode = () => { try { return localStorage.getItem('dentflow-mode') || 'auto'; } catch (e) { return 'auto'; } };
   function Root() {
@@ -132,7 +132,7 @@
     const close = useCallback(() => setOverlay(null), []);
     useEffect(() => { const k = (e) => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); open('search'); } }; window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k); }, [open]);
     const replay = useCallback(() => { setOverlay(null); setMenu(false); setOnboard(true); }, []);
-    const finish = useCallback((name) => { try { localStorage.setItem('dentflow-onboarded', '1'); } catch (e) {} setOnboard(false); go('overview'); st.toast(name ? `Welcome to DentFlow, ${name}! Flow AI is in the top bar if you need it.` : 'Welcome to DentFlow!', { ms: 6000 }); }, [go, st.toast]);
+    const finish = useCallback((name) => { try { localStorage.setItem('dentflow-onboarded-v3', '1'); } catch (e) {} setOnboard(false); go('overview'); st.toast(name ? `Welcome to DentFlow, ${name}! Flow AI is in the top bar if you need it.` : 'Welcome to DentFlow!', { ms: 6000 }); }, [go, st.toast]);
     const logout = useCallback(() => { setOverlay(null); setMenu(false); try { localStorage.setItem('dentflow-signed-out', '1'); } catch (e) {} setOut(true); }, []);
     const signIn = useCallback(() => { try { localStorage.removeItem('dentflow-signed-out'); } catch (e) {} setOut(false); go('overview'); st.toast(`Welcome back, ${st.s.user.name.split(' ')[0]}!`); }, [go, st.toast, st.s.user.name]);
     const shell = useMemo(() => ({ mobile, route, go: (p, id) => { setOverlay(null); go(p, id); }, open, close, overlay, toast: st.toast, setMenu, replay, logout }), [mobile, route, go, open, close, overlay, st.toast, replay, logout]);

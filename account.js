@@ -5,18 +5,18 @@
 
   /* theme preference: System / Light / Dark, remembered in this browser */
   const applyTheme = (t) => { const r = document.documentElement; if (t === 'Light') r.setAttribute('data-theme', 'light'); else if (t === 'Dark') r.setAttribute('data-theme', 'dark'); else r.removeAttribute('data-theme'); };
-  const readTheme = () => { try { return localStorage.getItem('dentflow-theme') || 'System'; } catch (e) { return 'System'; } };
+  const readTheme = () => { try { return localStorage.getItem('dentflow-theme') || 'Light'; } catch (e) { return 'System'; } };
   applyTheme(readTheme());
 
   const css = `
 .auth { height: 100%; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: 16px; padding: 16px; }
-.auth-card { display: flex; flex-direction: column; justify-content: center; gap: 18px; padding: 48px clamp(24px, 6vw, 88px); border-radius: 28px; background: var(--surface); border: 1px solid var(--card-border); box-shadow: var(--shadow); }
+.auth-card { backdrop-filter: blur(20px); background: var(--glass-strong) !important; display: flex; flex-direction: column; justify-content: center; gap: 18px; padding: 48px clamp(24px, 6vw, 88px); border-radius: 28px; background: var(--surface); border: 1px solid var(--card-border); box-shadow: var(--shadow); }
 .auth-logo { display: flex; align-items: center; gap: 10px; font-size: 22px; font-weight: 700; letter-spacing: -.01em; margin-bottom: 18px; }
 .auth-logo i { display: grid; place-items: center; width: 38px; height: 38px; border-radius: 11px; background: var(--blue); color: var(--on-primary); }
-.auth-logo em { font-style: normal; color: var(--lime); }
-.auth-orb { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 14px; background: var(--accent-grad); color: #fff; box-shadow: 0 10px 24px rgba(255, 107, 44, .3); }
+.auth-logo em { font-style: normal; font-weight: 400; }
+.auth-orb { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 14px; background: #141519; color: var(--lime); box-shadow: 0 10px 24px rgba(20, 21, 25, .2); }
 .auth-card h1 { font-size: 34px; line-height: 1.1; font-weight: 700; letter-spacing: -.02em; }
-.auth-card h1 em { font-style: italic; font-family: Georgia, 'Times New Roman', serif; font-weight: 400; color: var(--lime); }
+.auth-card h1 em { font-style: normal; font-weight: 300; color: var(--muted); }
 .auth-card > p { color: var(--muted); font-size: 15px; margin-top: -8px; }
 .auth-google { display: flex; align-items: center; justify-content: center; gap: 10px; height: 50px; border-radius: 14px; border: 1px solid var(--border); background: var(--surface); font-weight: 700; }
 .auth-google:hover { border-color: var(--text); }
@@ -29,8 +29,8 @@
 .auth-go:disabled { opacity: .45; }
 .auth-err { color: var(--err); font-size: 13px; font-weight: 600; }
 .auth-art { position: relative; overflow: hidden; border-radius: 28px; display: grid; place-items: center;
-  background: radial-gradient(60% 55% at 70% 30%, #FFD9C2 0%, transparent 70%), radial-gradient(60% 60% at 20% 80%, #E3E6FF 0%, transparent 70%), linear-gradient(160deg, #FFF3EA 0%, #F6EFFF 100%); }
-.auth-art .big-orb { width: 120px; height: 120px; border-radius: 34px; display: grid; place-items: center; background: var(--accent-grad); color: #fff; box-shadow: 0 30px 60px rgba(255, 107, 44, .35); animation: authFloat 5s ease-in-out infinite; }
+  background: radial-gradient(60% 55% at 72% 28%, rgba(232, 245, 190, .95) 0%, transparent 70%), radial-gradient(60% 60% at 20% 80%, #E2E9F6 0%, transparent 70%), linear-gradient(160deg, #FFFFFF 0%, #EEF0F3 100%); border: 1px solid rgba(255, 255, 255, .95); }
+.auth-art .big-orb { width: 120px; height: 120px; border-radius: 34px; display: grid; place-items: center; background: #141519; color: var(--lime); box-shadow: 0 30px 60px rgba(20, 21, 25, .25); animation: authFloat 5s ease-in-out infinite; }
 .auth-art h2 { margin-top: 26px; font-size: 30px; font-weight: 700; letter-spacing: -.02em; color: #141416; text-align: center; }
 .auth-art p { margin-top: 6px; color: #55555D; text-align: center; }
 .auth-float { position: absolute; display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-radius: 16px; background: rgba(255, 255, 255, .86); backdrop-filter: blur(8px); box-shadow: 0 10px 30px rgba(20, 20, 30, .08); font-size: 13px; color: #141416; animation: authFloat 6s ease-in-out infinite; }
@@ -72,7 +72,7 @@
       ${!mobile && html`<div className="auth-art" aria-hidden="true">
         <div className="auth-float" style=${{ top: '16%', left: '12%' }}><i style=${{ background: '#E8EFFF', color: '#2256D6' }}><${Icon} name="users" size=${16} /></i><span><b>3 patients waiting</b><small>Avg wait 12 min</small></span></div>
         <div className="auth-float" style=${{ top: '22%', right: '10%', animationDelay: '1.2s' }}><i style=${{ background: '#DFF3E6', color: '#17663A' }}><${Icon} name="rupee" size=${16} /></i><span><b>₹4,800 collected</b><small>Today so far</small></span></div>
-        <div className="auth-float" style=${{ bottom: '20%', left: '14%', animationDelay: '.6s' }}><i style=${{ background: '#FFE9DE', color: '#E2531B' }}><${Icon} name="sparkles" size=${16} /></i><span><b>“Fill the 12:30 gap?”</b><small>Flow AI · needs your OK</small></span></div>
+        <div className="auth-float" style=${{ bottom: '20%', left: '14%', animationDelay: '.6s' }}><i style=${{ background: '#141519', color: '#D4EE5E' }}><${Icon} name="sparkles" size=${16} /></i><span><b>“Fill the 12:30 gap?”</b><small>Flow AI · needs your OK</small></span></div>
         <div style=${{ display: 'grid', placeItems: 'center' }}><span className="big-orb"><${Icon} name="sparkles" size=${52} /></span><h2>Your front desk, calmer.</h2><p>Queue, bookings and billing in one place.</p></div></div>`}
     </div>`;
   }
