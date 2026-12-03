@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Google Login Test</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet" />
+<style>
+  :root { --bg:#F2F2F0; --card:#FFFFFF; --text:#141416; --muted:#6E6E73; --line:#E6E6E3; --ok:#17663A; --ok-bg:#E6F4EA; --err:#B3261E; --err-bg:#FCEDEB; --lime:#D6FB00; }
+  * { box-sizing: border-box; margin: 0; }
+  body { min-height: 100vh; display: grid; place-items: center; padding: 16px; background: radial-gradient(60% 50% at 80% 10%, rgba(214,251,0,.18), transparent 70%), var(--bg); font-family: Manrope, system-ui, sans-serif; color: var(--text); }
+  .card { width: 100%; max-width: 420px; background: var(--card); border: 1px solid var(--line); border-radius: 24px; padding: 32px 28px; box-shadow: 0 20px 50px rgba(20,20,22,.08); display: flex; flex-direction: column; gap: 18px; }
+  .logo { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 20px; }
+  .logo i { width: 36px; height: 36px; border-radius: 11px; background: var(--text); color: var(--lime); display: grid; place-items: center; font-style: normal; }
+  .tag { align-self: flex-start; font-size: 12px; font-weight: 700; padding: 4px 10px; border-radius: 99px; background: #F0F0EE; color: var(--muted); }
+  h1 { font-size: 26px; letter-spacing: -.02em; }
+  p { color: var(--muted); font-size: 14px; line-height: 1.5; }
+  button { font: inherit; cursor: pointer; }
+  .google { display: flex; align-items: center; justify-content: center; gap: 10px; height: 52px; border-radius: 14px; border: 1px solid #D6D6D2; background: #fff; font-weight: 700; font-size: 15px; color: var(--text); transition: border-color .15s, transform .15s; }
+  .google:hover:not(:disabled) { border-color: var(--text); transform: translateY(-1px); }
+  .google:disabled { opacity: .6; cursor: progress; }
+  .out { height: 46px; border-radius: 14px; border: 0; background: var(--text); color: #fff; font-weight: 700; }
+  .msg { padding: 12px 14px; border-radius: 12px; font-size: 14px; font-weight: 600; line-height: 1.45; }
+  .msg.ok { background: var(--ok-bg); color: var(--ok); } .msg.err { background: var(--err-bg); color: var(--err); }
+  .user { display: flex; align-items: center; gap: 14px; padding: 14px; border: 1px solid var(--line); border-radius: 16px; }
+  .user img, .user .ph { width: 52px; height: 52px; border-radius: 50%; object-fit: cover; background: #EEE; display: grid; place-items: center; font-weight: 700; }
+  .user b { display: block; } .user small { color: var(--muted); font-size: 13px; }
+  dl { display: grid; grid-template-columns: auto 1fr; gap: 8px 14px; font-size: 13px; } dt { color: var(--muted); } dd { margin: 0; font-weight: 600; word-break: break-all; }
+  a { color: var(--text); font-weight: 700; font-size: 14px; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main class="card">
+  <div class="logo"><i>✦</i>Dentflow</div>
+  <span class="tag">Test page · Google sign-in</span>
+
+  <section id="signed-out">
+    <h1>Try Google login</h1>
+    <p style="margin:6px 0 18px">This page only checks that Google sign-in works with your Supabase project. It doesn’t change the app.</p>
+    <button class="google" id="go" type="button" style="width:100%">
+      <svg width="20" height="20" viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3l5.7-5.7C34 6 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.2-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3l5.7-5.7C34 6 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.2-.1-2.4-.4-3.5z"/></svg>
+      <span id="go-label">Continue with Google</span>
+    </button>
+  </section>
+
+  <section id="signed-in" hidden>
+    <div class="msg ok">✓ Google login works! You’re signed in.</div>
+    <div class="user" style="margin-top:14px"><span id="avatar"></span><div><b id="name"></b><small id="email"></small></div></div>
+    <dl style="margin-top:14px">
+      <dt>Provider</dt><dd id="provider"></dd>
+      <dt>User ID</dt><dd id="uid"></dd>
+      <dt>Clinic</dt><dd id="clinic">Checking…</dd>
+      <dt>Role</dt><dd id="role">Checking…</dd>
+    </dl>
+    <button class="out" id="out" type="button" style="width:100%;margin-top:18px">Sign out</button>
+  </section>
+
+  <div id="msg" class="msg err" role="alert" hidden></div>
+  <a href="./">← Back to DentFlow</a>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.99.3/dist/umd/supabase.js"></script>
+<script src="config.js"></script>
+<script>
+(function () {
+  const $ = (id) => document.getElementById(id);
+  const show = (text) => { $('msg').textContent = text; $('msg').hidden = !text; };
+  const cfg = window.DENTFLOW_CONFIG || {};
+  if (!window.supabase || !cfg.supabaseUrl) { show('Supabase isn’t connected. Check config.js.'); $('go').disabled = true; return; }
+  const sb = window.supabase.createClient(cfg.supabaseUrl, cfg.supabaseAnonKey);
+
+  // Errors Google/Supabase send back in the URL (e.g. redirect not allowed)
+  const q = new URLSearchParams(location.search + '&' + location.hash.replace(/^#/, ''));
+  if (q.get('error_description')) show('Google sign-in failed: ' + q.get('error_description').replace(/\+/g, ' '));
+
+  async function render(session) {
+    const u = session && session.user;
+    $('signed-out').hidden = !!u; $('signed-in').hidden = !u;
+    if (!u) return;
+    const m = u.user_metadata || {};
+    $('name').textContent = m.full_name || m.name || 'No name from Google';
+    $('email').textContent = u.email;
+    $('provider').textContent = (u.app_metadata && u.app_metadata.provider) || 'unknown';
+    $('uid').textContent = u.id;
+    const pic = m.avatar_url || m.picture;
+    $('avatar').outerHTML = pic ? `<img id="avatar" src="${pic}" alt="" referrerpolicy="no-referrer">` : `<span id="avatar" class="ph">${(m.full_name || u.email)[0].toUpperCase()}</span>`;
+    const { data, error } = await sb.from('profiles').select('role, clinic:clinics(name)').eq('id', u.id).maybeSingle();
+    if (error) { $('clinic').textContent = 'Couldn’t read: ' + error.message; $('role').textContent = '—'; return; }
+    $('clinic').textContent = data && data.clinic ? data.clinic.name : 'Not linked (this email isn’t invited)';
+    $('role').textContent = data ? data.role : '—';
+  }
+
+  $('go').onclick = async () => {
+    show(''); $('go').disabled = true; $('go-label').textContent = 'Opening Google…';
+    const { error } = await sb.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: location.origin + location.pathname, queryParams: { prompt: 'select_account' } } });
+    if (error) { show(error.message); $('go').disabled = false; $('go-label').textContent = 'Continue with Google'; }
+  };
+  $('out').onclick = async () => { await sb.auth.signOut(); render(null); };
+
+  sb.auth.getSession().then(({ data }) => render(data.session));
+  sb.auth.onAuthStateChange((_e, session) => { render(session); if (session && location.hash) history.replaceState(null, '', location.pathname); });
+})();
+</script>
+</body>
+</html>
