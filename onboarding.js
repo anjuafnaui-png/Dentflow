@@ -365,14 +365,22 @@
   function Import({ imp, setImp, back, next, skip, onEvent }) {
     const fileRef = useRef(); const [over, setOver] = useState(false); const [url, setUrl] = useState(''); const [urlErr, setUrlErr] = useState('');
     const m = METHODS.find((x) => x.id === imp.method);
-    const run = (label) => {
+    const DB = window.DFDB && window.DFDB.enabled ? window.DFDB : null;
+    const run = (label, job) => {
       setImp({ ...imp, status: 'run', pct: 0, label }); onEvent('run');
+      if (DB && job) { /* real import: animate while Supabase works, then show its real counts */
+        const stages = ['Uploading ' + label, 'Matching columns', 'Checking duplicates by phone']; let p = 0;
+        const t = setInterval(() => { p = Math.min(90, p + 3); setImp((x) => ({ ...x, pct: p, stage: stages[Math.min(2, Math.floor(p / 34))] })); }, 80);
+        job().then((r) => { clearInterval(t); setImp((x) => ({ ...x, status: 'done', pct: 100, ...r })); onEvent(r.queued ? 'queued' : 'done', r); })
+          .catch((e) => { clearInterval(t); setImp((x) => ({ ...x, status: 'idle', err: DB.friendly(e) })); onEvent('error', DB.friendly(e)); });
+        return;
+      }
       const stages = ['Reading ' + label, 'Matching columns', 'Checking duplicates by phone']; let p = 0;
       const t = setInterval(() => { p += 4; if (p >= 100) { clearInterval(t); const r = imp.method === 'scan' ? { n: 61, dup: 2, check: 4 } : imp.method === 'link' ? { n: 132, dup: 3, check: 0 } : { n: 248, dup: 3, check: 1 }; setImp((x) => ({ ...x, status: 'done', pct: 100, ...r })); onEvent('done', r); }
         else setImp((x) => ({ ...x, pct: p, stage: stages[Math.min(2, Math.floor(p / 34))] })); }, 60);
     };
-    const files = (list) => { if (!list || !list.length) return; run(list.length > 1 ? `${list.length} files` : list[0].name); };
-    const checkLink = () => { if (!/^https?:\/\/(docs|drive)\.google\.com\//.test(url.trim())) { setUrlErr('Paste a link that starts with https://docs.google.com or https://drive.google.com'); return; } setUrlErr(''); run('your Google Sheet'); };
+    const files = (list) => { if (!list || !list.length) return; const arr = Array.from(list); run(arr.length > 1 ? `${arr.length} files` : arr[0].name, DB && (async () => { let last; for (const f of arr) last = await DB.importFile(imp.method, f); return arr.length > 1 ? { ...last, n: 0, queued: true } : last; })); };
+    const checkLink = () => { if (!/^https?:\/\/(docs|drive)\.google\.com\//.test(url.trim())) { setUrlErr('Paste a link that starts with https://docs.google.com or https://drive.google.com'); return; } setUrlErr(''); run('your Google Sheet', DB && (() => DB.importLink(url.trim()))); };
     return html`<div className="ob-body">
       <h1 className="ob-h1">Bring in your existing patients</h1><p className="ob-sub">Pick how you’d like to import them. You can always add more patients later.</p>
       <div className="ob-methods" role="radiogroup">${METHODS.map((x) => html`<button type="button" role="radio" aria-checked=${imp.method === x.id} key=${x.id} className=${cx('ob-method', imp.method === x.id && 'on')} onClick=${() => { setImp({ method: x.id, status: 'idle' }); onEvent('pick', x.id); }}>
@@ -384,10 +392,12 @@
             <div className="row gap-sm wrap center"><input ref=${fileRef} type="file" accept=${m.accept} multiple=${m.id === 'scan'} hidden onChange=${(e) => files(e.target.files)} /><button type="button" className="ob-out" onClick=${() => fileRef.current.click()}><${Icon} name="upload" size=${18} />Choose ${m.id === 'scan' ? 'files' : 'file'}</button><button type="button" className="ob-out" onClick=${() => run(m.id === 'scan' ? '3 register pages' : 'patients-export.csv')}><${Icon} name="sparkles" size=${18} />Try a sample</button></div>
             ${m.id === 'app' && html`<button type="button" className="ob-skip" style=${{ fontSize: 14, padding: 4 }} onClick=${() => onEvent('team')}>Rather not? Our team can move your data for free</button>`}</div>`)}
       ${imp.status === 'run' && html`<div className="ob-prog"><div className="row gap-sm"><span className="ob-orb" style=${{ width: 32, height: 32 }}><${Icon} name="sparkles" size=${16} /></span><b className="grow">${imp.stage || 'Reading ' + imp.label}…</b><b className="num">${imp.pct}%</b></div><div className="progress"><i style=${{ width: imp.pct + '%' }}></i></div></div>`}
-      ${imp.status === 'done' && html`<div className="ob-prog"><div className="row gap-sm"><span className="tile tile-ok"><${Icon} name="checkcircle" size=${20} /></span><div className="grow left"><b>${imp.n} patients ready to import</b><small className="muted">From ${imp.label} · columns matched: Name, Phone, Age, Last visit</small></div><button type="button" className="ob-skip" style=${{ fontSize: 14 }} onClick=${() => setImp({ method: imp.method, status: 'idle' })}>Redo</button></div>
+      ${imp.err && imp.status === 'idle' && html`<span className="ob-err" role="alert">${imp.err}</span>`}
+      ${imp.status === 'done' && imp.queued && html`<div className="ob-prog"><div className="row gap-sm"><span className="tile tile-ok"><${Icon} name="checkcircle" size=${20} /></span><div className="grow left"><b>Received ${imp.label}</b><small className="muted">Our team will add these patients within 1 working day. We’ll notify you when they’re in.</small></div><button type="button" className="ob-skip" style=${{ fontSize: 14 }} onClick=${() => setImp({ method: imp.method, status: 'idle' })}>Redo</button></div></div>`}
+      ${imp.status === 'done' && !imp.queued && html`<div className="ob-prog"><div className="row gap-sm"><span className="tile tile-ok"><${Icon} name="checkcircle" size=${20} /></span><div className="grow left"><b>${imp.n} patients ready to import</b><small className="muted">From ${imp.label} · columns matched: ${(imp.matched || ['Name', 'Phone', 'Age', 'Last visit']).join(', ')}</small></div><button type="button" className="ob-skip" style=${{ fontSize: 14 }} onClick=${() => setImp({ method: imp.method, status: 'idle' })}>Redo</button></div>
         <div className="ob-result"><div><b>${imp.n}</b><small>Patients</small></div><div><b>${imp.dup}</b><small>Shared numbers</small></div><div><b>${imp.check}</b><small>Need a check</small></div></div></div>`}</div>
       <p className="ob-note"><${Icon} name="lock" size=${18} />Patient data is encrypted and never shared outside your clinic.</p>
-      <${Actions} onSkip=${skip} onBack=${back} onNext=${next} label=${imp.status === 'done' ? `Import ${imp.n} & continue` : 'Continue'} ready=${imp.status === 'done'} disabled=${imp.status === 'run'} /></div>`;
+      <${Actions} onSkip=${skip} onBack=${back} onNext=${next} label=${imp.status === 'done' ? (imp.queued ? 'Continue' : `Import ${imp.n} & continue`) : 'Continue'} ready=${imp.status === 'done'} disabled=${imp.status === 'run'} /></div>`;
   }
 
   /* ---------- step 3 ---------- */
@@ -443,7 +453,9 @@
   function Onboarding({ mobile, onDone }) {
     const { s, set } = useStore();
     const [step, setStep] = useState(1);
-    const [v, setV] = useState({ name: '', phone: '', photo: null, photoErr: '' });
+    const DB = window.DFDB && window.DFDB.enabled ? window.DFDB : null;
+    const [v, setV] = useState(() => DB ? { name: s.user.name && s.user.name !== s.user.email.split('@')[0] ? s.user.name : '', phone: (s.user.phone || '').replace(/^(\d{5})(\d)/, '$1 $2'), photo: s.user.photo || null, photoErr: '' } : { name: '', phone: '', photo: null, photoErr: '' });
+    useEffect(() => { if (DB && step > 1) DB.setStep(step).catch(() => {}); }, [step]);
     const [imp, setImp] = useState({ method: 'app', status: 'idle' });
     const [demo, setDemo] = useState({ pi: 0, doctorId: null, time: null });
     const [booked, setBooked] = useState(null);
@@ -468,6 +480,9 @@
       if (ev === 'pick') tell('pick', { scan: 'Take clear photos of each register page. I’ll read names and phone numbers and flag anything I’m unsure of.', app: 'Drop your CSV or Excel export. I’ll match the columns and catch duplicates by phone number.', link: 'Paste the Google Sheets link. Sharing must be set to “Anyone with the link can view”.' }[x], null, true);
       if (ev === 'run') tell('run', 'Reading it now…', null, true);
       if (ev === 'done') tell('done', `Found ${x.n} patients. ${x.dup} share a phone number with someone else, so I kept them as family members.${x.check ? ` ${x.check} entr${x.check > 1 ? 'ies need' : 'y needs'} a quick check later.` : ''} Looks clean!`);
+      if (ev === 'queued') tell('queued', 'Got it. Files like Excel sheets, photos and links are checked by our team, so your patients will appear within 1 working day. You can carry on.');
+      if (ev === 'error') tell('err', `That didn’t work: ${x} You can try again, or skip this step and import later.`);
+      if (ev === 'team' && DB) DB.requestTeam().catch((e) => tell('err', `I couldn’t send that request: ${DB.friendly(e)}`, null, true));
       if (ev === 'team') tell('team', 'Done. I’ve asked our migration team to contact you within 1 working day. You can carry on with setup meanwhile.', 'Can your team move it for me?');
     };
     const onDemo = (ev, x) => {
@@ -499,9 +514,9 @@
     };
     const [flash, setFlash] = useState(false);
     const focusAsk = () => { setOpen(true); setFlash(true); setTimeout(() => { const el = document.getElementById('ob-ask'); if (el) el.focus(); }, 60); setTimeout(() => setFlash(false), 2100); };
-    const saveProfile = () => set((x) => ({ ...x, user: { ...x.user, name: v.name.trim(), phone: v.phone } }));
+    const saveProfile = () => { set((x) => ({ ...x, user: { ...x.user, name: v.name.trim(), phone: v.phone, photo: v.photo } })); if (DB) DB.saveProfile({ name: v.name, phone: v.phone, photo: v.photo, step: 2 }).then((p) => { if (p.avatar_url) set((x) => ({ ...x, user: { ...x.user, photo: p.avatar_url } })); }).catch((e) => tell('perr', `I couldn’t save your profile: ${DB.friendly(e)} I’ll keep your details here. Try Back → Continue again.`)); };
     const finish = () => { onDone(first(v.name)); };
-    const book = (p, d, t) => { setBooked({ p: p.name, d: d.short, t }); setStep(4); };
+    const book = (p, d, t) => { setBooked({ p: p.name, d: d.short, t }); if (DB) DB.saveDemo({ patient: p.name, doctor: d.name || d.short, minutes: t }).catch(() => {}); setStep(4); };
 
     const page = step === 1 ? html`<${Profile} s=${s} v=${v} set=${setV} mobile=${mobile} next=${() => { saveProfile(); setStep(2); }} />`
       : step === 2 ? html`<${Import} imp=${imp} setImp=${setImp} back=${() => setStep(1)} skip=${() => { setImp({ method: imp.method, status: 'idle' }); setStep(3); }} next=${() => setStep(3)} onEvent=${onImport} />`

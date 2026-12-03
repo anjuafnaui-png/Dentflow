@@ -1,6 +1,7 @@
 /* DentFlow app shell: routing, desktop sidebar layout, mobile app layout, device switch. */
 (function () {
   const D = window.DF, L = window.DFL, F = window.DFF, P = window.DFP;
+  const { useRef } = React;
   const { html, useState, useEffect, useCallback, useMemo, fmt, money, pat, doc, Icon, Btn, IconBtn, Chip, Avatar, Token, Seg, AIBadge, Progress, Empty, useStore, Shell, cx } = D;
   const { ops } = L;
 
@@ -117,14 +118,33 @@
   }
 
   /* ---------------- root ---------------- */
+  const DB = window.DFDB && window.DFDB.enabled ? window.DFDB : null;
   const readOnboard = () => { if (location.hash === '#onboarding') return true; try { return !localStorage.getItem('dentflow-onboarded-v3'); } catch (e) { return true; } };
   const readOut = () => { try { return localStorage.getItem('dentflow-signed-out') === '1'; } catch (e) { return false; } };
   const readMode = () => { try { return localStorage.getItem('dentflow-mode') || 'auto'; } catch (e) { return 'auto'; } };
   function Root() {
     const [route, go] = useRoute();
     const [overlay, setOverlay] = useState(null); const [menu, setMenu] = useState(false);
-    const [mode, setModeS] = useState(readMode); const [onboard, setOnboard] = useState(readOnboard); const [out, setOut] = useState(readOut); const [wide, setWide] = useState(window.innerWidth >= 900);
+    const [mode, setModeS] = useState(readMode); const [onboard, setOnboard] = useState(readOnboard); const [out, setOut] = useState(DB ? false : readOut); const [checking, setChecking] = useState(!!DB); const [wide, setWide] = useState(window.innerWidth >= 900);
     const st = useStore();
+    /* Supabase: restore the session, load the profile, decide login / onboarding / app */
+    const lastUid = useRef(null);
+    const hydrate = useCallback(async (session) => {
+      if (!session) { lastUid.current = null; setOut(true); setChecking(false); return; }
+      if (lastUid.current === session.user.id) return; lastUid.current = session.user.id;
+      try {
+        const p = await DB.loadProfile();
+        if (p) st.set((x) => ({ ...x, user: { ...x.user, id: p.id, name: p.full_name || p.email.split('@')[0], email: p.email, role: p.role, phone: p.phone || '', photo: p.avatar_url || null }, clinic: p.clinic ? { ...x.clinic, id: p.clinic.id, name: p.clinic.name } : x.clinic }));
+        setOnboard(location.hash === '#onboarding' || !(p && p.onboarded_at)); setOut(false);
+      } catch (e) { st.toast(DB.friendly(e)); setOut(true); }
+      setChecking(false);
+    }, [st.set, st.toast]);
+    useEffect(() => {
+      if (!DB) return;
+      DB.auth.session().then(hydrate);
+      const sub = DB.auth.onChange((ev, session) => { if (ev === 'SIGNED_IN') hydrate(session); if (ev === 'SIGNED_OUT') { lastUid.current = null; setOut(true); setChecking(false); } });
+      return () => sub.unsubscribe();
+    }, [hydrate]);
     useEffect(() => { const f = () => setWide(window.innerWidth >= 900); window.addEventListener('resize', f); return () => window.removeEventListener('resize', f); }, []);
     const setMode = (m) => { setModeS(m); try { localStorage.setItem('dentflow-mode', m); } catch (e) {} };
     const mobile = !wide || mode === 'mobile';
@@ -132,11 +152,11 @@
     const close = useCallback(() => setOverlay(null), []);
     useEffect(() => { const k = (e) => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); open('search'); } }; window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k); }, [open]);
     const replay = useCallback(() => { setOverlay(null); setMenu(false); setOnboard(true); }, []);
-    const finish = useCallback((name) => { try { localStorage.setItem('dentflow-onboarded-v3', '1'); } catch (e) {} setOnboard(false); go('overview'); st.toast(name ? `Welcome to DentFlow, ${name}! Flow AI is in the top bar if you need it.` : 'Welcome to DentFlow!', { ms: 6000 }); }, [go, st.toast]);
-    const logout = useCallback(() => { setOverlay(null); setMenu(false); try { localStorage.setItem('dentflow-signed-out', '1'); } catch (e) {} setOut(true); }, []);
-    const signIn = useCallback(() => { try { localStorage.removeItem('dentflow-signed-out'); } catch (e) {} setOut(false); go('overview'); st.toast(`Welcome back, ${st.s.user.name.split(' ')[0]}!`); }, [go, st.toast, st.s.user.name]);
+    const finish = useCallback((name) => { if (DB) DB.finishOnboarding().catch((e) => st.toast(DB.friendly(e))); try { localStorage.setItem('dentflow-onboarded-v3', '1'); } catch (e) {} setOnboard(false); go('overview'); st.toast(name ? `Welcome to DentFlow, ${name}! Flow AI is in the top bar if you need it.` : 'Welcome to DentFlow!', { ms: 6000 }); }, [go, st.toast]);
+    const logout = useCallback(() => { setOverlay(null); setMenu(false); if (DB) DB.auth.signOut(); try { localStorage.setItem('dentflow-signed-out', '1'); } catch (e) {} setOut(true); }, []);
+    const signIn = useCallback(() => { if (DB) return; try { localStorage.removeItem('dentflow-signed-out'); } catch (e) {} setOut(false); go('overview'); st.toast(`Welcome back, ${st.s.user.name.split(' ')[0]}!`); }, [go, st.toast, st.s.user.name]);
     const shell = useMemo(() => ({ mobile, route, go: (p, id) => { setOverlay(null); go(p, id); }, open, close, overlay, toast: st.toast, setMenu, replay, logout }), [mobile, route, go, open, close, overlay, st.toast, replay, logout]);
-    const app = out && window.DFA ? html`<${window.DFA.Login} mobile=${mobile} onSignIn=${signIn} />` : onboard && window.DFO ? html`<${window.DFO.Onboarding} mobile=${mobile} onDone=${finish} />` : mobile ? html`<${MobileApp} route=${route} go=${shell.go} open=${open} menu=${menu} setMenu=${setMenu} />` : html`<${DesktopApp} route=${route} go=${shell.go} open=${open} />`;
+    const app = checking ? html`<div className="boot" style=${{ display: 'grid', placeItems: 'center', height: '100%', color: 'var(--muted)' }}>Loading your clinic…</div>` : out && window.DFA ? html`<${window.DFA.Login} mobile=${mobile} onSignIn=${signIn} />` : onboard && window.DFO ? html`<${window.DFO.Onboarding} mobile=${mobile} onDone=${finish} />` : mobile ? html`<${MobileApp} route=${route} go=${shell.go} open=${open} menu=${menu} setMenu=${setMenu} />` : html`<${DesktopApp} route=${route} go=${shell.go} open=${open} />`;
     return html`<${Shell.Provider} value=${shell}>
       ${mobile && wide ? html`<div className="phone-stage"><div className="phone-intro"><h2>DentFlow mobile</h2><p>The receptionist app for the floor: live queue, check-ins, billing and Flow AI, sharing the same data as the desktop.</p></div><div className="phone">${app}<${F.OverlayHost} /><${Toasts} /></div></div>` : html`${app}<${F.OverlayHost} /><${Toasts} />`}
       ${wide && html`<div className="mode-switch" role="group" aria-label="View"><button type="button" className=${cx(!mobile && 'on')} onClick=${() => setMode('desktop')}><${Icon} name="monitor" size=${16} />Desktop</button><button type="button" className=${cx(mobile && 'on')} onClick=${() => setMode('mobile')}><${Icon} name="smartphone" size=${16} />Mobile</button></div>`}
