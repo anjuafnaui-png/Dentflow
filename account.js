@@ -18,8 +18,6 @@
 .auth-card h1 { font-size: 34px; line-height: 1.1; font-weight: 700; letter-spacing: -.02em; }
 .auth-card h1 em { font-style: normal; font-weight: 300; color: var(--muted); }
 .auth-card > p { color: var(--muted); font-size: 15px; margin-top: -8px; }
-.auth-google { display: flex; align-items: center; justify-content: center; gap: 10px; height: 50px; border-radius: 14px; border: 1px solid var(--border); background: var(--surface); font-weight: 700; }
-.auth-google:hover { border-color: var(--text); }
 .auth-or { display: flex; align-items: center; gap: 12px; color: var(--muted-2); font-size: 13px; } .auth-or::before, .auth-or::after { content: ""; flex: 1; border-top: 1px solid var(--line); }
 .auth-card label { display: flex; flex-direction: column; gap: 6px; font-weight: 600; font-size: 13px; }
 .auth-card input { height: 50px; border-radius: 14px !important; font-size: 15px; }
@@ -64,15 +62,13 @@
       setErr(''); setBusy(true);
       if (!DB) { setTimeout(onSignIn, 500); return; }
       (up ? DB.auth.signUp(email, pw) : DB.auth.signIn(email, pw)).then((d) => { setBusy(false); if (up && !d.session) setInfo('Check your inbox: we sent a confirmation link to ' + email + '.'); }).catch(fail); };
-    const google = () => { setErr(''); setBusy(true); if (!DB) { setTimeout(onSignIn, 500); return; } DB.auth.google().catch(fail); };
     const forgot = () => { if (!DB) { setErr('A reset link would be sent to ' + email + ' in the full product.'); return; } if (!/^\S+@\S+\.\S+$/.test(email)) { setErr('Enter your email first.'); return; } DB.auth.reset(email).then(() => { setErr(''); setInfo('Password reset link sent to ' + email + '.'); }).catch(fail); };
     return html`<div className=${cx('auth', mobile && 'm')}>
       <form className="auth-card" onSubmit=${go}>
         <div className="auth-logo"><i><${Icon} name="tooth" size=${20} /></i><span>Dent<em>flow</em></span></div>
         <span className="auth-orb"><${Icon} name="sparkles" size=${22} /></span>
         <h1>${up ? html`Create your <em>account</em>` : html`Welcome <em>back</em>`}</h1><p>${up ? 'Use the email your clinic invited you with.' : DB ? 'Sign in to your front desk.' : `Sign in to your front desk. ${s.clinic.name}.`}</p>
-        <button type="button" className="auth-google" onClick=${google}><svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3l5.7-5.7C34 6 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.2-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3l5.7-5.7C34 6 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.2-.1-2.4-.4-3.5z"/></svg>Continue with Google</button>
-        <div className="auth-or">or sign in with email</div>
+        
         <label>Work email<input id="auth-email" type="email" autoComplete="email" value=${email} onInput=${(e) => setEmail(e.target.value)} /></label>
         <label>Password<input id="auth-pw" type="password" autoComplete=${up ? 'new-password' : 'current-password'} value=${pw} onInput=${(e) => setPw(e.target.value)} placeholder="Your password" /></label>
         ${err && html`<span className="auth-err" role="alert">${err}</span>`}${info && html`<span className="auth-info" role="status" style=${{ color: 'var(--ok, #17663A)', fontSize: 13, fontWeight: 600 }}>${info}</span>`}
