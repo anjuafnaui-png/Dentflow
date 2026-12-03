@@ -38,11 +38,6 @@
 .ob-sub { font-size: 17px; color: var(--muted); margin-top: -10px; }
 .ob-invite { align-self: flex-start; display: inline-flex; align-items: center; gap: 8px; padding: 7px 14px; border-radius: 99px; background: var(--ok-bg); color: var(--ok); border: 1px solid color-mix(in srgb, var(--ok) 25%, transparent); font-weight: 600; font-size: 14px; }
 .ob-card { background: var(--surface); border: 1px solid var(--line); border-radius: 24px; padding: 28px; box-shadow: 0 12px 40px rgba(18, 18, 20, .06); display: flex; flex-direction: column; gap: 20px; }
-.ob-google { display: flex; align-items: center; justify-content: center; gap: 10px; height: 50px; border-radius: 14px; border: 1px solid var(--border); background: var(--surface); font-weight: 700; font-size: 15px; color: var(--text); transition: border-color .15s, transform .15s; }
-.ob-google:hover:not(:disabled) { border-color: var(--text); transform: translateY(-1px); }
-.ob-google:disabled { opacity: .7; cursor: progress; }
-.ob-google.done { cursor: pointer; border-style: dashed; color: var(--ok, #17663A); }
-.ob-or { display: flex; align-items: center; gap: 12px; margin: -6px 0 -4px; color: var(--muted-2, #9a9aa0); font-size: 13px; } .ob-or::before, .ob-or::after { content: ""; flex: 1; border-top: 1px solid var(--line); }
 .ob-photo { display: flex; align-items: center; gap: 18px; padding-bottom: 20px; border-bottom: 1px solid var(--line); }
 .ob-ava { flex: none; display: grid; place-items: center; width: 72px; height: 72px; border-radius: 99px; background: var(--soft-blue); color: var(--blue); border: 1px solid var(--card-border); overflow: hidden; font-size: 24px; font-weight: 700; }
 .ob-ava img { width: 100%; height: 100%; object-fit: cover; }
@@ -338,27 +333,13 @@
   }
 
   /* ---------- step 1 ---------- */
-  const GoogleG = () => html`<svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3l5.7-5.7C34 6 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.2-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3l5.7-5.7C34 6 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.2-.1-2.4-.4-3.5z"/></svg>`;
-  function Profile({ s, v, set, next, mobile, onGoogle }) {
-    const fileRef = useRef(); const [gBusy, setGBusy] = useState(false); const [gErr, setGErr] = useState('');
-    const DB = window.DFDB && window.DFDB.enabled ? window.DFDB : null;
-    const google = async () => {
-      setGErr(''); setGBusy(true);
-      try {
-        if (!DB) { await new Promise((r) => setTimeout(r, 600)); set({ ...v, name: s.user.name, photoErr: '', fromGoogle: true }); onGoogle && onGoogle(s.user.name); setGBusy(false); return; }
-        const g = await DB.googleProfile();
-        if (g) { set({ ...v, name: g.name || v.name, photo: g.photo || v.photo, photoErr: '', fromGoogle: true }); onGoogle && onGoogle(g.name); setGBusy(false); return; }
-        await DB.auth.google('#onboarding'); /* leaves the page; comes back signed in with Google */
-      } catch (e) { setGBusy(false); setGErr(DB ? DB.friendly(e) : String(e)); }
-    }; const ph = digits(v.phone); const phoneOk = ph.length === 10 && /^[6-9]/.test(ph); const nameOk = v.name.trim().length > 1; const ok = nameOk && phoneOk;
+  function Profile({ s, v, set, next, mobile }) {
+    const fileRef = useRef(); const ph = digits(v.phone); const phoneOk = ph.length === 10 && /^[6-9]/.test(ph); const nameOk = v.name.trim().length > 1; const ok = nameOk && phoneOk;
     const pick = (e) => { const f = e.target.files && e.target.files[0]; if (!f) return; if (f.size > 5e6) { set({ ...v, photoErr: 'That image is over 5 MB.' }); return; } const r = new FileReader(); r.onload = () => set({ ...v, photo: r.result, photoErr: '' }); r.readAsDataURL(f); };
     return html`<div className="ob-body narrow">
       <span className="ob-invite"><${Icon} name="checkcircle" size=${18} />You’ve been invited to join ${s.clinic.name}</span>
       <h1 className="ob-h1">Set up your profile</h1><p className="ob-sub">This takes about a minute. Your team will see this on schedules and patient records.</p>
       <div className="ob-card">
-        <button type="button" className=${cx('ob-google', v.fromGoogle && 'done')} onClick=${google} disabled=${gBusy}>
-          ${v.fromGoogle ? html`<${Icon} name="checkcircle" size=${18} />Filled from your Google account` : html`<${GoogleG} />${gBusy ? 'Connecting to Google…' : 'Continue with Google'}`}</button>
-        ${gErr ? html`<span className="ob-err" role="alert">${gErr}</span>` : !v.fromGoogle && html`<div className="ob-or">or fill in your details</div>`}
         <div className="ob-photo"><span className="ob-ava">${v.photo ? html`<img src=${v.photo} alt="Profile photo preview" />` : nameOk ? D.initials(v.name) : html`<${Icon} name="userid" size=${30} />`}</span>
           <div className="grow"><b>Profile photo</b><span className="ob-opt">Optional</span><small className="muted block" style=${{ marginTop: 4 }}>${v.photoErr ? html`<span className="ob-err">${v.photoErr}</span>` : 'JPG or PNG, up to 5 MB'}</small></div>
           <input ref=${fileRef} type="file" accept="image/png,image/jpeg" hidden onChange=${pick} /><button type="button" className="ob-out" onClick=${() => fileRef.current.click()}><${Icon} name="upload" size=${18} />${v.photo ? 'Change' : 'Upload'}</button></div>
@@ -537,7 +518,7 @@
     const finish = () => { onDone(first(v.name)); };
     const book = (p, d, t) => { setBooked({ p: p.name, d: d.short, t }); if (DB) DB.saveDemo({ patient: p.name, doctor: d.name || d.short, minutes: t }).catch(() => {}); setStep(4); };
 
-    const page = step === 1 ? html`<${Profile} s=${s} v=${v} set=${setV} mobile=${mobile} onGoogle=${(n) => tell('google', `Got it from Google${n ? `, ${first(n)}` : ''}! Your details are filled in. Just add your mobile number and press Continue.`, 'Continue with Google', true)} next=${() => { saveProfile(); setStep(2); }} />`
+    const page = step === 1 ? html`<${Profile} s=${s} v=${v} set=${setV} mobile=${mobile} next=${() => { saveProfile(); setStep(2); }} />`
       : step === 2 ? html`<${Import} imp=${imp} setImp=${setImp} back=${() => setStep(1)} skip=${() => { setImp({ method: imp.method, status: 'idle' }); setStep(3); }} next=${() => setStep(3)} onEvent=${onImport} />`
       : step === 3 ? html`<${Demo} s=${s} demo=${demo} setDemo=${setDemo} back=${() => setStep(2)} skip=${() => { setBooked(null); setStep(4); }} book=${book} onEvent=${onDemo} />`
       : html`<${Done} v=${v} imp=${imp} booked=${booked} finish=${finish} />`;
