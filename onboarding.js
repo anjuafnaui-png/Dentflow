@@ -461,6 +461,8 @@
     const [booked, setBooked] = useState(null);
     const [say, setSay] = useState(null); const [open, setOpen] = useState(true); const [unread, setUnread] = useState(0);
     const scroller = useRef();
+    /* practice booking always runs at 10:40 AM, whatever the live clinic clock says */
+    const sd = useMemo(() => ({ ...s, now: Math.min(s.now, 10 * 60 + 40) }), [s]);
     const tell = (key, text, me, fast) => { setSay({ key: key + ':' + Date.now(), text, me, fast }); if (!open) setUnread((u) => u + 1); };
     useEffect(() => { if (open) setUnread(0); }, [open]);
     useEffect(() => { if (scroller.current) scroller.current.scrollTop = 0; }, [step]);
@@ -487,7 +489,7 @@
     };
     const onDemo = (ev, x) => {
       if (ev === 'patient') tell('pt', `Switched to ${x}. In real life, you’d search by name or phone number.`, null, true);
-      if (ev === 'doc') { const h = D.hoursFor(s, x.id, 0); const later = h && s.now < h[0]; const free = D.freeSlots(s, x.id, 0); tell('doc', !h ? `${x.short} isn’t in today.` : later ? `${x.short} joins at ${fmt(h[0])}. You can still book a later slot.` : `${x.short} is in today. Crossed-out slots are booked. ${free.length ? `I’d pick ${fmt(free[0])}. It’s the earliest gap (marked with a spark).` : 'No gaps left today, so try another doctor.'}`); }
+      if (ev === 'doc') { const h = D.hoursFor(sd, x.id, 0); const later = h && sd.now < h[0]; const free = D.freeSlots(sd, x.id, 0); tell('doc', !h ? `${x.short} isn’t in today.` : later ? `${x.short} joins at ${fmt(h[0])}. You can still book a later slot.` : `${x.short} is in today. Crossed-out slots are booked. ${free.length ? `I’d pick ${fmt(free[0])}. It’s the earliest gap (marked with a spark).` : 'No gaps left today, so try another doctor.'}`); }
       if (ev === 'time') tell('time', `Great choice. ${fmt(x)} is set. Press “Book appointment”. It’s only practice, so nothing is saved.`, null, true);
     };
     const QA = {
@@ -496,7 +498,7 @@
       3: [{ q: 'Pick for me', act: true }, { q: 'Is this saved?', a: 'No. It’s a practice booking only. Your real schedule stays untouched.' }, { q: 'What are crossed-out slots?', a: 'Already booked. Doctors set their own working hours, and you book into the gaps.' }],
     };
     const onChip = (c) => {
-      if (c.act) { const d = s.doctors.find((x) => { const h = D.hoursFor(s, x.id, 0); return h && s.now >= h[0] && D.freeSlots(s, x.id, 0).length; }) || s.doctors[0]; const t = D.freeSlots(s, d.id, 0)[0]; setDemo((x) => ({ ...x, doctorId: d.id, time: t ?? null })); tell('auto', t != null ? `I picked ${d.short} at ${fmt(t)}. They’re free and it’s the earliest slot. Press “Book appointment” to confirm.` : `I picked ${d.short}, but there are no slots left today.`, 'Pick for me'); return; }
+      if (c.act) { const d = sd.doctors.find((x) => { const h = D.hoursFor(sd, x.id, 0); return h && sd.now >= h[0] && D.freeSlots(sd, x.id, 0).length; }) || sd.doctors[0]; const t = D.freeSlots(sd, d.id, 0)[0]; setDemo((x) => ({ ...x, doctorId: d.id, time: t ?? null })); tell('auto', t != null ? `I picked ${d.short} at ${fmt(t)}. They’re free and it’s the earliest slot. Press “Book appointment” to confirm.` : `I picked ${d.short}, but there are no slots left today.`, 'Pick for me'); return; }
       tell('qa', c.a, c.q, true);
     };
 
@@ -520,7 +522,7 @@
 
     const page = step === 1 ? html`<${Profile} s=${s} v=${v} set=${setV} mobile=${mobile} next=${() => { saveProfile(); setStep(2); }} />`
       : step === 2 ? html`<${Import} imp=${imp} setImp=${setImp} back=${() => setStep(1)} skip=${() => { setImp({ method: imp.method, status: 'idle' }); setStep(3); }} next=${() => setStep(3)} onEvent=${onImport} />`
-      : step === 3 ? html`<${Demo} s=${s} demo=${demo} setDemo=${setDemo} back=${() => setStep(2)} skip=${() => { setBooked(null); setStep(4); }} book=${book} onEvent=${onDemo} />`
+      : step === 3 ? html`<${Demo} s=${sd} demo=${demo} setDemo=${setDemo} back=${() => setStep(2)} skip=${() => { setBooked(null); setStep(4); }} book=${book} onEvent=${onDemo} />`
       : html`<${Done} v=${v} imp=${imp} booked=${booked} finish=${finish} />`;
     const guide = html`<${Guide} say=${say} chips=${step < 4 ? QA[step] : null} onChip=${onChip} onAsk=${answerFree} flash=${flash} mobile=${mobile} open=${open} setOpen=${setOpen} unread=${unread} />`;
     return html`<div className=${cx('ob', mobile && 'm')}>
