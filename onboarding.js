@@ -337,7 +337,7 @@
     const fileRef = useRef(); const ph = digits(v.phone); const phoneOk = ph.length === 10 && /^[6-9]/.test(ph); const nameOk = v.name.trim().length > 1; const ok = nameOk && phoneOk;
     const pick = (e) => { const f = e.target.files && e.target.files[0]; if (!f) return; if (f.size > 5e6) { set({ ...v, photoErr: 'That image is over 5 MB.' }); return; } const r = new FileReader(); r.onload = () => set({ ...v, photo: r.result, photoErr: '' }); r.readAsDataURL(f); };
     return html`<div className="ob-body narrow">
-      <span className="ob-invite"><${Icon} name="checkcircle" size=${18} />You’ve been invited to join ${s.clinic.name}</span>
+      <span className="ob-invite"><${Icon} name="checkcircle" size=${18} />You’re joining ${s.clinic.name}</span>
       <h1 className="ob-h1">Set up your profile</h1><p className="ob-sub">This takes about a minute. Your team will see this on schedules and patient records.</p>
       <div className="ob-card">
         <div className="ob-photo"><span className="ob-ava">${v.photo ? html`<img src=${v.photo} alt="Profile photo preview" />` : nameOk ? D.initials(v.name) : html`<${Icon} name="userid" size=${30} />`}</span>

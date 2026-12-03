@@ -90,14 +90,18 @@ returns uuid language sql stable security definer set search_path = public as $$
   select clinic_id from public.profiles where id = auth.uid()
 $$;
 
--- When someone signs up, create their profile from their invite (clinic + role).
+-- When someone signs up, create their profile.
+-- Invited emails get their invite's clinic + role. TESTING MODE: anyone else joins
+-- the first clinic as Receptionist (no invite needed). To require invites again,
+-- replace the coalesce(...) below with just inv.clinic_id.
 create or replace function public.handle_new_user()
 returns trigger language plpgsql security definer set search_path = public as $$
-declare inv public.invites;
+declare inv public.invites; v_clinic uuid;
 begin
   select * into inv from public.invites where email = lower(new.email);
+  v_clinic := coalesce(inv.clinic_id, (select id from public.clinics order by created_at limit 1));
   insert into public.profiles (id, email, clinic_id, role, full_name)
-  values (new.id, lower(new.email), inv.clinic_id, coalesce(inv.role, 'Receptionist'),
+  values (new.id, lower(new.email), v_clinic, coalesce(inv.role, 'Receptionist'),
           new.raw_user_meta_data->>'full_name')
   on conflict (id) do nothing;
   if inv.email is not null then

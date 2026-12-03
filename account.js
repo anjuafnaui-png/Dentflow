@@ -57,7 +57,7 @@
     const [up, setUp] = useState(false); const [info, setInfo] = useState('');
     const fail = (e) => { setBusy(false); setErr(DB.friendly(e)); };
     const go = (e) => { e && e.preventDefault(); setInfo('');
-      if (!/^\S+@\S+\.\S+$/.test(email)) { setErr('Enter the email your clinic invited you with.'); return; }
+      if (!/^\S+@\S+\.\S+$/.test(email)) { setErr('Enter a valid email address.'); return; }
       if (pw.length < (DB ? 6 : 4)) { setErr(DB ? 'Use a password with at least 6 characters.' : 'Enter your password (any 4+ characters works in this demo).'); return; }
       setErr(''); setBusy(true);
       if (!DB) { setTimeout(onSignIn, 500); return; }
@@ -67,7 +67,7 @@
       <form className="auth-card" onSubmit=${go}>
         <div className="auth-logo"><i><${Icon} name="tooth" size=${20} /></i><span>Dent<em>flow</em></span></div>
         <span className="auth-orb"><${Icon} name="sparkles" size=${22} /></span>
-        <h1>${up ? html`Create your <em>account</em>` : html`Welcome <em>back</em>`}</h1><p>${up ? 'Use the email your clinic invited you with.' : DB ? 'Sign in to your front desk.' : `Sign in to your front desk. ${s.clinic.name}.`}</p>
+        <h1>${up ? html`Create your <em>account</em>` : html`Welcome <em>back</em>`}</h1><p>${up ? 'Create an account to try DentFlow.' : DB ? 'Sign in to your front desk.' : `Sign in to your front desk. ${s.clinic.name}.`}</p>
         
         <label>Work email<input id="auth-email" type="email" autoComplete="email" value=${email} onInput=${(e) => setEmail(e.target.value)} /></label>
         <label>Password<input id="auth-pw" type="password" autoComplete=${up ? 'new-password' : 'current-password'} value=${pw} onInput=${(e) => setPw(e.target.value)} placeholder="Your password" /></label>

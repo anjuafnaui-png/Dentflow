@@ -19,7 +19,7 @@ Row Level Security is on for every table: a user only sees data from their own c
 ## Steps
 
 1. **Create the tables.** In Supabase, open **SQL Editor → New query**, paste all of `supabase/schema.sql`, and press **Run**.
-2. **Add your clinic and invite the receptionist.** Open `supabase/seed.sql` and change the clinic name and email. Paste it into a new query and press **Run**. Only invited emails get a clinic, a role and an email shown as Locked.
+2. **Add your clinic** (and optionally invite people). **Testing mode:** anyone who signs up joins the first clinic as Receptionist, so invites aren't required. Open `supabase/seed.sql` and change the clinic name and email. Paste it into a new query and press **Run**. Only invited emails get a clinic, a role and an email shown as Locked.
 3. **Connect the app.** Go to **Project Settings → API** and copy the **Project URL** and the **anon public** key into `config.js`. Never use the `service_role` key in the app.
 4. **Set the redirect URLs.** Go to **Authentication → URL Configuration**.
    - **Site URL**: `https://dentflow-mocha.vercel.app`
