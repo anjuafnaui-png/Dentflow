@@ -27,7 +27,8 @@
     onChange: (cb) => sb.auth.onAuthStateChange((event, session) => cb(event, session)).data.subscription,
     signIn: async (email, password) => must(await sb.auth.signInWithPassword({ email: email.trim().toLowerCase(), password })),
     signUp: async (email, password) => must(await sb.auth.signUp({ email: email.trim().toLowerCase(), password, options: { emailRedirectTo: location.origin + location.pathname } })),
-    google: async () => must(await sb.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: location.origin + location.pathname } })),
+    google: async (hash) => must(await sb.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: location.origin + location.pathname + (hash || '') } })),
+    googleProfile: async () => { const { data } = await sb.auth.getUser(); const u = data.user; if (!u) return null; const m = u.user_metadata || {}; const g = (u.identities || []).some((i) => i.provider === 'google') || u.app_metadata?.provider === 'google'; return g ? { name: m.full_name || m.name || '', photo: m.avatar_url || m.picture || null, email: u.email } : null; },
     magicLink: async (email) => must(await sb.auth.signInWithOtp({ email: email.trim().toLowerCase(), options: { emailRedirectTo: location.origin + location.pathname, shouldCreateUser: true } })),
     reset: async (email) => must(await sb.auth.resetPasswordForEmail(email.trim().toLowerCase(), { redirectTo: location.origin + location.pathname + '#reset' })),
     newPassword: async (password) => must(await sb.auth.updateUser({ password })),
@@ -56,6 +57,7 @@
     const patch = { full_name: name.trim(), phone: digits(phone) || null };
     if (step) patch.onboarding_step = step;
     if (photo && photo.startsWith('data:')) patch.avatar_url = await uploadAvatar(photo);
+    else if (photo && /^https:\/\//.test(photo)) patch.avatar_url = photo;
     return must(await sb.from('profiles').update(patch).eq('id', id).select().single());
   }
 
