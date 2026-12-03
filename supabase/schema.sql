@@ -215,3 +215,14 @@ create policy "imports: clinic upload" on storage.objects for insert to authenti
 drop policy if exists "imports: clinic read"   on storage.objects;
 create policy "imports: clinic read" on storage.objects for select to authenticated
   using (bucket_id = 'imports' and (storage.foldername(name))[1] = public.my_clinic_id()::text);
+
+-- ─────────────────────────────────────────────────────────────
+-- 5. Table permissions for signed-in users
+--    (newer Supabase projects don't grant these automatically;
+--     Row Level Security above still limits each user to their own clinic)
+-- ─────────────────────────────────────────────────────────────
+grant usage on schema public to anon, authenticated;
+grant select, insert, update, delete on all tables in schema public to authenticated;
+grant execute on function public.my_clinic_id() to authenticated;
+grant execute on function public.import_patients(uuid, jsonb) to authenticated;
+alter default privileges in schema public grant select, insert, update, delete on tables to authenticated;
