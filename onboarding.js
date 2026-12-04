@@ -337,7 +337,7 @@
     const fileRef = useRef(); const ph = digits(v.phone); const phoneOk = ph.length === 10 && /^[6-9]/.test(ph); const nameOk = v.name.trim().length > 1; const ok = nameOk && phoneOk;
     const pick = (e) => { const f = e.target.files && e.target.files[0]; if (!f) return; if (f.size > 5e6) { set({ ...v, photoErr: 'That image is over 5 MB.' }); return; } const r = new FileReader(); r.onload = () => set({ ...v, photo: r.result, photoErr: '' }); r.readAsDataURL(f); };
     return html`<div className="ob-body narrow">
-      <span className="ob-invite"><${Icon} name="checkcircle" size=${18} />You’re joining ${s.clinic.name}</span>
+      <span className="ob-invite"><${Icon} name="checkcircle" size=${18} />You’ve been invited to join ${s.clinic.name}</span>
       <h1 className="ob-h1">Set up your profile</h1><p className="ob-sub">This takes about a minute. Your team will see this on schedules and patient records.</p>
       <div className="ob-card">
         <div className="ob-photo"><span className="ob-ava">${v.photo ? html`<img src=${v.photo} alt="Profile photo preview" />` : nameOk ? D.initials(v.name) : html`<${Icon} name="userid" size=${30} />`}</span>
@@ -401,24 +401,28 @@
   }
 
   /* ---------- step 3 ---------- */
+  /* practice data, exactly as in the Figma "Onboarding / 03 Book a demo" design */
+  const DEMO_PTS = [{ name: 'Anjali Menon', age: 34, gender: 'Female', reason: 'Toothache' }, { name: 'Rajesh Kumar', age: 45, gender: 'Male', reason: 'Filling check' }, { name: 'Soya Manas', age: 28, gender: 'Female', reason: 'Sensitivity' }, { name: 'Faizal Rahman', age: 52, gender: 'Male', reason: 'Scaling' }];
+  const DEMO_DOCS = [
+    { id: 'ann', name: 'Dr. Ann Joseph', short: 'Dr. Ann', role: 'General dentist', tone: 'blue', from: 570, booked: [600, 660] },
+    { id: 'kuriyan', name: 'Dr. Kuriyan Jacob', short: 'Dr. Kuriyan', role: 'Orthodontist', tone: 'green', from: 570, booked: [570, 630] },
+    { id: 'irene', name: 'Dr. Irene Simon', short: 'Dr. Irene', role: 'Root canal', tone: 'warm', from: 570, booked: [630, 690] },
+    { id: 'rahulm', name: 'Dr. Rahul Mohan', short: 'Dr. Rahul', role: 'Implants', tone: 'lime', from: 840, booked: [870] },
+  ];
+  const DEMO_NOW = 540; /* practice runs at 9:00 AM */
+  const demoSlots = (d) => Array.from({ length: 6 }, (_, i) => d.from + i * 30).map((t) => ({ t, free: !d.booked.includes(t) }));
+  window.DFO_DEMO = { DEMO_DOCS, demoSlots, DEMO_NOW };
   function Demo({ s, demo, setDemo, back, skip, book, onEvent }) {
-    const pool = ['Anjali Menon', 'Rajesh Kumar', 'Soya Manas', 'Faizal Rahman'].map((n) => s.patients.find((p) => p.name === n)).filter(Boolean);
-    const reasons = ['Toothache', 'Filling check', 'Sensitivity', 'Scaling'];
-    const p = pool[demo.pi % pool.length]; const reason = reasons[demo.pi % reasons.length];
-    const docs = s.doctors.map((d) => { const h = D.hoursFor(s, d.id, 0); const later = h && s.now < h[0]; return { d, h, later, off: !h || s.now >= (h ? h[1] : 0) }; });
+    const p = DEMO_PTS[demo.pi % DEMO_PTS.length]; const reason = p.reason; const pool = DEMO_PTS;
+    const docs = DEMO_DOCS.map((d) => ({ d, h: true, later: d.from > DEMO_NOW + 60, off: false }));
     const sel = docs.find((x) => x.d.id === demo.doctorId);
-    const slots = useMemo(() => {
-      if (!sel || !sel.h) return [];
-      const free = D.freeSlots(s, sel.d.id, 0); const start = Math.max(sel.h[0], Math.floor((s.now - 30) / 30) * 30); const out = [];
-      for (let t = start; t + 30 <= sel.h[1] && out.length < 6; t += 30) out.push({ t, free: free.includes(t) });
-      return out;
-    }, [demo.doctorId, Math.floor(s.now / 5)]);
+    const slots = sel ? demoSlots(sel.d) : [];
     const best = slots.find((x) => x.free);
     const focus = !demo.doctorId ? 'doc' : demo.time == null ? 'time' : 'go';
     useEffect(() => { if (focus === 'doc') return; const el = document.querySelector(focus === 'time' ? '.ob-sec.focus' : '.ob-actions .ob-cta'); if (el) setTimeout(() => el.scrollIntoView({ behavior: 'smooth', block: 'center' }), 150); }, [focus]);
     const today = D.dayDate(s, 0);
     return html`<div className="ob-body">
-      <h1 className="ob-h1">Book a demo appointment <span className="ob-demo">DEMO</span></h1><p className="ob-sub">Walk through one booking with a sample patient. It’s exactly how you’ll schedule every day.</p>
+      <h1 className="ob-h1">Book a demo appointment <span className="ob-demo">DEMO</span></h1><p className="ob-sub">Walk through one booking with a sample patient — it’s exactly how you’ll schedule every day.</p>
       <div className="ob-info"><${Icon} name="alert" size=${20} />This is practice only. Nothing is saved to your clinic’s records.</div>
       <div className="ob-card ob-book">
         <section className="ob-sec"><div className="ob-sec-h"><span className="ob-n done"><${Icon} name="check" size=${16} /></span>Patient</div>
@@ -426,10 +430,10 @@
         <section className=${cx('ob-sec', focus === 'doc' && 'focus')}><div className="ob-sec-h"><span className=${cx('ob-n', demo.doctorId && 'done')}>${demo.doctorId ? html`<${Icon} name="check" size=${16} />` : 2}</span>Doctor${focus === 'doc' && html`<span className="ob-coach"><${Icon} name="sparkles" size=${14} />Start here</span>`}</div>
           <div className="ob-docs">${docs.map(({ d, h, later, off }) => html`<button type="button" key=${d.id} disabled=${off && !later} className=${cx('ob-doc', demo.doctorId === d.id && 'on')} onClick=${() => { setDemo({ ...demo, doctorId: d.id, time: null }); onEvent('doc', d); }}>
             ${demo.doctorId === d.id && html`<span className="ob-tick"><${Icon} name="check" size=${14} /></span>`}<${Avatar} name=${d.name} size=${48} tone=${d.tone} /><b>${d.name}</b><small>${d.role}</small>
-            <em className=${cx(later && 'later', off && !later && 'off')}>${!h ? 'Not in today' : later ? `From ${fmt(h[0])}` : off ? 'Left for today' : 'Available'}</em></button>`)}</div></section>
+            <em className=${cx(later && 'later', off && !later && 'off')}>${later ? `From ${fmt(d.from).toLowerCase()}` : 'Available'}</em></button>`)}</div></section>
         <section className=${cx('ob-sec', focus === 'time' && 'focus')}><div className="ob-sec-h"><span className=${cx('ob-n', demo.time != null && 'done')}>${demo.time != null ? html`<${Icon} name="check" size=${16} />` : 3}</span>Time${focus === 'time' && html`<span className="ob-coach"><${Icon} name="sparkles" size=${14} />Pick a slot</span>`}<span className="ob-date"><${Icon} name="calendar" size=${16} />Today, ${['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][today.getDay()]} ${today.getDate()} ${today.toLocaleString('en', { month: 'short' })}</span></div>
           <div className="ob-slot-area">${!sel ? html`<p className="muted">Choose a doctor to see their free slots.</p>` : !slots.length ? html`<p className="muted">No slots left today for ${sel.d.short}. Try another doctor.</p>`
-            : html`<div className="ob-slots">${slots.map(({ t, free }) => html`<button type="button" key=${t} disabled=${!free} className=${cx('ob-slot', demo.time === t && 'on', best && best.t === t && 'best')} onClick=${() => { setDemo({ ...demo, time: t }); onEvent('time', t); }}>${best && best.t === t && demo.time !== t && html`<span className="ob-spark"><${Icon} name="sparkles" size=${12} /></span>`}${fmt(t)}</button>`)}</div>`}</div>
+            : html`<div className="ob-slots">${slots.map(({ t, free }) => html`<button type="button" key=${t} disabled=${!free} className=${cx('ob-slot', demo.time === t && 'on', best && best.t === t && 'best')} onClick=${() => { setDemo({ ...demo, time: t }); onEvent('time', t); }}>${best && best.t === t && demo.time !== t && html`<span className="ob-spark"><${Icon} name="sparkles" size=${12} /></span>`}${fmt(t).toLowerCase()}</button>`)}</div>`}</div>
           <div className="ob-legend"><span><i></i>Available</span><span><i className="l-on"></i>Selected</span><span><i className="l-bk"></i>Booked</span><span><i className="l-ai"></i>Flow AI pick</span></div></section>
       </div>
       <${Actions} onSkip=${skip} onBack=${back} onNext=${() => book(p, sel.d, demo.time)} label="Book appointment" ready=${focus === 'go'} disabled=${focus !== 'go'} /></div>`;
@@ -471,7 +475,7 @@
     useEffect(() => {
       if (step === 1) tell('s1', `Hi! I’m Flow AI. I’ll help you set up DentFlow in about 2 minutes. Start with your name. Doctors see it on every booking you make.`);
       if (step === 2) tell('s2', `Nice work, ${first(v.name)}. Now bring in the patients you already have, so search finds them from day one. Most clinics pick “Import from another app”.`);
-      if (step === 3) tell('s3', `Last step: let’s practise one booking. ${s.patients.find((p) => p.name === 'Anjali Menon') ? 'Anjali has a toothache.' : ''} Pick a doctor first. I’ll point you through it.`);
+      if (step === 3) tell('s3', `Last step: let’s practise one booking. Anjali has a toothache. Pick a doctor first. I’ll point you through it.`);
       if (step === 4) tell('s4', booked ? `That’s exactly how you’ll book every day. Open your dashboard whenever you’re ready. I’ll be in the top bar under “Ask Flow AI”.` : `All done! I’ll be in the top bar under “Ask Flow AI” whenever you need me.`);
     }, [step]);
     const nameOk = v.name.trim().length > 1; const phoneOk = digits(v.phone).length === 10 && /^[6-9]/.test(digits(v.phone));
@@ -489,7 +493,7 @@
     };
     const onDemo = (ev, x) => {
       if (ev === 'patient') tell('pt', `Switched to ${x}. In real life, you’d search by name or phone number.`, null, true);
-      if (ev === 'doc') { const h = D.hoursFor(sd, x.id, 0); const later = h && sd.now < h[0]; const free = D.freeSlots(sd, x.id, 0); tell('doc', !h ? `${x.short} isn’t in today.` : later ? `${x.short} joins at ${fmt(h[0])}. You can still book a later slot.` : `${x.short} is in today. Crossed-out slots are booked. ${free.length ? `I’d pick ${fmt(free[0])}. It’s the earliest gap (marked with a spark).` : 'No gaps left today, so try another doctor.'}`); }
+      if (ev === 'doc') { const sl = demoSlots(x).filter((z) => z.free); const later = x.from > DEMO_NOW + 60; tell('doc', later ? `${x.short} joins at ${fmt(x.from)}. You can still book one of their afternoon slots.` : `${x.short} is in today. Crossed-out slots are booked. ${sl.length ? `I’d pick ${fmt(sl[0].t)}. It’s the earliest gap (marked with a spark).` : 'No gaps left today, so try another doctor.'}`); }
       if (ev === 'time') tell('time', `Great choice. ${fmt(x)} is set. Press “Book appointment”. It’s only practice, so nothing is saved.`, null, true);
     };
     const QA = {
@@ -498,7 +502,7 @@
       3: [{ q: 'Pick for me', act: true }, { q: 'Is this saved?', a: 'No. It’s a practice booking only. Your real schedule stays untouched.' }, { q: 'What are crossed-out slots?', a: 'Already booked. Doctors set their own working hours, and you book into the gaps.' }],
     };
     const onChip = (c) => {
-      if (c.act) { const d = sd.doctors.find((x) => { const h = D.hoursFor(sd, x.id, 0); return h && sd.now >= h[0] && D.freeSlots(sd, x.id, 0).length; }) || sd.doctors[0]; const t = D.freeSlots(sd, d.id, 0)[0]; setDemo((x) => ({ ...x, doctorId: d.id, time: t ?? null })); tell('auto', t != null ? `I picked ${d.short} at ${fmt(t)}. They’re free and it’s the earliest slot. Press “Book appointment” to confirm.` : `I picked ${d.short}, but there are no slots left today.`, 'Pick for me'); return; }
+      if (c.act) { const d = DEMO_DOCS[0]; const t = demoSlots(d).find((z) => z.free).t; setDemo((x) => ({ ...x, doctorId: d.id, time: t })); tell('auto', `I picked ${d.short} at ${fmt(t)}. They’re free and it’s the earliest slot. Press “Book appointment” to confirm.`, 'Pick for me'); return; }
       tell('qa', c.a, c.q, true);
     };
 
