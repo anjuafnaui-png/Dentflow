@@ -1,290 +1,171 @@
-/* DentFlow receptionist onboarding: profile, patient import, practice booking, with a Flow AI guide. */
+/* DentFlow receptionist onboarding (approved design): blue side panel with the 3 steps and Flo, the
+   Flow AI character, who reacts to what the receptionist enters; the form sits on the right.
+   Saves to Supabase when it is connected (window.DFDB). */
 (function () {
   const D = window.DF;
-  const { html, useState, useEffect, useRef, useMemo, fmt, pat, Icon, Avatar, cx, useStore } = D;
+  const { html, useState, useEffect, useRef, useMemo, fmt, Icon, Avatar, cx, useStore } = D;
+  const Flo = D.Flo;
 
-  /* ---------- styles (kept here so the page shell stays unchanged) ---------- */
   const css = `
-.ob { height: 100%; display: flex; background: var(--bg); }
-.ob-side { position: relative; overflow: hidden; flex: none; width: clamp(300px, 28vw, 420px); display: flex; flex-direction: column; padding: 48px 40px 32px; color: #fff;
-  background: radial-gradient(90% 45% at 100% 0%, rgba(43, 80, 232, .45) 0%, transparent 65%), radial-gradient(70% 40% at 0% 100%, rgba(255, 170, 120, .22) 0%, transparent 65%), linear-gradient(180deg, #1C1C20 0%, #121214 100%); }
-.ob-side::before { content: ""; position: absolute; width: 360px; height: 360px; border-radius: 50%; right: -150px; top: -190px; background: rgba(255,255,255,.07); }
-.ob-side::after { content: ""; position: absolute; width: 420px; height: 420px; border-radius: 50%; left: -150px; bottom: -260px; border: 1px solid rgba(255,255,255,.14); }
-.ob-logo { position: relative; z-index: 1; display: flex; align-items: center; gap: 12px; font-size: 26px; font-weight: 700; letter-spacing: -.01em; }
-.ob-logo i { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 11px; background: #fff; color: #141416; }
-.ob-steps { position: relative; z-index: 1; list-style: none; margin: 52px 0 0; padding: 0; display: flex; flex-direction: column; }
-.ob-steps li { position: relative; display: flex; gap: 20px; padding-bottom: 28px; }
-.ob-steps li:not(:last-child)::before { content: ""; position: absolute; left: 21px; top: 50px; bottom: 6px; width: 2px; background: rgba(255,255,255,.28); }
-.ob-steps li.done:not(:last-child)::before { background: var(--lime); }
-.ob-dot { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 99px; border: 1.5px solid rgba(255,255,255,.5); font-weight: 700; color: rgba(255,255,255,.75); background: transparent; transition: all .25s; }
-.ob-steps .on .ob-dot { background: #fff; color: #141416; border-color: #fff; box-shadow: 0 0 0 6px rgba(255,255,255,.15); }
-.ob-steps .done .ob-dot { background: var(--lime); color: var(--on-lime); border-color: var(--lime); }
-.ob-steps small { display: block; font-size: 12px; font-weight: 700; letter-spacing: .06em; opacity: .7; margin-top: 2px; }
-.ob-steps b { display: block; font-size: 20px; margin-top: 4px; }
-.ob-steps li > div > span { display: block; margin-top: 4px; font-size: 15px; opacity: .85; }
-.ob-steps li:not(.on):not(.done) b, .ob-steps li:not(.on):not(.done) div > span { opacity: .6; }
-.ob-secure { position: relative; z-index: 1; margin-top: 20px; display: flex; gap: 12px; align-items: center; font-size: 14px; opacity: .9; }
-.ob-main { flex: 1; min-width: 0; overflow-y: auto; position: relative; }
-.ob-main::before { content: ""; position: absolute; right: -120px; top: -160px; width: 420px; height: 420px; border-radius: 50%; background: radial-gradient(circle, #FFE3D3 0%, transparent 70%); opacity: .9; pointer-events: none; }
-.ob-top { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: 16px; padding: 28px 40px 16px; background: linear-gradient(var(--bg) 70%, transparent); }
-.ob-bars { display: flex; gap: 6px; } .ob-bars i { width: 32px; height: 4px; border-radius: 9px; background: var(--border); transition: all .3s; } .ob-bars i.on { width: 52px; background: var(--blue); }
-.ob-top > span { color: var(--muted); font-weight: 600; }
-.ob-help { margin-left: auto; display: inline-flex; align-items: center; gap: 8px; padding: 10px 18px; border-radius: 99px; border: 1px solid var(--line); background: var(--surface); font-weight: 600; }
-.ob-help:hover { border-color: var(--blue); color: var(--blue); }
-.ob-body { position: relative; max-width: 880px; margin: 0 auto; padding: 8px 40px 160px; display: flex; flex-direction: column; gap: 22px; animation: obIn .35s ease; }
-.ob-body.narrow { max-width: 640px; }
-@keyframes obIn { from { opacity: 0; transform: translateY(12px); } }
-.ob-h1 { font-size: 38px; line-height: 1.12; font-weight: 700; letter-spacing: -.02em; display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
-.ob-sub { font-size: 17px; color: var(--muted); margin-top: -10px; }
-.ob-invite { align-self: flex-start; display: inline-flex; align-items: center; gap: 8px; padding: 7px 14px; border-radius: 99px; background: var(--ok-bg); color: var(--ok); border: 1px solid color-mix(in srgb, var(--ok) 25%, transparent); font-weight: 600; font-size: 14px; }
-.ob-card { background: var(--surface); border: 1px solid var(--line); border-radius: 24px; padding: 28px; box-shadow: 0 12px 40px rgba(18, 18, 20, .06); display: flex; flex-direction: column; gap: 20px; }
-.ob-photo { display: flex; align-items: center; gap: 18px; padding-bottom: 20px; border-bottom: 1px solid var(--line); }
-.ob-ava { flex: none; display: grid; place-items: center; width: 72px; height: 72px; border-radius: 99px; background: var(--soft-blue); color: var(--blue); border: 1px solid var(--card-border); overflow: hidden; font-size: 24px; font-weight: 700; }
-.ob-ava img { width: 100%; height: 100%; object-fit: cover; }
-.ob-opt { padding: 2px 9px; border-radius: 99px; background: var(--surface-2); color: var(--muted); font-size: 12px; font-weight: 600; margin-left: 8px; }
-.ob-out { display: inline-flex; align-items: center; gap: 8px; padding: 11px 18px; border-radius: 14px; border: 1px solid var(--border); background: var(--surface); font-weight: 600; }
-.ob-out:hover { border-color: var(--blue); color: var(--blue); }
-.ob-label { font-weight: 700; display: flex; align-items: center; gap: 8px; }
-.ob-label small { margin-left: auto; font-weight: 500; color: var(--muted); display: inline-flex; gap: 6px; align-items: center; }
-.ob-in { width: 100%; height: 56px; border-radius: 14px !important; font-size: 16px; }
-.ob-phone { display: flex; align-items: center; height: 56px; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); }
-.ob-phone:focus-within { border-color: var(--blue); box-shadow: 0 0 0 3px var(--soft-blue); }
-.ob-phone b { padding: 0 14px 0 18px; border-right: 1px solid var(--line); font-weight: 600; display: inline-flex; gap: 6px; align-items: center; }
-.ob-phone input { border: 0 !important; box-shadow: none !important; height: 100%; font-size: 16px; background: transparent; }
-.ob-ok { color: var(--ok); font-size: 13px; font-weight: 600; display: inline-flex; gap: 6px; align-items: center; }
-.ob-err { color: var(--err); font-size: 13px; font-weight: 600; }
-.ob-locked { display: flex; align-items: center; gap: 12px; padding: 16px 18px; border-radius: 14px; background: var(--surface-2); font-size: 16px; }
-.ob-locked small { margin-left: auto; color: var(--muted); }
-.ob-cta { display: inline-flex; align-items: center; justify-content: center; gap: 14px; height: 60px; padding: 0 10px 0 28px; border: 0; border-radius: 16px; background: var(--blue); color: #fff; font-size: 17px; font-weight: 700; transition: transform .1s, box-shadow .2s, background .15s; }
-.ob-cta i { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 99px; background: var(--accent-grad); color: #fff; transition: transform .2s; }
-.ob-cta:hover:not(:disabled) { background: var(--blue-2); } .ob-cta:hover:not(:disabled) i { transform: translateX(3px); }
-.ob-cta:disabled { background: var(--muted-2); opacity: 1; } .ob-cta:disabled i { background: rgba(255,255,255,.35); color: #fff; }
-.ob-cta.full { width: 100%; padding-left: 10px; }
-.ob-cta.ready { animation: obGlow 2s ease-in-out infinite; }
-@keyframes obGlow { 50% { box-shadow: 0 0 0 7px color-mix(in srgb, var(--lime) 55%, transparent); } }
-.ob-legal { text-align: center; color: var(--muted-2); font-size: 13px; }
-.ob-actions { display: flex; align-items: center; gap: 12px; }
-.ob-skip { border: 0; background: transparent; color: var(--muted); font-size: 16px; font-weight: 600; padding: 12px; }
-.ob-skip:hover { color: var(--blue); }
-.ob-back { display: inline-flex; align-items: center; gap: 10px; height: 60px; padding: 0 24px; border-radius: 16px; border: 1px solid var(--border); background: var(--surface); font-size: 16px; font-weight: 600; }
-.ob-methods { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
-.ob-method { position: relative; display: flex; flex-direction: column; gap: 10px; padding: 26px 24px 20px; border-radius: 22px; border: 1.5px solid var(--line); background: var(--surface); text-align: left; transition: border-color .15s, box-shadow .2s, transform .15s; }
-.ob-method:hover { transform: translateY(-2px); box-shadow: 0 12px 30px rgba(18, 18, 20, .08); }
-.ob-method.on { border-color: var(--blue); box-shadow: 0 0 0 5px var(--soft-blue); }
-.ob-method .tile { width: 54px; height: 54px; border-radius: 14px; margin-bottom: 8px; }
-.ob-method.on .tile { background: var(--blue); color: #fff; }
-.ob-method b { font-size: 19px; } .ob-method p { color: var(--muted); font-size: 15px; flex: 1; }
-.ob-method footer { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-top: 14px; border-top: 1px solid var(--line); color: var(--muted-2); font-size: 14px; font-weight: 600; }
-.ob-radio { position: absolute; top: 22px; right: 22px; width: 26px; height: 26px; border-radius: 99px; border: 1.5px solid var(--border); }
-.ob-method.on .ob-radio { border: 8px solid var(--blue); }
-.ob-pop { padding: 4px 10px; border-radius: 99px; background: var(--soft-blue); color: var(--blue); font-size: 13px; }
-.ob-drop { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 28px; border: 2px dashed var(--border); border-radius: 20px; background: var(--surface); text-align: center; color: var(--muted); transition: all .15s; }
-.ob-drop.over { border-color: var(--blue); background: var(--soft-blue); color: var(--blue); }
-.ob-drop b { color: var(--text); font-size: 16px; }
-.ob-link { display: flex; gap: 10px; }
-.ob-prog { display: flex; flex-direction: column; gap: 10px; padding: 20px; border-radius: 20px; background: var(--surface); border: 1px solid var(--line); }
-.ob-prog .progress { height: 8px; } .ob-prog .progress i { transition: width .2s linear; }
-.ob-result { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
-.ob-result > div { padding: 14px; border-radius: 16px; background: var(--bg); display: flex; flex-direction: column; gap: 2px; }
-.ob-result b { font-size: 26px; font-weight: 700; } .ob-result small { color: var(--muted); }
-.ob-note { display: flex; gap: 10px; align-items: center; color: var(--muted); font-size: 15px; }
-.ob-info { display: flex; gap: 12px; align-items: center; padding: 16px 20px; border-radius: 16px; background: var(--soft-blue); border: 1px solid var(--card-border); color: var(--blue-ink); font-size: 16px; }
-.ob-demo { padding: 4px 12px; border-radius: 99px; background: var(--lime); color: var(--on-lime); font-size: 12px; font-weight: 800; letter-spacing: .04em; }
-.ob-book { padding: 0; gap: 0; }
-.ob-sec { position: relative; padding: 26px 28px; display: flex; flex-direction: column; gap: 18px; border-bottom: 1px solid var(--line); transition: background .3s; }
-.ob-sec:last-child { border-bottom: 0; }
-.ob-sec.focus { background: color-mix(in srgb, var(--lime) 9%, var(--surface)); }
-.ob-sec.focus::before { content: ""; position: absolute; left: 0; top: 18px; bottom: 18px; width: 4px; border-radius: 0 4px 4px 0; background: var(--lime); }
-.ob-sec-h { display: flex; align-items: center; gap: 12px; font-size: 19px; font-weight: 700; }
-.ob-n { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 99px; background: var(--soft-blue); color: var(--blue); font-size: 15px; }
-.ob-n.done { background: var(--ok-bg); color: var(--ok); }
-.ob-coach { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px; border-radius: 99px; background: var(--lime); color: var(--on-lime); font-size: 13px; font-weight: 700; animation: obBob 1.6s ease-in-out infinite; }
-@keyframes obBob { 50% { transform: translateY(-3px); } }
-.ob-pt { display: flex; align-items: center; gap: 16px; padding: 18px 20px; border-radius: 18px; border: 1px solid var(--line); }
-.ob-pt small { color: var(--muted); font-size: 15px; }
-.ob-change { margin-left: auto; border: 0; background: transparent; color: var(--blue); font-weight: 700; font-size: 16px; }
-.ob-docs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
-.ob-doc { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding: 20px 18px; border-radius: 18px; border: 1.5px solid var(--line); background: var(--surface); text-align: left; transition: all .15s; }
-.ob-doc:hover:not(:disabled) { border-color: var(--blue-3); }
-.ob-doc.on { border-color: var(--blue); background: var(--soft-blue); box-shadow: 0 0 0 4px color-mix(in srgb, var(--blue) 12%, transparent); }
-.ob-doc .avatar { margin-bottom: 10px; }
-.ob-doc b { font-size: 16px; } .ob-doc small { color: var(--muted); font-size: 14px; }
-.ob-doc em { font-style: normal; margin-top: 10px; display: inline-flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 600; color: var(--ok); }
-.ob-doc em::before { content: ""; width: 7px; height: 7px; border-radius: 9px; background: currentColor; }
-.ob-doc em.later { color: #C2410C; } .ob-doc em.off { color: var(--muted); }
-.ob-doc .ob-tick { position: absolute; top: 16px; right: 16px; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 99px; background: var(--blue); color: #fff; }
-.ob-date { margin-left: auto; display: inline-flex; align-items: center; gap: 8px; padding: 9px 16px; border-radius: 99px; border: 1px solid var(--border); font-size: 15px; font-weight: 600; }
-.ob-slots { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; }
-.ob-slot { position: relative; height: 58px; border-radius: 14px; border: 1px solid var(--border); background: var(--surface); font-size: 16px; font-weight: 600; font-variant-numeric: tabular-nums; }
-.ob-slot:disabled { background: var(--surface-2); border-color: transparent; color: var(--muted-2); text-decoration: line-through; opacity: 1; }
-.ob-slot.on { background: var(--blue); border-color: var(--blue); color: #fff; }
-.ob-slot.best:not(.on) { border-color: var(--lime); box-shadow: inset 0 0 0 1.5px var(--lime); }
-.ob-slot .ob-spark { position: absolute; top: -9px; right: -6px; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 99px; background: var(--lime); color: var(--on-lime); }
-.ob-legend { display: flex; gap: 22px; color: var(--muted); font-size: 14px; flex-wrap: wrap; }
-.ob-legend span { display: inline-flex; gap: 8px; align-items: center; } .ob-legend i { width: 14px; height: 14px; border-radius: 4px; border: 1px solid var(--border); }
-.ob-legend .l-on { background: var(--blue); border-color: var(--blue); } .ob-legend .l-bk { background: var(--surface-2); border-color: transparent; } .ob-legend .l-ai { border: 1.5px solid var(--lime); }
-.nav-guide { width: 100%; border: 0; background: transparent; text-align: left; }
-.nav-guide .ic { color: var(--blue); }
-/* Flow AI guide */
-.ob-guide { position: fixed; z-index: 30; right: 28px; bottom: 28px; width: 360px; max-width: calc(100% - 32px); border-radius: 24px; background: var(--surface); border: 1px solid var(--card-border); box-shadow: 0 24px 60px rgba(11, 30, 70, .18); overflow: hidden; animation: obIn .4s ease; }
-.ob-guide-h { display: flex; align-items: center; gap: 12px; padding: 14px 14px 14px 16px; background: linear-gradient(135deg, #1C1C20, #2E2E35); color: #fff; }
-.ob-orb { position: relative; flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 99px; background: var(--accent-grad); color: #fff; }
-.ob-orb::after { content: ""; position: absolute; inset: -4px; border-radius: 99px; border: 2px solid var(--lime); opacity: .6; animation: obPing 2.2s ease-out infinite; }
-@keyframes obPing { to { inset: -12px; opacity: 0; } }
-.ob-guide-h small { display: block; opacity: .85; font-size: 12px; }
-.ob-x { margin-left: auto; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 99px; border: 0; background: rgba(255,255,255,.16); color: #fff; }
-.ob-thread { display: flex; flex-direction: column; gap: 10px; padding: 16px; max-height: 300px; overflow-y: auto; }
-.ob-msg { align-self: flex-start; max-width: 92%; padding: 11px 14px; border-radius: 4px 18px 18px 18px; background: var(--bg); font-size: 14px; line-height: 1.5; animation: obMsg .3s ease; }
-.ob-msg.me { align-self: flex-end; border-radius: 18px 4px 18px 18px; background: var(--blue); color: #fff; }
-@keyframes obMsg { from { opacity: 0; transform: translateY(6px) scale(.98); } }
-.ob-typing { align-self: flex-start; display: inline-flex; gap: 4px; padding: 14px 16px; border-radius: 4px 18px 18px 18px; background: var(--bg); }
-.ob-typing i { width: 7px; height: 7px; border-radius: 9px; background: var(--muted-2); animation: obDot 1s infinite; }
-.ob-typing i:nth-child(2) { animation-delay: .15s; } .ob-typing i:nth-child(3) { animation-delay: .3s; }
-@keyframes obDot { 30% { transform: translateY(-4px); background: var(--blue); } }
-.ob-chips { display: flex; gap: 8px; flex-wrap: wrap; padding: 0 16px 16px; }
-.ob-chips button { padding: 7px 12px; border-radius: 99px; border: 1px solid var(--border); background: var(--surface); font-size: 13px; font-weight: 600; color: var(--text-2); }
-.ob-chips button:hover { border-color: var(--blue); color: var(--blue); }
-.ob-chips button.act { background: var(--lime-soft); border-color: var(--lime); color: var(--on-lime); }
-.ob-pill { position: fixed; z-index: 30; right: 28px; bottom: 28px; display: inline-flex; align-items: center; gap: 10px; padding: 8px 18px 8px 8px; border-radius: 99px; border: 0; background: #0D1526; color: #fff; font-weight: 700; box-shadow: var(--shadow-lg); }
-.ob-pill .ob-orb { width: 34px; height: 34px; }
-.ob-pill em { font-style: normal; display: grid; place-items: center; min-width: 20px; height: 20px; border-radius: 99px; background: #FF6B6B; font-size: 11px; }
-/* guide docked in the blue rail (desktop) */
-.ob-side .ob-guide { position: relative; z-index: 1; right: auto; bottom: auto; width: auto; max-width: none; flex: 1 1 auto; min-height: 0; margin-top: 8px; display: flex; flex-direction: column;
-  background: rgba(255,255,255,.1); border: 1px solid rgba(255,255,255,.22); box-shadow: none; backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); color: #fff; }
-.ob-side .ob-guide-h { background: transparent; border-bottom: 1px solid rgba(255,255,255,.14); }
-.ob-side .ob-thread { flex: 1 1 auto; min-height: 60px; max-height: none; }
-.ob-side .ob-msg, .ob-side .ob-typing { background: rgba(255,255,255,.15); color: #fff; }
-.ob-side .ob-msg.me { background: var(--lime); color: var(--on-lime); }
-.ob-side .ob-typing i { background: rgba(255,255,255,.7); }
-.ob-side .ob-chips button { background: rgba(255,255,255,.08); border-color: rgba(255,255,255,.3); color: #fff; }
-.ob-side .ob-chips button:hover { background: rgba(255,255,255,.18); border-color: #fff; color: #fff; }
-.ob-side .ob-chips button.act { background: var(--lime); border-color: var(--lime); color: var(--on-lime); }
-.ob-side .ob-pill { position: relative; right: auto; bottom: auto; z-index: 1; align-self: flex-start; margin-top: 8px; background: rgba(255,255,255,.14); }
-@media (max-height: 940px) { .ob:not(.m) .ob-steps li > div > span { display: none; } .ob:not(.m) .ob-steps li { padding-bottom: 18px; } .ob:not(.m) .ob-steps { margin-top: 32px; } .ob:not(.m) .ob-side { padding-top: 32px; } }
-/* success */
-.ob-done { position: relative; min-height: 100%; display: grid; place-items: center; padding: 40px 24px; overflow: hidden; }
-.ob-done-card { position: relative; z-index: 1; width: min(560px, 100%); text-align: center; display: flex; flex-direction: column; align-items: center; gap: 18px; animation: obIn .5s ease; }
-.ob-burst { position: relative; display: grid; place-items: center; width: 116px; height: 116px; border-radius: 99px; background: var(--lime); color: var(--on-lime); box-shadow: 0 0 0 14px color-mix(in srgb, var(--lime) 30%, transparent), 0 0 0 30px color-mix(in srgb, var(--lime) 12%, transparent); animation: obPop .6s cubic-bezier(.2, 1.6, .4, 1); }
-@keyframes obPop { from { transform: scale(.3); opacity: 0; } }
-.ob-conf { position: absolute; top: -20px; width: 10px; height: 16px; border-radius: 3px; animation: obFall linear forwards; }
-@keyframes obFall { to { transform: translateY(110vh) rotate(720deg); opacity: .2; } }
-.ob-sum { width: 100%; display: flex; flex-direction: column; gap: 2px; padding: 8px; border-radius: 22px; background: var(--surface); border: 1px solid var(--line); text-align: left; }
-.ob-sum div { display: flex; align-items: center; gap: 14px; padding: 12px; border-radius: 14px; }
-.ob-sum div + div { border-top: 1px solid var(--line); border-radius: 0; }
-.ob-sum small { color: var(--muted); display: block; }
-.ob-tip { display: inline-flex; align-items: center; gap: 8px; color: var(--muted); font-size: 14px; }
+.oc { --c-ink: #0E1A33; --c-ink2: #33415C; --c-muted: #5B6880; --c-faint: #8592AA; --c-line: #E3E8F1; --c-blue: #1A4FDC; --c-blue2: #1641B8; --c-soft: #EAF0FF; --c-lime: #D6FB00; --c-ok: #12733A; --c-err: #B42318;
+  height: 100%; display: flex; overflow: hidden; background: #F3F6FB; color: var(--c-ink); font-family: var(--font); -webkit-font-smoothing: antialiased; }
+.oc b { font-weight: 700; }
+/* side panel */
+.oc-rail { position: relative; flex: none; width: 400px; display: flex; flex-direction: column; padding: 40px 40px 28px; color: #fff; overflow: hidden;
+  background: radial-gradient(70% 35% at 100% 0%, rgba(255, 255, 255, .14) 0%, transparent 60%), linear-gradient(170deg, #2563F0 0%, #1A4FDC 55%, #1745CC 100%); }
+.oc-rail::before { content: ""; position: absolute; left: -180px; bottom: -120px; width: 460px; height: 460px; border-radius: 50%; border: 1px solid rgba(255, 255, 255, .12); pointer-events: none; }
+.oc-rail::after { content: ""; position: absolute; right: -90px; top: -90px; width: 260px; height: 260px; border-radius: 50%; background: rgba(255, 255, 255, .05); pointer-events: none; }
+.oc-logo { position: relative; z-index: 1; display: flex; align-items: center; gap: 12px; font-size: 24px; font-weight: 700; letter-spacing: -.01em; }
+.oc-logo i { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 9px; background: #fff; color: var(--c-blue); }
+.oc-steps { position: relative; z-index: 1; list-style: none; margin: 44px 0 0; padding: 0; }
+.oc-steps li { position: relative; display: flex; gap: 18px; padding-bottom: 26px; }
+.oc-steps li:not(:last-child)::after { content: ""; position: absolute; left: 15px; top: 38px; bottom: 2px; width: 2px; border-radius: 2px; background: rgba(255, 255, 255, .22); }
+.oc-steps li.done:not(:last-child)::after { background: var(--c-lime); }
+.oc-dot { flex: none; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; border: 1.5px solid rgba(255, 255, 255, .55); font-size: 13px; font-weight: 700; color: rgba(255, 255, 255, .85); }
+.oc-steps .on .oc-dot { background: #fff; color: var(--c-blue); border-color: #fff; box-shadow: 0 0 0 6px rgba(255, 255, 255, .16); }
+.oc-steps .done .oc-dot { background: var(--c-lime); border-color: var(--c-lime); color: var(--c-ink); }
+.oc-steps small { display: block; font-size: 11px; font-weight: 700; letter-spacing: .1em; color: rgba(255, 255, 255, .65); }
+.oc-steps b { display: block; margin-top: 3px; font-size: 17px; color: #fff; }
+.oc-steps .d { display: block; margin-top: 3px; font-size: 14px; color: rgba(255, 255, 255, .75); }
+.oc-steps li:not(.on):not(.done) b { color: rgba(255, 255, 255, .8); }
+.oc-secure { position: relative; z-index: 1; margin-top: auto; padding-top: 16px; display: flex; gap: 10px; font-size: 13px; color: rgba(255, 255, 255, .78); }
+/* Flo card */
+.oc-flo { position: relative; z-index: 1; padding: 16px; border-radius: 22px; background: rgba(255, 255, 255, .12); border: 1px solid rgba(255, 255, 255, .24); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); }
+.oc-flo-h { display: flex; align-items: center; gap: 12px; }
+.oc-flo-h b { display: block; font-size: 15.5px; font-weight: 800; color: #fff; }
+.oc-flo-h small { display: flex; align-items: center; gap: 6px; font-size: 12.5px; color: rgba(255, 255, 255, .8); }
+.oc-flo-h small i { width: 7px; height: 7px; border-radius: 50%; background: var(--c-lime); box-shadow: 0 0 0 3px rgba(214, 251, 0, .25); }
+.oc-flo-x { margin-left: auto; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 10px; border: 0; background: rgba(255, 255, 255, .16); color: #fff; }
+.oc-msgs { display: flex; flex-direction: column; gap: 8px; margin-top: 14px; }
+.oc-bub { padding: 12px 14px; border-radius: 6px 18px 18px 18px; background: #fff; color: var(--c-ink2); font-size: 14px; line-height: 1.5; box-shadow: 0 10px 24px rgba(10, 30, 120, .25); animation: ocIn .3s ease both; }
+.oc-bub b { color: var(--c-ink); }
+.oc-bub.me { align-self: flex-end; max-width: 85%; border-radius: 18px 6px 18px 18px; background: var(--c-lime); color: var(--c-ink); font-weight: 700; box-shadow: none; }
+.oc-typing { display: inline-flex; gap: 5px; width: max-content; padding: 10px 14px; }
+.oc-typing i { width: 7px; height: 7px; border-radius: 50%; background: #9AA8C2; animation: ocDot 1.1s infinite; } .oc-typing i:nth-child(2) { animation-delay: .15s; } .oc-typing i:nth-child(3) { animation-delay: .3s; }
+.oc-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+.oc-chips button { display: inline-flex; align-items: center; gap: 4px; padding: 6px 11px; border-radius: 99px; border: 1px solid rgba(255, 255, 255, .3); background: rgba(255, 255, 255, .14); color: #fff; font: inherit; font-size: 12px; font-weight: 700; }
+.oc-chips button:hover { background: rgba(255, 255, 255, .24); }
+.oc-chips button.l { background: var(--c-lime); border-color: var(--c-lime); color: var(--c-ink); }
+.oc-ask { display: flex; align-items: center; gap: 8px; margin-top: 12px; height: 44px; padding: 0 5px 0 14px; border-radius: 14px; background: rgba(255, 255, 255, .96); }
+.oc-ask input { flex: 1; min-width: 0; height: 100%; border: 0; background: transparent; padding: 0; font: inherit; font-size: 13.5px; color: var(--c-ink); outline: 0; box-shadow: none; }
+.oc-ask input::placeholder { color: var(--c-faint); }
+.oc-ask button { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 10px; border: 0; background: var(--c-blue); color: var(--c-lime); } .oc-ask button:disabled { opacity: .5; }
+/* main */
+.oc-main { position: relative; flex: 1; min-width: 0; display: flex; flex-direction: column; overflow-y: auto; overflow-x: hidden; }
+.oc-main::before { content: ""; position: absolute; right: -120px; top: -140px; width: 420px; height: 420px; border-radius: 50%; background: rgba(214, 226, 250, .55); pointer-events: none; }
+.oc-main::after { content: ""; position: absolute; right: -40px; top: 120px; width: 240px; height: 240px; border-radius: 50%; background: rgba(225, 233, 250, .6); pointer-events: none; }
+.oc-top { position: relative; z-index: 1; display: flex; align-items: center; gap: 14px; padding: 40px 56px 0; }
+.oc-bars { display: flex; gap: 6px; } .oc-bars i { width: 40px; height: 4px; border-radius: 9px; background: #D5DCE8; } .oc-bars i.on { background: var(--c-blue); }
+.oc.m .oc-help { height: 36px; padding: 0 12px; font-size: 13px; white-space: nowrap; }
+.oc-top > span { font-size: 13.5px; font-weight: 600; color: var(--c-muted); white-space: nowrap; }
+.oc-help { margin-left: auto; display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 16px; border-radius: 99px; border: 1px solid var(--c-line); background: #fff; font: inherit; font-size: 14px; font-weight: 700; color: var(--c-ink); }
+.oc-help:hover { border-color: var(--c-ink); }
+.oc-col { position: relative; z-index: 1; width: min(540px, 100%); margin: 22px auto 0; padding: 0 0 32px; }
+.oc-col.wide { width: min(820px, 100%); }
+.oc-invite { display: inline-flex; align-items: center; gap: 8px; height: 32px; padding: 0 14px; border-radius: 99px; background: #EAF8EE; border: 1px solid #BEE6CA; color: var(--c-ok); font-size: 13px; font-weight: 700; }
+.oc h1 { margin-top: 16px; display: flex; align-items: center; flex-wrap: wrap; gap: 12px; font-size: 32px; font-weight: 700; letter-spacing: -.02em; line-height: 1.15; }
+.oc-sub { margin-top: 8px; font-size: 15.5px; line-height: 1.55; color: var(--c-muted); }
+.oc-card { margin-top: 20px; padding: 24px; border-radius: 22px; background: #fff; box-shadow: 0 1px 2px rgba(14, 26, 51, .04), 0 14px 40px rgba(30, 50, 100, .07); }
+.oc-photo { display: flex; align-items: center; gap: 14px; padding-bottom: 20px; border-bottom: 1px solid #EDF1F7; }
+.oc-photo img, .oc-ph { flex: none; width: 58px; height: 58px; border-radius: 50%; object-fit: cover; }
+.oc-ph { display: grid; place-items: center; background: var(--c-soft); color: var(--c-blue); }
+.oc-photo .grow b { font-size: 14.5px; } .oc-tag { margin-left: 6px; padding: 2px 8px; border-radius: 99px; background: #F1F4F9; font-size: 11px; font-weight: 700; color: var(--c-muted); }
+.oc-photo small { display: block; margin-top: 3px; font-size: 12.5px; color: var(--c-faint); }
+.oc-btn-o { display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 14px; border-radius: 12px; border: 1px solid #DDE3EE; background: #fff; font: inherit; font-size: 14px; font-weight: 700; color: var(--c-ink); white-space: nowrap; }
+.oc-btn-o:hover { border-color: var(--c-ink); }
+.oc-link { border: 0; background: transparent; padding: 4px 2px; font: inherit; font-size: 14px; font-weight: 700; color: var(--c-blue); }
+.oc-link:hover { text-decoration: underline; text-underline-offset: 3px; }
+.oc-field { margin-top: 16px; }
+.oc-lab { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; font-size: 14px; font-weight: 700; }
+.oc-lab em { display: inline-flex; align-items: center; gap: 4px; font-style: normal; font-size: 12.5px; font-weight: 700; color: var(--c-ok); }
+.oc-lab em.g { color: var(--c-faint); font-weight: 600; } .oc-lab em.e { color: var(--c-err); }
+.oc-in { display: flex; align-items: center; height: 50px; border-radius: 13px; border: 1.5px solid #DFE5EF; background: #fff; transition: border-color .15s, box-shadow .15s; }
+.oc-in:focus-within { border-color: var(--c-blue); box-shadow: 0 0 0 4px rgba(26, 79, 220, .13); }
+.oc-in.ok { border-color: #8FD1A8; } .oc-in.ok:focus-within { border-color: var(--c-blue); }
+.oc-in.bad { border-color: var(--c-err); } .oc-in.bad:focus-within { box-shadow: 0 0 0 4px rgba(180, 35, 24, .12); }
+.oc-in input { flex: 1; min-width: 0; height: 100%; border: 0; background: transparent; padding: 0 14px; font: inherit; font-size: 15px; color: var(--c-ink); outline: 0; box-shadow: none; }
+.oc-in input::placeholder { color: #A3ADC0; }
+.oc-in .pre { display: flex; align-items: center; gap: 6px; padding: 0 12px 0 14px; border-right: 1px solid var(--c-line); font-weight: 700; }
+.oc-sep { margin-top: 18px; padding-top: 18px; border-top: 1px solid #EDF1F7; }
+.oc-lock { display: flex; align-items: center; gap: 12px; width: 100%; height: 48px; margin-top: 10px; padding: 0 14px; border-radius: 13px; border: 0; background: #F3F5F9; font: inherit; font-size: 15px; color: var(--c-ink); text-align: left; cursor: help; }
+.oc-lock .ic { color: var(--c-muted); } .oc-lock b { flex: 1; min-width: 0; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .oc-lock small { font-size: 12px; color: #98A2B3; }
+.oc-cta { margin-top: 22px; display: flex; align-items: center; justify-content: center; gap: 12px; width: 100%; height: 52px; border-radius: 14px; border: 0; background: var(--c-blue); color: #fff; font: inherit; font-size: 15.5px; font-weight: 700; box-shadow: 0 10px 24px rgba(26, 79, 220, .28); transition: background .15s, transform .15s; }
+.oc-cta:hover:not(:disabled), .oc-btn:hover:not(:disabled) { background: var(--c-blue2); transform: translateY(-1px); }
+.oc-cta:disabled, .oc-btn:disabled { background: #A9BCEB; box-shadow: none; cursor: not-allowed; }
+.oc-arr { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--c-lime); color: var(--c-ink); }
+.oc-legal { margin-top: 18px; text-align: center; font-size: 12.5px; color: #98A2B3; }
+.oc-acts { display: flex; align-items: center; gap: 12px; margin-top: 22px; }
+.oc-skip { margin-right: auto; border: 0; background: transparent; padding: 6px 0; font: inherit; font-size: 14px; font-weight: 700; color: var(--c-muted); }
+.oc-skip:hover { color: var(--c-ink); }
+.oc-btn { display: inline-flex; align-items: center; gap: 10px; height: 48px; padding: 0 8px 0 20px; border-radius: 14px; border: 0; background: var(--c-blue); color: #fff; font: inherit; font-size: 15px; font-weight: 700; box-shadow: 0 10px 22px rgba(26, 79, 220, .25); transition: background .15s, transform .15s; }
+.oc-btn.w { padding: 0 18px; background: #fff; color: var(--c-ink); border: 1px solid #DDE3EE; box-shadow: none; } .oc-btn.w:hover { background: #fff; border-color: var(--c-ink); }
+/* import */
+.oc-opts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin-top: 26px; }
+.oc-opt { position: relative; display: flex; flex-direction: column; align-items: flex-start; min-height: 228px; padding: 22px; border-radius: 20px; border: 2px solid #fff; background: #fff; box-shadow: 0 14px 34px rgba(30, 50, 100, .06); font: inherit; color: var(--c-ink); text-align: left; transition: border-color .15s, box-shadow .15s, transform .15s; }
+.oc-opt:hover { transform: translateY(-2px); border-color: #C9D6F5; }
+.oc-opt.on { border-color: var(--c-blue); box-shadow: 0 0 0 5px rgba(26, 79, 220, .1), 0 14px 34px rgba(30, 50, 100, .08); }
+.oc-opt .t { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 12px; background: #F1F4F9; color: var(--c-ink2); }
+.oc-opt.on .t { background: var(--c-blue); color: #fff; }
+.oc-rd { position: absolute; top: 20px; right: 20px; width: 22px; height: 22px; border-radius: 50%; border: 1.5px solid #CBD3E1; } .oc-opt.on .oc-rd { border: 7px solid var(--c-blue); }
+.oc-opt b { margin-top: 18px; font-size: 16px; } .oc-opt p { margin-top: 6px; font-size: 13.5px; line-height: 1.5; color: var(--c-muted); }
+.oc-opt footer { width: 100%; margin-top: auto; padding-top: 14px; border-top: 1px solid #EDF1F7; display: flex; align-items: center; justify-content: space-between; font-size: 12.5px; font-weight: 600; color: var(--c-faint); }
+.oc-pop { padding: 3px 10px; border-radius: 99px; background: var(--c-soft); color: var(--c-blue); font-size: 11.5px; font-weight: 800; }
+.oc-strip { margin-top: 16px; display: flex; align-items: center; gap: 14px; padding: 16px 18px; border-radius: 18px; border: 1.5px dashed #B9C8EE; background: #F7F9FF; animation: ocIn .3s ease both; }
+.oc-strip.over { border-color: var(--c-blue); background: var(--c-soft); }
+.oc-strip.solid { border-style: solid; border-color: #fff; background: #fff; box-shadow: 0 10px 28px rgba(30, 50, 100, .06); }
+.oc-strip .ti { flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; background: var(--c-soft); color: var(--c-blue); }
+.oc-strip .ti.ok { background: #E3F4E8; color: var(--c-ok); }
+.oc-strip .grow { min-width: 0; } .oc-strip .grow > b { font-size: 14.5px; } .oc-strip small { display: block; margin-top: 2px; font-size: 12.5px; color: var(--c-muted); }
+.oc-prog { height: 6px; margin-top: 8px; border-radius: 9px; background: #E3E9F5; overflow: hidden; } .oc-prog i { display: block; height: 100%; border-radius: 9px; background: var(--c-blue); transition: width .2s; }
+.oc-strip .oc-in { flex: 1; height: 44px; }
+.oc-err { display: block; margin-top: 6px; font-size: 13px; font-weight: 700; color: var(--c-err); }
+.oc-note { display: flex; align-items: center; gap: 8px; margin-top: 22px; font-size: 13px; color: var(--c-muted); }
+/* demo */
+.oc-demo { padding: 3px 10px; border-radius: 99px; background: var(--c-lime); color: var(--c-ink); font-size: 12px; font-weight: 800; letter-spacing: .04em; }
+.oc-info { display: flex; align-items: center; gap: 10px; margin-top: 20px; min-height: 46px; padding: 10px 16px; border-radius: 14px; background: var(--c-soft); color: #1F3FD0; font-size: 14px; font-weight: 600; }
+.oc-sec { padding: 20px 24px; } .oc-sec + .oc-sec { border-top: 1px solid #EDF1F7; }
+.oc-sh { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; font-size: 15.5px; font-weight: 700; }
+.oc-n { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--c-soft); color: var(--c-blue); font-size: 12px; font-weight: 800; } .oc-n.ok { background: #E3F4E8; color: var(--c-ok); }
+.oc-pt { display: flex; align-items: center; gap: 14px; padding: 12px 16px; border-radius: 16px; border: 1px solid #EDF1F7; }
+.oc-pt b { font-size: 15.5px; } .oc-pt small { display: block; font-size: 13px; color: var(--c-muted); } .oc-pt .oc-link { margin-left: auto; }
+.oc-docs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.oc-doc { position: relative; display: flex; flex-direction: column; align-items: flex-start; padding: 14px; border-radius: 16px; border: 2px solid #E6EBF3; background: #fff; font: inherit; color: var(--c-ink); text-align: left; transition: border-color .15s; }
+.oc-doc:hover { border-color: #B9C8EE; } .oc-doc.on { border-color: var(--c-blue); background: #F5F8FF; }
+.oc-doc b { margin-top: 12px; font-size: 14px; } .oc-doc small { font-size: 12.5px; color: var(--c-muted); }
+.oc-doc em { display: flex; align-items: center; gap: 5px; margin-top: 8px; font-style: normal; font-size: 12px; font-weight: 700; color: var(--c-ok); } .oc-doc em::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; } .oc-doc em.l { color: #B54708; }
+.oc-ck { position: absolute; top: 12px; right: 12px; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--c-blue); color: #fff; }
+.oc-day { margin-left: auto; display: inline-flex; align-items: center; gap: 8px; height: 34px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--c-line); font-size: 13px; font-weight: 700; }
+.oc-slots { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; }
+.oc-slot { position: relative; height: 46px; border-radius: 12px; border: 1.5px solid #E6EBF3; background: #fff; font: inherit; font-size: 14.5px; font-weight: 700; color: var(--c-ink); }
+.oc-slot:hover:not(:disabled) { border-color: #B9C8EE; }
+.oc-slot:disabled { background: #F3F5F9; border-color: #F3F5F9; color: #A3ADC0; text-decoration: line-through; cursor: not-allowed; }
+.oc-slot.on { background: var(--c-blue); border-color: var(--c-blue); color: #fff; }
+.oc-pick { position: absolute; top: -10px; right: -6px; padding: 2px 7px; border-radius: 99px; background: var(--c-lime); color: var(--c-ink); font-size: 10.5px; font-weight: 800; text-decoration: none; }
+.oc-empty { display: flex; align-items: center; justify-content: center; gap: 8px; height: 46px; border-radius: 12px; border: 1.5px dashed #D5DCE8; font-size: 13.5px; color: var(--c-muted); }
+.oc-legend { display: flex; flex-wrap: wrap; gap: 18px; margin-top: 12px; font-size: 12.5px; color: var(--c-muted); }
+.oc-legend span { display: flex; align-items: center; gap: 6px; } .oc-legend i { width: 10px; height: 10px; border-radius: 3px; border: 1.5px solid #CBD3E1; } .oc-legend i.s { background: var(--c-blue); border-color: var(--c-blue); } .oc-legend i.b { background: #F3F5F9; border-color: #F3F5F9; } .oc-legend i.f { background: var(--c-lime); border-color: var(--c-lime); }
 /* mobile */
-.ob.m { flex-direction: column; }
-.ob.m .ob-side { width: auto; padding: 18px 18px 22px; border-radius: 0 0 28px 28px; flex-direction: column; gap: 18px; }
-.ob.m .ob-logo { font-size: 22px; } .ob.m .ob-logo i { width: 34px; height: 34px; }
-.ob.m .ob-steps { margin: 0; flex-direction: row; gap: 8px; }
-.ob.m .ob-steps li { flex: 1; flex-direction: column; gap: 8px; padding: 0; }
-.ob.m .ob-steps li::before { display: none; }
-.ob.m .ob-dot { width: 32px; height: 32px; font-size: 13px; }
-.ob.m .ob-steps b { font-size: 13px; margin: 0; } .ob.m .ob-steps small, .ob.m .ob-steps li > div > span, .ob.m .ob-secure { display: none; }
-.ob.m .ob-main::before { display: none; }
-.ob.m .ob-top { padding: 14px 16px 8px; }
-.ob.m .ob-body { padding: 4px 16px 40px; gap: 18px; }
-.ob.m .ob-h1 { font-size: 28px; } .ob.m .ob-sub { font-size: 15px; }
-.ob.m .ob-card { padding: 18px; border-radius: 20px; }
-.ob.m .ob-methods, .ob.m .ob-docs { grid-template-columns: 1fr; }
-.ob.m .ob-docs { grid-template-columns: 1fr 1fr; }
-.ob.m .ob-slots { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-.ob.m .ob-result { grid-template-columns: 1fr 1fr 1fr; } .ob.m .ob-result b { font-size: 20px; }
-.ob.m .ob-sec { padding: 18px; }
-.ob.m .ob-actions { flex-wrap: wrap; } .ob.m .ob-actions .ob-cta { flex: 1; }
-.ob.m .ob-cta { height: 54px; font-size: 15px; padding-left: 18px; white-space: nowrap; gap: 10px; } .ob.m .ob-cta i { width: 34px; height: 34px; } .ob.m .ob-back { height: 54px; padding: 0 16px; }
-.ob.m .ob-actions .ob-skip { order: 3; width: 100%; }
-.ob-dock { position: sticky; bottom: 12px; z-index: 6; padding: 0 12px 12px; display: flex; flex-direction: column; }
-.ob.m .ob-body { padding-bottom: 24px; }
-.ob.m .ob-guide { position: relative; right: auto; bottom: auto; width: auto; max-width: none; box-shadow: 0 14px 40px rgba(11, 30, 70, .22); }
-.ob.m .ob-guide-h { padding: 10px 10px 10px 12px; } .ob.m .ob-guide-h .ob-orb { width: 34px; height: 34px; }
-.ob.m .ob-thread { max-height: 200px; padding: 12px; }
-.ob.m .ob-pill { position: relative; right: auto; bottom: auto; align-self: flex-end; }
-.ob.m .ob-pt { padding: 12px; gap: 12px; } .ob.m .ob-pt .avatar { width: 44px !important; height: 44px !important; }
-.ob.m .ob-sec-h { flex-wrap: wrap; } .ob.m .ob-date { margin-left: 0; width: 100%; justify-content: center; }
-.ob.m .ob-help span { display: none; }
-.ob:not(.m) .ob-main { overflow: hidden; display: flex; flex-direction: column; }
-.ob:not(.m) .ob-top { position: relative; flex: none; padding-top: 22px; padding-bottom: 10px; }
-.ob-fit { flex: 1 1 auto; min-height: 0; overflow: hidden; }
-.ob-fit-in { transform-origin: top center; }
-.ob:not(.m) .ob-body { padding-bottom: 28px; gap: 18px; }
-.ob:not(.m) .ob-done { min-height: 0; height: 100%; }
-.ob:not(.m) .ob-sec { padding: 20px 26px; gap: 14px; }
-.ob:not(.m) .ob-doc { padding: 16px; } .ob:not(.m) .ob-doc .avatar { width: 42px !important; height: 42px !important; margin-bottom: 6px; } .ob:not(.m) .ob-doc em { margin-top: 6px; }
-.ob:not(.m) .ob-pt { padding: 14px 18px; } .ob:not(.m) .ob-slot { height: 52px; } .ob:not(.m) .ob-info { padding: 12px 18px; }
-.ob-locked { border: 1px dashed var(--border); cursor: not-allowed; color: var(--text-2); }
-.ob-locked .lk { display: inline-flex; align-items: center; gap: 5px; margin-left: 10px; padding: 4px 10px; border-radius: 99px; background: var(--surface); border: 1px solid var(--border); font-size: 12px; font-weight: 700; color: var(--muted); }
-.ob-lock-note { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 13px; }
-.ob-hint { min-height: 18px; }
-.ob-stage { min-height: 268px; display: flex; flex-direction: column; gap: 10px; }
-.ob-slot-area { min-height: 52px; }
-.ob-aichip { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 99px; border: 0; background: var(--lime-soft); color: #B8420F; font-weight: 700; font-size: 13px; }
-.ob-aichip:hover { filter: brightness(.97); }
-.ob-guide-h .ob-status { display: flex; align-items: center; gap: 6px; font-size: 12px; opacity: .85; } .ob-status i { display: inline-block; flex: none; width: 7px; height: 7px; border-radius: 9px; background: #4ADE80; box-shadow: 0 0 0 3px rgba(74, 222, 128, .25); }
-.ob-ask { display: flex; align-items: center; gap: 8px; margin: 0 16px 16px; padding: 6px 6px 6px 14px; border-radius: 14px; background: var(--surface); border: 1px solid var(--border); }
-.ob-ask input { border: 0 !important; box-shadow: none !important; padding: 8px 0; background: transparent; font-size: 14px; }
-.ob-ask button { flex: none; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 10px; border: 0; background: var(--accent-grad); color: #fff; }
-.ob-side .ob-ask { background: rgba(255, 255, 255, .1); border-color: rgba(255, 255, 255, .3); } .ob-side .ob-ask input { color: #fff; } .ob-side .ob-ask input::placeholder { color: rgba(255, 255, 255, .6); }
-.ob-ask.flash { animation: obFlash 1s ease 2; } @keyframes obFlash { 50% { box-shadow: 0 0 0 4px rgba(43, 80, 232, .45); } }
-@media (max-width: 1180px) { .ob:not(.m) .ob-slot-area { min-height: 114px; } }
-@media (max-width: 1180px) { .ob:not(.m) .ob-docs { grid-template-columns: repeat(2, minmax(0, 1fr)); } .ob:not(.m) .ob-slots { grid-template-columns: repeat(3, minmax(0, 1fr)); } .ob:not(.m) .ob-methods { grid-template-columns: 1fr; } }
-@media (max-width: 1100px) { .ob:not(.m) .ob-guide { width: 320px; } }
-/* ---------- theme v3: light glass rail, ink + lime accents ---------- */
-.ob { background: transparent; }
-.ob-side { color: var(--text); background: linear-gradient(180deg, rgba(255, 255, 255, .78) 0%, rgba(255, 255, 255, .5) 100%); border-right: 1px solid rgba(255, 255, 255, .95); box-shadow: 8px 0 40px rgba(20, 22, 30, .04); backdrop-filter: blur(22px); -webkit-backdrop-filter: blur(22px); }
-.ob-side::before { background: radial-gradient(circle, rgba(232, 245, 190, .9) 0%, transparent 70%); }
-.ob-side::after { border-color: rgba(14, 26, 51, .06); }
-.ob-logo i { background: var(--blue); color: var(--lime); }
-.ob-dot { border-color: rgba(14, 26, 51, .18); color: var(--muted); background: rgba(255, 255, 255, .7); }
-.ob-steps .on .ob-dot { background: var(--blue); color: #fff; border-color: #0E1A33; box-shadow: 0 0 0 6px rgba(14, 26, 51, .07); }
-.ob-steps .done .ob-dot { background: var(--lime); color: #0E1A33; border-color: var(--lime); }
-.ob-steps li:not(:last-child)::before { background: rgba(14, 26, 51, .1); } .ob-steps li.done:not(:last-child)::before { background: #2B50E8; }
-.ob-steps small { color: var(--muted); opacity: 1; } .ob-steps li > div > span { color: var(--muted); opacity: 1; }
-.ob-secure { color: var(--muted); }
-.ob-main::before { background: radial-gradient(circle, rgba(232, 245, 190, .75) 0%, transparent 70%); }
-.ob-top { background: linear-gradient(rgba(236, 237, 239, .9) 70%, transparent); }
-.ob:not(.m) .ob-top { background: transparent; }
-.ob-bars i { background: rgba(14, 26, 51, .1); } .ob-bars i.on { background: var(--blue); }
-.ob-help { background: var(--glass-strong); border-color: rgba(255, 255, 255, .95); box-shadow: var(--shadow); }
-.ob-aichip { background: var(--blue); color: #fff; }
-.ob-invite { background: var(--glass-strong); color: var(--ok); border-color: rgba(34, 102, 58, .18); }
-.ob-card, .ob-method, .ob-drop, .ob-prog, .ob-doc, .ob-pt, .ob-slot, .ob-sum, .ob-back, .ob-out { background: var(--glass-strong); border-color: rgba(255, 255, 255, .95); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); }
-.ob-card { box-shadow: var(--shadow); }
-.ob-method { border-color: rgba(255, 255, 255, .95); box-shadow: var(--shadow); } .ob-method.on { border-color: #0E1A33; box-shadow: 0 0 0 4px rgba(14, 26, 51, .06), var(--shadow); }
-.ob-method .tile { background: rgba(14, 26, 51, .05); color: var(--text); } .ob-method.on .tile { background: var(--blue); color: var(--lime); } .ob-method.on .ob-radio { border-color: var(--blue); }
-.ob-pop { background: var(--lime); color: #0E1A33; }
-.ob-sec.focus { background: linear-gradient(90deg, rgba(239, 248, 207, .7), rgba(255, 255, 255, 0)); } .ob-sec.focus::before { background: var(--blue); }
-.ob-coach, .ob-demo { background: var(--lime); color: #0E1A33; }
-.ob-doc.on { background: rgba(255, 255, 255, .95); border-color: #0E1A33; box-shadow: 0 0 0 4px rgba(14, 26, 51, .06); }
-.ob-slot.on { background: var(--blue); border-color: #0E1A33; color: #fff; } .ob-slot.best:not(.on) { border-color: #9DB800; box-shadow: inset 0 0 0 1.5px #C5E000; background: #F7FFD6; }
-.ob-slot .ob-spark { background: var(--lime); color: #0E1A33; }
-.ob-info { background: var(--glass-strong); border-color: rgba(255, 255, 255, .95); color: var(--text-2); }
-.ob-locked { background: rgba(14, 26, 51, .04); }
-.ob-cta { background: var(--blue); box-shadow: 0 10px 24px rgba(43, 80, 232, .3); } .ob-cta i { background: var(--lime); color: #0E1A33; } .ob-cta:hover:not(:disabled) { background: #1F3FD0; }
-.ob-cta:disabled { background: #C9CBD0; } .ob-cta.ready { animation: obGlow3 2s ease-in-out infinite; } @keyframes obGlow3 { 50% { box-shadow: 0 0 0 7px rgba(212, 238, 94, .55); } }
-.ob-orb { background: var(--blue); color: var(--lime); } .ob-orb::after { border-color: var(--lime); }
-.ob-burst { background: var(--lime); color: #0E1A33; box-shadow: 0 0 0 14px rgba(212, 238, 94, .3), 0 0 0 30px rgba(212, 238, 94, .12); }
-/* Flow AI guide inside the light rail */
-.ob-side .ob-guide { background: rgba(255, 255, 255, .72); border: 1px solid rgba(255, 255, 255, .95); color: var(--text); box-shadow: 0 14px 40px rgba(20, 22, 30, .08); }
-.ob-side .ob-guide-h { border-bottom-color: rgba(14, 26, 51, .06); }
-.ob-guide-h { background: linear-gradient(135deg, #FFFFFF, #F1F4F7); color: var(--text); }
-.ob-x { background: rgba(14, 26, 51, .06); color: var(--text); }
-.ob-side .ob-msg, .ob-side .ob-typing, .ob-msg, .ob-typing { background: rgba(14, 26, 51, .05); color: var(--text); }
-.ob-side .ob-msg.me, .ob-msg.me { background: var(--blue); color: #fff; }
-.ob-side .ob-typing i, .ob-typing i { background: rgba(14, 26, 51, .35); }
-.ob-side .ob-chips button, .ob-chips button { background: rgba(255, 255, 255, .9); border-color: rgba(14, 26, 51, .1); color: var(--text-2); }
-.ob-side .ob-chips button:hover { background: #fff; border-color: #0E1A33; color: var(--text); }
-.ob-side .ob-chips button.act, .ob-chips button.act { background: var(--lime); border-color: var(--lime); color: #0E1A33; }
-.ob-side .ob-ask, .ob-ask { background: #fff; border-color: rgba(14, 26, 51, .1); } .ob-side .ob-ask input { color: var(--text); } .ob-side .ob-ask input::placeholder { color: var(--muted-2); }
-.ob-ask button { background: var(--blue); color: var(--lime); }
-.ob-ask.flash { animation: obFlash3 1s ease 2; } @keyframes obFlash3 { 50% { box-shadow: 0 0 0 4px rgba(212, 238, 94, .8); } }
-.ob-pill, .ob-side .ob-pill { background: var(--blue); color: #fff; }
-.ob.m .ob-side { border-radius: 0 0 28px 28px; }
-.ob-guide-h .flo2 { margin: -2px 0; }
-.ob-guide-h b { font-size: 16px; font-weight: 800; }
-.ob-pill .flo2 { margin-left: -4px; }
-.ob-side { background-image: radial-gradient(80% 40% at 100% 0%, rgba(150, 175, 255, .35) 0%, transparent 70%) !important; }
+.oc.m { flex-direction: column; }
+.oc-mhead { flex: none; padding: 16px 16px 14px; color: #fff; background: linear-gradient(170deg, #2563F0 0%, #1A4FDC 60%, #1745CC 100%); }
+.oc-mhead .oc-logo { font-size: 19px; } .oc-mhead .oc-logo i { width: 28px; height: 28px; }
+.oc-msteps { display: flex; gap: 8px; margin-top: 14px; }
+.oc-msteps span { flex: 1; display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 700; color: rgba(255, 255, 255, .75); }
+.oc-msteps .oc-dot { width: 24px; height: 24px; font-size: 11px; } .oc-msteps .on { color: #fff; } .oc-msteps .on .oc-dot { background: #fff; color: var(--c-blue); border-color: #fff; } .oc-msteps .done .oc-dot { background: var(--c-lime); border-color: var(--c-lime); color: var(--c-ink); }
+.oc-mflo { display: flex; align-items: center; gap: 12px; width: 100%; margin-top: 14px; padding: 10px 12px; border-radius: 16px; border: 1px solid rgba(255, 255, 255, .24); background: rgba(255, 255, 255, .12); color: #fff; font: inherit; font-size: 13.5px; line-height: 1.45; text-align: left; }
+.oc-mflo span.t { flex: 1; min-width: 0; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; } .oc-mflo b { color: #fff; }
+.oc.m .oc-top { padding: 16px 16px 0; } .oc.m .oc-col { padding: 0 16px 24px; margin-top: 14px; } .oc.m h1 { font-size: 24px; } .oc.m .oc-sub { font-size: 14.5px; }
+.oc.m .oc-card { padding: 18px; } .oc.m .oc-sec { padding: 16px; }
+.oc.m .oc-opts { grid-template-columns: minmax(0, 1fr); } .oc.m .oc-opt { min-height: 0; } .oc.m .oc-docs { grid-template-columns: repeat(2, minmax(0, 1fr)); } .oc.m .oc-slots { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.oc.m .oc-strip { flex-wrap: wrap; } .oc.m .oc-acts { flex-wrap: wrap; } .oc.m .oc-acts .oc-btn:last-child { flex: 1; justify-content: space-between; }
+.oc-sheet { position: fixed; inset: 0; z-index: 60; display: flex; flex-direction: column; justify-content: flex-end; background: rgba(14, 26, 51, .4); }
+.oc-sheet .oc-flo { border-radius: 24px 24px 0 0; padding: 18px 16px 22px; background: linear-gradient(170deg, #2563F0 0%, #1A4FDC 60%, #1745CC 100%); border: 0; animation: ocUp .25s ease both; }
+body:has(.oc:not(.m)) .mode-switch { top: 10px; bottom: auto; right: auto; left: calc(200px + 50vw); transform: translateX(-50%); }
+@keyframes ocIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@keyframes ocUp { from { transform: translateY(30px); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes ocDot { 0%, 60%, 100% { transform: none; opacity: .5; } 30% { transform: translateY(-4px); opacity: 1; } }
+@media (max-width: 1180px) { .oc-rail { width: 330px; padding: 32px 26px 24px; } .oc-top { padding-left: 36px; padding-right: 36px; } .oc-col { padding-left: 36px; padding-right: 36px; } .oc-col.wide { width: 100%; } body:has(.oc:not(.m)) .mode-switch { left: calc(165px + 50vw); } }
+@media (max-height: 820px) { .oc-steps { margin-top: 28px; } .oc-steps li { padding-bottom: 18px; } .oc-steps .d { display: none; } .oc-rail { padding-top: 30px; } }
+@media (prefers-reduced-motion: reduce) { .oc * { animation: none !important; transition: none !important; } }
 /* done: a different, celebratory mode */
 .obd { position: relative; height: 100%; overflow: hidden; display: grid; place-items: center; padding: 32px; color: #fff; font-family: var(--font);
   background: radial-gradient(45% 50% at 78% 30%, rgba(90, 80, 255, .55) 0%, transparent 70%), radial-gradient(35% 40% at 15% 85%, rgba(110, 245, 255, .22) 0%, transparent 70%), radial-gradient(30% 30% at 20% 10%, rgba(214, 251, 0, .12) 0%, transparent 70%), linear-gradient(160deg, #0B1440 0%, #131F63 55%, #1A2C8F 100%); }
@@ -322,132 +203,32 @@
 @keyframes obTw { 0%, 100% { opacity: .2; transform: scale(.6); } 50% { opacity: 1; transform: scale(1.2); } }
 @media (max-width: 860px) { .obd { place-items: start center; overflow-y: auto; padding: 24px 16px; } .obd-in { grid-template-columns: 1fr; gap: 24px; } .obd-stage { order: -1; min-height: 0; padding-top: 40px; } .obd h1 { font-size: 34px; } .obd-card { width: min(320px, 100%); } .obd-stamp { right: -6px; } .obd-flo { right: -6px; } }
 
-.ob.m .ob-top { background: #EDF2FA; gap: 12px; } .ob.m .ob-top > span { white-space: nowrap; } .ob.m .ob-aichip { display: none; } .ob.m .ob-help { margin-left: auto; }
-
 `;
   const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
+
+  /* icons not in the shared set */
+  const sv = (d, size = 18, w = 2) => html`<svg className="ic" width=${size} height=${size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth=${w} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" dangerouslySetInnerHTML=${{ __html: d }}></svg>`;
+  const IC = {
+    help: (s) => sv('<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .8-1 1.5V14M12 17h.01"/>', s),
+    info: (s) => sv('<circle cx="12" cy="12" r="9"/><path d="M12 16v-4M12 8h.01"/>', s),
+    mail: (s) => sv('<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/>', s),
+    scan: (s) => sv('<path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2M7 12h10"/>', s),
+    link: (s) => sv('<path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/>', s),
+    back: (s) => sv('<path d="M19 12H5M11 6l-6 6 6 6"/>', s),
+    down: (s) => sv('<path d="M6 9l6 6 6-6"/>', s),
+    user: (s) => sv('<circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4.5-6 8-6s7 2 8 6"/>', s),
+  };
 
   const digits = (v) => (v || '').replace(/\D/g, '');
   const first = (n) => (n || '').trim().split(/\s+/)[0] || '';
   const phoneFmt = (p) => { const d = digits(p).slice(-10); return d.length === 10 ? `+91 ${d.slice(0, 5)} ${d.slice(5)}` : p; };
+  const rich = (t) => String(t).split(/(\*\*[^*]+\*\*)/g).map((x, i) => (/^\*\*/.test(x) ? html`<b key=${i}>${x.slice(2, -2)}</b>` : x));
   const tm = (t) => fmt(t).toLowerCase();
-  const Flo = D.Flo;
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  const nameOk = (n) => (n || '').trim().length > 1 && /[a-zA-Zഀ-ൿ]/.test(n);
+  const phoneOk = (p) => { const d = digits(p); return d.length === 10 && /^[6-9]/.test(d); };
 
-  /* ---------- Flow AI guide ---------- */
-  function Guide({ say, chips, onChip, onAsk, mobile, open, setOpen, unread, flash }) {
-    const [thread, setThread] = useState([]); const [typing, setTyping] = useState(false); const [mood, setMood] = useState('idle'); const [bump, setBump] = useState(0); const [exp, setExp] = useState(false); const compact = mobile && !exp; const end = useRef(); const last = useRef(''); const [q, setQ] = useState('');
-    useEffect(() => {
-      if (!say || say.key === last.current) return; last.current = say.key; setTyping(true); setMood('think');
-      let t2; const t = setTimeout(() => { setTyping(false); setThread((th) => [...th, ...(say.me ? [{ me: true, text: say.me }] : []), { text: say.text }].slice(-6)); setMood(say.mood || 'idle'); if (say.mood === 'happy') setBump((b) => b + 1); if (say.mood) t2 = setTimeout(() => setMood('idle'), 1800); }, say.fast ? 350 : 750);
-      return () => { clearTimeout(t); clearTimeout(t2); };
-    }, [say && say.key]);
-    useEffect(() => { if (end.current) end.current.scrollTop = end.current.scrollHeight; }, [thread.length, typing]);
-    if (!open) return html`<button type="button" className="ob-pill" onClick=${() => setOpen(true)}><${D.Flo} size=${34} mood=${mood} />Flow AI guide${unread ? html`<em>${unread}</em>` : null}</button>`;
-    return html`<aside className="ob-guide" aria-live="polite" aria-label="Flow AI guide">
-      <div className="ob-guide-h"><${D.Flo} size=${mobile ? 38 : 48} mood=${mood} float key=${'f' + bump} bounce=${bump > 0} /><div><b>Flo · Flow AI</b><small className="ob-status"><i></i>Online · your setup guide</small></div>
-        ${mobile && html`<button type="button" className="ob-x" style=${{ marginLeft: 'auto' }} aria-label=${exp ? 'Show less' : 'Show more'} onClick=${() => setExp(!exp)}><${Icon} name="chevronleft" size=${18} style=${{ transform: exp ? 'rotate(-90deg)' : 'rotate(90deg)' }} /></button>`}
-        <button type="button" className="ob-x" style=${mobile ? { marginLeft: 0 } : null} aria-label="Minimise guide" onClick=${() => setOpen(false)}><${Icon} name="x" size=${18} /></button></div>
-      <div className="ob-thread" ref=${end}>${(compact ? thread.slice(-1) : thread).map((m, i) => html`<div key=${i} className=${cx('ob-msg', m.me && 'me')}>${m.text}</div>`)}${typing && html`<div className="ob-typing"><i></i><i></i><i></i></div>`}</div>
-      ${chips && chips.length > 0 && !compact && html`<div className="ob-chips">${chips.map((c) => html`<button type="button" key=${c.q} className=${cx(c.act && 'act')} onClick=${() => onChip(c)}>${c.act && html`<${Icon} name="sparkles" size=${12} />`} ${c.q}</button>`)}</div>`}
-      ${!compact && html`<form className=${cx('ob-ask', flash && 'flash')} onSubmit=${(e) => { e.preventDefault(); if (q.trim()) { onAsk(q.trim()); setQ(''); } }}><input id="ob-ask" value=${q} onInput=${(e) => setQ(e.target.value)} placeholder="Ask Flow AI anything…" aria-label="Ask Flow AI" /><button type="submit" aria-label="Send"><${Icon} name="send" size=${16} /></button></form>`}
-    </aside>`;
-  }
-
-  /* scales a step down so it always fits the window (desktop) instead of scrolling */
-  function Fit({ children, on }) {
-    const outer = useRef(); const inner = useRef(); const [k, setK] = useState(1); const tallest = useRef(0);
-    useEffect(() => {
-      if (!on || !window.ResizeObserver) return;
-      const measure = () => { const o = outer.current, i = inner.current; if (!o || !i || !i.offsetHeight) return; tallest.current = Math.max(tallest.current, i.offsetHeight); const nk = Math.min(1, o.clientHeight / tallest.current); setK((pk) => Math.abs(pk - nk) > 0.005 ? nk : pk); };
-      measure(); const ro = new ResizeObserver(measure); ro.observe(outer.current); ro.observe(inner.current); return () => ro.disconnect();
-    }, [on]);
-    if (!on) return children;
-    return html`<div className="ob-fit" ref=${outer}><div className="ob-fit-in" ref=${inner} style=${k < 0.999 ? { transform: `scale(${k})` } : null}>${children}</div></div>`;
-  }
-
-  /* ---------- left rail ---------- */
-  const STEPS = [['Profile setup', 'Tell your team who you are.'], ['Import patients', 'Bring in the patients you already see.'], ['Book a demo', 'Practice booking with a sample patient.']];
-  function Rail({ step, children }) {
-    return html`<aside className="ob-side"><div className="ob-logo"><i><${Icon} name="tooth" size=${22} /></i>Dentflow</div>
-      <ol className="ob-steps">${STEPS.map(([t, d], i) => html`<li key=${t} className=${cx(step > i + 1 && 'done', step === i + 1 && 'on')}><span className="ob-dot">${step > i + 1 ? html`<${Icon} name="check" size=${18} />` : i + 1}</span><div><small>STEP ${i + 1}</small><b>${t}</b><span>${d}</span></div></li>`)}</ol>
-      ${children}<div className="ob-secure"><${Icon} name="lock" size=${20} />Your clinic’s data is encrypted and stored securely.</div></aside>`;
-  }
-  function Actions({ onBack, onSkip, onNext, label, ready, disabled }) {
-    return html`<div className="ob-actions">${onSkip && html`<button type="button" className="ob-skip" onClick=${onSkip}>Skip for now</button>`}<span className="grow"></span>
-      ${onBack && html`<button type="button" className="ob-back" onClick=${onBack}><${Icon} name="chevronleft" size=${18} />Back</button>`}
-      <button type="button" className=${cx('ob-cta', ready && 'ready')} disabled=${disabled} onClick=${onNext}>${label}<i><${Icon} name="arrowright" size=${20} /></i></button></div>`;
-  }
-
-  /* ---------- step 1 ---------- */
-  function Profile({ s, v, set, next, mobile }) {
-    const fileRef = useRef(); const ph = digits(v.phone); const phoneOk = ph.length === 10 && /^[6-9]/.test(ph); const nameOk = v.name.trim().length > 1; const ok = nameOk && phoneOk;
-    const pick = (e) => { const f = e.target.files && e.target.files[0]; if (!f) return; if (f.size > 5e6) { set({ ...v, photoErr: 'That image is over 5 MB.' }); return; } const r = new FileReader(); r.onload = () => set({ ...v, photo: r.result, photoErr: '' }); r.readAsDataURL(f); };
-    return html`<div className="ob-body narrow">
-      <span className="ob-invite"><${Icon} name="checkcircle" size=${18} />You’ve been invited to join ${s.clinic.name}</span>
-      <h1 className="ob-h1">Set up your profile</h1><p className="ob-sub">This takes about a minute. Your team will see this on schedules and patient records.</p>
-      <div className="ob-card">
-        <div className="ob-photo"><span className="ob-ava">${v.photo ? html`<img src=${v.photo} alt="Profile photo preview" />` : nameOk ? D.initials(v.name) : html`<${Icon} name="userid" size=${30} />`}</span>
-          <div className="grow"><b>Profile photo</b><span className="ob-opt">Optional</span><small className="muted block" style=${{ marginTop: 4 }}>${v.photoErr ? html`<span className="ob-err">${v.photoErr}</span>` : 'JPG or PNG, up to 5 MB'}</small></div>
-          <input ref=${fileRef} type="file" accept="image/png,image/jpeg" hidden onChange=${pick} /><button type="button" className="ob-out" onClick=${() => fileRef.current.click()}><${Icon} name="upload" size=${18} />${v.photo ? 'Change' : 'Upload'}</button></div>
-        <label className="stack-sm"><span className="ob-label">Full name ${nameOk && html`<small className="ob-ok"><${Icon} name="check" size=${14} />Looks good</small>`}</span><input id="ob-name" className="ob-in" value=${v.name} autoComplete="name" onInput=${(e) => set({ ...v, name: e.target.value })} placeholder="e.g. Priya Nair" /></label>
-        <label className="stack-sm"><span className="ob-label">Mobile number ${phoneOk && html`<small className="ob-ok"><${Icon} name="check" size=${14} />Valid number</small>`}</span>
-          <div className="ob-phone"><b>+91</b><input id="ob-phone" inputMode="numeric" autoComplete="tel-national" value=${v.phone} onInput=${(e) => set({ ...v, phone: digits(e.target.value).slice(0, 10).replace(/^(\d{5})(\d)/, '$1 $2') })} placeholder="10-digit mobile number" /></div>
-          <span className="ob-hint">${ph.length === 10 && !phoneOk && html`<span className="ob-err">Indian mobile numbers start with 6, 7, 8 or 9.</span>`}</span></label>
-        <div className="stack-sm" style=${{ paddingTop: 18, borderTop: '1px solid var(--line)' }}><span className="ob-label">Role & email<small><${Icon} name="lock" size=${14} />Set by your clinic</small></span>
-          <div className="ob-locked" title="Locked: set by your clinic admin" aria-label=${'Role: ' + s.user.role + ' (locked)'}><${Icon} name="userid" size=${20} />${s.user.role}<small>Role</small><span className="lk"><${Icon} name="lock" size=${13} />Locked</span></div>
-          <div className="ob-locked" title="Locked: set by your clinic admin" aria-label=${'Email: ' + s.user.email + ' (locked)'}><${Icon} name="chat" size=${20} />${s.user.email}<small>Email</small><span className="lk"><${Icon} name="lock" size=${13} />Locked</span></div>
-          <span className="ob-lock-note"><${Icon} name="lock" size=${14} />Only your clinic admin can change your role and email.</span></div>
-        <button type="button" className=${cx('ob-cta full', ok && 'ready')} disabled=${!ok} onClick=${next}>Continue<i><${Icon} name="arrowright" size=${20} /></i></button>
-      </div>
-      <p className="ob-legal">By continuing, you agree to Dentflow’s Terms of Service and Privacy Policy.</p></div>`;
-  }
-
-  /* ---------- step 2 ---------- */
-  const METHODS = [
-    { id: 'scan', icon: 'camera', t: 'Scan & upload', d: 'Scan paper registers or upload files straight from your device.', f: 'PDF, JPG, PNG', accept: '.pdf,image/*' },
-    { id: 'app', icon: 'transfer', t: 'Import from another app', d: 'Switching software? Upload an export file, or let our team move it for you.', f: 'CSV, XLSX', pop: true, accept: '.csv,.xlsx,.xls' },
-    { id: 'link', icon: 'globe', t: 'Paste a link', d: 'Paste a Google Sheets or Drive link. Make sure link sharing is on.', f: 'Google Sheets' },
-  ];
-  function Import({ imp, setImp, back, next, skip, onEvent }) {
-    const fileRef = useRef(); const [over, setOver] = useState(false); const [url, setUrl] = useState(''); const [urlErr, setUrlErr] = useState('');
-    const m = METHODS.find((x) => x.id === imp.method);
-    const DB = window.DFDB && window.DFDB.enabled ? window.DFDB : null;
-    const run = (label, job) => {
-      setImp({ ...imp, status: 'run', pct: 0, label }); onEvent('run');
-      if (DB && job) { /* real import: animate while Supabase works, then show its real counts */
-        const stages = ['Uploading ' + label, 'Matching columns', 'Checking duplicates by phone']; let p = 0;
-        const t = setInterval(() => { p = Math.min(90, p + 3); setImp((x) => ({ ...x, pct: p, stage: stages[Math.min(2, Math.floor(p / 34))] })); }, 80);
-        job().then((r) => { clearInterval(t); setImp((x) => ({ ...x, status: 'done', pct: 100, ...r })); onEvent(r.queued ? 'queued' : 'done', r); })
-          .catch((e) => { clearInterval(t); setImp((x) => ({ ...x, status: 'idle', err: DB.friendly(e) })); onEvent('error', DB.friendly(e)); });
-        return;
-      }
-      const stages = ['Reading ' + label, 'Matching columns', 'Checking duplicates by phone']; let p = 0;
-      const t = setInterval(() => { p += 4; if (p >= 100) { clearInterval(t); const r = imp.method === 'scan' ? { n: 61, dup: 2, check: 4 } : imp.method === 'link' ? { n: 132, dup: 3, check: 0 } : { n: 248, dup: 3, check: 1 }; setImp((x) => ({ ...x, status: 'done', pct: 100, ...r })); onEvent('done', r); }
-        else setImp((x) => ({ ...x, pct: p, stage: stages[Math.min(2, Math.floor(p / 34))] })); }, 60);
-    };
-    const files = (list) => { if (!list || !list.length) return; const arr = Array.from(list); run(arr.length > 1 ? `${arr.length} files` : arr[0].name, DB && (async () => { let last; for (const f of arr) last = await DB.importFile(imp.method, f); return arr.length > 1 ? { ...last, n: 0, queued: true } : last; })); };
-    const checkLink = () => { if (!/^https?:\/\/(docs|drive)\.google\.com\//.test(url.trim())) { setUrlErr('Paste a link that starts with https://docs.google.com or https://drive.google.com'); return; } setUrlErr(''); run('your Google Sheet', DB && (() => DB.importLink(url.trim()))); };
-    return html`<div className="ob-body">
-      <h1 className="ob-h1">Bring in your existing patients</h1><p className="ob-sub">Pick how you’d like to import them. You can always add more patients later.</p>
-      <div className="ob-methods" role="radiogroup">${METHODS.map((x) => html`<button type="button" role="radio" aria-checked=${imp.method === x.id} key=${x.id} className=${cx('ob-method', imp.method === x.id && 'on')} onClick=${() => { setImp({ method: x.id, status: 'idle' }); onEvent('pick', x.id); }}>
-        <i className="ob-radio"></i><span className="tile"><${Icon} name=${x.icon} size=${26} /></span><b>${x.t}</b><p>${x.d}</p><footer><span>${x.f}</span>${x.pop && html`<span className="ob-pop">Most popular</span>`}</footer></button>`)}</div>
-      <div className="ob-stage">${m && imp.status === 'idle' && (m.id === 'link'
-        ? html`<div className="stack-sm"><div className="ob-link"><input id="ob-url" className="ob-in" value=${url} onInput=${(e) => setUrl(e.target.value)} placeholder="https://docs.google.com/spreadsheets/d/…" /><button type="button" className="ob-out" onClick=${checkLink}>Check link</button></div>${urlErr && html`<span className="ob-err">${urlErr}</span>`}<button type="button" className="ob-skip" style=${{ alignSelf: 'flex-start', padding: 0, fontSize: 14 }} onClick=${() => { setUrl('https://docs.google.com/spreadsheets/d/smilecare-patients'); }}>Use a sample link</button></div>`
-        : html`<div className=${cx('ob-drop', over && 'over')} onDragOver=${(e) => { e.preventDefault(); setOver(true); }} onDragLeave=${() => setOver(false)} onDrop=${(e) => { e.preventDefault(); setOver(false); files(e.dataTransfer.files); }}>
-            <span className="tile tile-lg"><${Icon} name="upload" size=${24} /></span><b>Drop ${m.id === 'scan' ? 'photos or PDFs of your register' : 'your export file'} here</b><span>or</span>
-            <div className="row gap-sm wrap center"><input ref=${fileRef} type="file" accept=${m.accept} multiple=${m.id === 'scan'} hidden onChange=${(e) => files(e.target.files)} /><button type="button" className="ob-out" onClick=${() => fileRef.current.click()}><${Icon} name="upload" size=${18} />Choose ${m.id === 'scan' ? 'files' : 'file'}</button><button type="button" className="ob-out" onClick=${() => run(m.id === 'scan' ? '3 register pages' : 'patients-export.csv')}><${Icon} name="sparkles" size=${18} />Try a sample</button></div>
-            ${m.id === 'app' && html`<button type="button" className="ob-skip" style=${{ fontSize: 14, padding: 4 }} onClick=${() => onEvent('team')}>Rather not? Our team can move your data for free</button>`}</div>`)}
-      ${imp.status === 'run' && html`<div className="ob-prog"><div className="row gap-sm"><${D.Flo} size=${32} mood="think" /><b className="grow">${imp.stage || 'Reading ' + imp.label}…</b><b className="num">${imp.pct}%</b></div><div className="progress"><i style=${{ width: imp.pct + '%' }}></i></div></div>`}
-      ${imp.err && imp.status === 'idle' && html`<span className="ob-err" role="alert">${imp.err}</span>`}
-      ${imp.status === 'done' && imp.queued && html`<div className="ob-prog"><div className="row gap-sm"><span className="tile tile-ok"><${Icon} name="checkcircle" size=${20} /></span><div className="grow left"><b>Received ${imp.label}</b><small className="muted">Our team will add these patients within 1 working day. We’ll notify you when they’re in.</small></div><button type="button" className="ob-skip" style=${{ fontSize: 14 }} onClick=${() => setImp({ method: imp.method, status: 'idle' })}>Redo</button></div></div>`}
-      ${imp.status === 'done' && !imp.queued && html`<div className="ob-prog"><div className="row gap-sm"><span className="tile tile-ok"><${Icon} name="checkcircle" size=${20} /></span><div className="grow left"><b>${imp.n} patients ready to import</b><small className="muted">From ${imp.label} · columns matched: ${(imp.matched || ['Name', 'Phone', 'Age', 'Last visit']).join(', ')}</small></div><button type="button" className="ob-skip" style=${{ fontSize: 14 }} onClick=${() => setImp({ method: imp.method, status: 'idle' })}>Redo</button></div>
-        <div className="ob-result"><div><b>${imp.n}</b><small>Patients</small></div><div><b>${imp.dup}</b><small>Shared numbers</small></div><div><b>${imp.check}</b><small>Need a check</small></div></div></div>`}</div>
-      <p className="ob-note"><${Icon} name="lock" size=${18} />Patient data is encrypted and never shared outside your clinic.</p>
-      <${Actions} onSkip=${skip} onBack=${back} onNext=${next} label=${imp.status === 'done' ? (imp.queued ? 'Continue' : `Import ${imp.n} & continue`) : 'Continue'} ready=${imp.status === 'done'} disabled=${imp.status === 'run'} /></div>`;
-  }
-
-  /* ---------- step 3 ---------- */
-  /* practice data, exactly as in the Figma "Onboarding / 03 Book a demo" design */
+  /* practice data from the Figma "Book a demo" design */
   const DEMO_PTS = [{ name: 'Anjali Menon', age: 34, gender: 'Female', reason: 'Toothache' }, { name: 'Rajesh Kumar', age: 45, gender: 'Male', reason: 'Filling check' }, { name: 'Soya Manas', age: 28, gender: 'Female', reason: 'Sensitivity' }, { name: 'Faizal Rahman', age: 52, gender: 'Male', reason: 'Scaling' }];
   const DEMO_DOCS = [
     { id: 'ann', name: 'Dr. Ann Joseph', short: 'Dr. Ann', role: 'General dentist', tone: 'blue', from: 570, booked: [600, 660] },
@@ -455,37 +236,260 @@
     { id: 'irene', name: 'Dr. Irene Simon', short: 'Dr. Irene', role: 'Root canal', tone: 'warm', from: 570, booked: [630, 690] },
     { id: 'rahulm', name: 'Dr. Rahul Mohan', short: 'Dr. Rahul', role: 'Implants', tone: 'lime', from: 840, booked: [870] },
   ];
-  const DEMO_NOW = 540; /* practice runs at 9:00 AM */
   const demoSlots = (d) => Array.from({ length: 6 }, (_, i) => d.from + i * 30).map((t) => ({ t, free: !d.booked.includes(t) }));
-  window.DFO_DEMO = { DEMO_DOCS, demoSlots, DEMO_NOW };
-  function Demo({ s, demo, setDemo, back, skip, book, onEvent }) {
-    const p = DEMO_PTS[demo.pi % DEMO_PTS.length]; const reason = p.reason; const pool = DEMO_PTS;
-    const docs = DEMO_DOCS.map((d) => ({ d, h: true, later: d.from > DEMO_NOW + 60, off: false }));
-    const sel = docs.find((x) => x.d.id === demo.doctorId);
-    const slots = sel ? demoSlots(sel.d) : [];
-    const best = slots.find((x) => x.free);
-    const focus = !demo.doctorId ? 'doc' : demo.time == null ? 'time' : 'go';
-    /* no auto-scroll: the patient card must stay in view */
-    const today = D.dayDate(s, 0);
-    return html`<div className="ob-body">
-      <h1 className="ob-h1">Book a demo appointment <span className="ob-demo">DEMO</span></h1><p className="ob-sub">Walk through one booking with a sample patient — it’s exactly how you’ll schedule every day.</p>
-      <div className="ob-info"><${Icon} name="alert" size=${20} />This is practice only. Nothing is saved to your clinic’s records.</div>
-      <div className="ob-card ob-book">
-        <section className="ob-sec"><div className="ob-sec-h"><span className="ob-n done"><${Icon} name="check" size=${16} /></span>Patient</div>
-          <div className="ob-pt"><${Avatar} name=${p.name} size=${52} tone="warm" /><div className="left"><b style=${{ fontSize: 18 }}>${p.name}</b><small>${p.age} yrs · ${p.gender} · ${reason}</small></div><button type="button" className="ob-change" onClick=${() => { setDemo({ ...demo, pi: demo.pi + 1 }); onEvent('patient', pool[(demo.pi + 1) % pool.length].name); }}>Change</button></div></section>
-        <section className=${cx('ob-sec', focus === 'doc' && 'focus')}><div className="ob-sec-h"><span className=${cx('ob-n', demo.doctorId && 'done')}>${demo.doctorId ? html`<${Icon} name="check" size=${16} />` : 2}</span>Doctor${focus === 'doc' && html`<span className="ob-coach"><${Icon} name="sparkles" size=${14} />Start here</span>`}</div>
-          <div className="ob-docs">${docs.map(({ d, h, later, off }) => html`<button type="button" key=${d.id} disabled=${off && !later} className=${cx('ob-doc', demo.doctorId === d.id && 'on')} onClick=${() => { setDemo({ ...demo, doctorId: d.id, time: null }); onEvent('doc', d); }}>
-            ${demo.doctorId === d.id && html`<span className="ob-tick"><${Icon} name="check" size=${14} /></span>`}<${Avatar} name=${d.name} size=${48} tone=${d.tone} /><b>${d.name}</b><small>${d.role}</small>
-            <em className=${cx(later && 'later', off && !later && 'off')}>${later ? `From ${fmt(d.from).toLowerCase()}` : 'Available'}</em></button>`)}</div></section>
-        <section className=${cx('ob-sec', focus === 'time' && 'focus')}><div className="ob-sec-h"><span className=${cx('ob-n', demo.time != null && 'done')}>${demo.time != null ? html`<${Icon} name="check" size=${16} />` : 3}</span>Time${focus === 'time' && html`<span className="ob-coach"><${Icon} name="sparkles" size=${14} />Pick a slot</span>`}<span className="ob-date"><${Icon} name="calendar" size=${16} />Today, ${['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][today.getDay()]} ${today.getDate()} ${today.toLocaleString('en', { month: 'short' })}</span></div>
-          <div className="ob-slot-area">${!sel ? html`<p className="muted">Choose a doctor to see their free slots.</p>` : !slots.length ? html`<p className="muted">No slots left today for ${sel.d.short}. Try another doctor.</p>`
-            : html`<div className="ob-slots">${slots.map(({ t, free }) => html`<button type="button" key=${t} disabled=${!free} className=${cx('ob-slot', demo.time === t && 'on', best && best.t === t && 'best')} onClick=${() => { setDemo({ ...demo, time: t }); onEvent('time', t); }}>${best && best.t === t && demo.time !== t && html`<span className="ob-spark"><${Icon} name="sparkles" size=${12} /></span>`}${fmt(t).toLowerCase()}</button>`)}</div>`}</div>
-          <div className="ob-legend"><span><i></i>Available</span><span><i className="l-on"></i>Selected</span><span><i className="l-bk"></i>Booked</span><span><i className="l-ai"></i>Flow AI pick</span></div></section>
-      </div>
-      <${Actions} onSkip=${skip} onBack=${back} onNext=${() => book(p, sel.d, demo.time)} label="Book appointment" ready=${focus === 'go'} disabled=${focus !== 'go'} /></div>`;
+  const METHODS = [
+    { id: 'scan', icon: 'scan', t: 'Scan & upload', d: 'Scan paper registers or upload files straight from your device.', f: 'PDF, JPG, PNG', accept: '.pdf,image/*' },
+    { id: 'app', icon: 'transfer', t: 'Import from another app', d: 'Switching software? Upload an export file, or let our team move it for you.', f: 'CSV, XLSX', pop: true, accept: '.csv,.xlsx,.xls' },
+    { id: 'link', icon: 'link', t: 'Paste a link', d: 'Paste a Google Sheets or Drive link. Make sure link sharing is on.', f: 'Google Sheets' },
+  ];
+  const STEPS = [['Profile setup', 'Tell your team who you are.'], ['Import patients', 'Bring in the patients you already see.'], ['Book a demo', 'Practice booking with a sample patient.']];
+
+  const answerFree = (text) => {
+    const t = text.toLowerCase(); const has = (...w) => w.some((x) => t.includes(x));
+    return has('import', 'csv', 'excel', 'xlsx', 'file', 'register', 'sheet', 'format') ? 'You can import a **CSV or Excel** export, **photos or PDFs** of a paper register, or a **Google Sheets link**. I match the columns for you.'
+      : has('duplicate') ? 'I check **phone numbers**. Family members who share a number are kept as separate patients and linked together.'
+      : has('change', 'later') && !has('skip') ? 'Yes. You can update your name, number and photo any time in **Account settings**. Role and email can only be changed by your clinic admin.'
+      : has('email', 'role', 'lock') ? 'Your **role and email** come from your clinic admin, so they are locked here.'
+      : has('phone', 'number', 'otp', 'mobile') ? 'Your mobile number is for **OTP login** and **alerts**, like a doctor running late. Patients never see it.'
+      : has('skip') ? 'You can skip any step. Come back any time from the sidebar menu → **Replay setup guide**.'
+      : has('saved', 'safe', 'secure', 'privacy', 'data') ? 'The practice booking is **never saved**, and patient data is **encrypted** inside your clinic.'
+      : has('doctor', 'slot', 'book', 'time', 'cross') ? 'Crossed-out slots are **already booked**. I mark the **earliest free slot** as Flo’s pick.'
+      : has('long', 'minute', 'how much') ? 'About **2 minutes**: your profile, a patient import and one practice booking.'
+      : has('photo', 'picture', 'image') ? 'A photo is **optional**. Doctors see it next to your bookings.'
+      : has('who', 'flo', 'help') ? 'I’m **Flo**, the Flow AI assistant. I watch your setup as you type. After setup you’ll find me under **Ask Flow AI**.'
+      : 'I can help with your **profile**, **importing patients** and **booking**. Try “What file formats work?”';
+  };
+  const CHIPS = { 1: ['Why do you need my number?', 'Can I change this later?'], 2: ['What file formats work?', 'What about duplicates?'], 3: ['Pick for me', 'Is this saved?'] };
+
+  /* Flo's messages are queued and "typed" one after another */
+  function useFloChat() {
+    const [msgs, setMsgs] = useState([]); const [typing, setTyping] = useState(false); const [mood, setMood] = useState('idle'); const [bump, setBump] = useState(0);
+    const q = useRef(Promise.resolve()); const alive = useRef(true); const ids = useRef(0); const seen = useRef({}); const moodT = useRef();
+    useEffect(() => () => { alive.current = false; clearTimeout(moodT.current); }, []);
+    const say = (text, o = {}) => {
+      if (o.key) { if (seen.current[o.key[0]] === o.key[1]) return; seen.current[o.key[0]] = o.key[1]; }
+      if (o.me) setMsgs((x) => [...x.slice(-20), { id: ++ids.current, me: true, text: o.me }]);
+      q.current = q.current.then(async () => {
+        if (!alive.current) return; setTyping(true); setMood('think');
+        await wait(o.fast ? 200 : Math.min(700, 250 + String(text).length * 4)); if (!alive.current) return;
+        setTyping(false); setMsgs((x) => [...x.slice(-20), { id: ++ids.current, text }]); setMood(o.m || 'idle');
+        if (o.m === 'happy') setBump((b) => b + 1);
+        clearTimeout(moodT.current); if (o.m) moodT.current = setTimeout(() => alive.current && setMood('idle'), 1800);
+      });
+    };
+    return { msgs, typing, mood, bump, say };
   }
 
-  /* ---------- success ---------- */
+  function FloCard({ chat, step, onAsk, onChip, onClose }) {
+    const [q, setQ] = useState('');
+    const last = chat.msgs.length - 1; const a = chat.msgs[last]; const b = chat.msgs[last - 1];
+    const shown = a ? (b && b.me && !a.me ? [b, a] : [a]) : [];
+    const send = (e) => { e.preventDefault(); if (!q.trim()) return; onAsk(q.trim()); setQ(''); };
+    return html`<section className="oc-flo" aria-label="Flo, your setup guide">
+      <div className="oc-flo-h"><${Flo} size=${50} mood=${chat.mood} float key=${'b' + chat.bump} bounce=${chat.bump > 0} /><div><b>Flo · Flow AI</b><small><i></i>Watching as you type</small></div>
+        ${onClose && html`<button type="button" className="oc-flo-x" aria-label="Close" onClick=${onClose}><${Icon} name="x" size=${18} /></button>`}</div>
+      <div className="oc-msgs" aria-live="polite">${shown.map((m) => html`<div key=${m.id} className=${cx('oc-bub', m.me && 'me')}>${m.me ? m.text : rich(m.text)}</div>`)}
+        ${chat.typing && html`<div className="oc-bub oc-typing" aria-label="Flo is typing"><i></i><i></i><i></i></div>`}</div>
+      <div className="oc-chips">${(CHIPS[step] || []).map((c) => html`<button type="button" key=${c} className=${cx(c === 'Pick for me' && 'l')} onClick=${() => onChip(c)}>${c === 'Pick for me' && html`<${Icon} name="sparkles" size=${13} />`}${c}</button>`)}</div>
+      <form className="oc-ask" onSubmit=${send}><input id="oc-ask" value=${q} onInput=${(e) => setQ(e.target.value)} placeholder="Ask Flo anything…" aria-label="Ask Flo" autoComplete="off" /><button type="submit" disabled=${!q.trim()} aria-label="Send"><${Icon} name="send" size=${16} /></button></form>
+    </section>`;
+  }
+
+  function Onboarding({ mobile, onDone }) {
+    const { s, set } = useStore();
+    const DB = window.DFDB && window.DFDB.enabled ? window.DFDB : null;
+    const clinic = s.clinic.name;
+    const chat = useFloChat(); const say = chat.say;
+    const [step, setStep] = useState(1);
+    const [v, setV] = useState(() => ({ name: DB && s.user.name && s.user.name !== (s.user.email || '').split('@')[0] ? s.user.name : '', phone: DB ? digits(s.user.phone || '').slice(-10) : '', photo: DB ? s.user.photo || null : null }));
+    const [blur, setBlur] = useState(false);
+    const [imp, setImp] = useState({ method: null, status: 'idle' });
+    const [demo, setDemo] = useState({ pi: 0, doc: null, time: null });
+    const [booked, setBooked] = useState(null);
+    const [sheet, setSheet] = useState(false);
+    const photoRef = useRef(); const mainRef = useRef(); const alive = useRef(true);
+    useEffect(() => () => { alive.current = false; }, []);
+    const ask = (t) => say(answerFree(t), { me: t });
+
+    /* step intros */
+    useEffect(() => {
+      if (mainRef.current) mainRef.current.scrollTop = 0;
+      if (step === 1) say(`Hi! I’m **Flo** 👋 You’ve been invited to join **${clinic}**. Start with your **full name**. I’ll watch as you type.`);
+      if (step === 2) say(`Nice work, **${first(v.name)}**! 🎉 Now let’s bring in your patients. Most clinics pick **Import from another app**.`, { m: 'happy' });
+      if (step === 3) say(`Last step: one practice booking. **${DEMO_PTS[demo.pi].name}** has a **${DEMO_PTS[demo.pi].reason.toLowerCase()}**. Pick a doctor first.`);
+      if (DB && step > 1 && step < 4) DB.setStep(step).catch(() => {});
+    }, [step]);
+
+    /* reactions while typing */
+    useEffect(() => {
+      if (step !== 1 || !v.name) return;
+      const t = setTimeout(() => { if (nameOk(v.name)) say(`Nice to meet you, **${first(v.name)}**! 😊 Now your **mobile number**. It’s for OTP login and delay alerts.`, { m: 'happy', key: ['name', first(v.name).toLowerCase()] }); }, 900);
+      return () => clearTimeout(t);
+    }, [v.name]);
+    const pd = digits(v.phone);
+    useEffect(() => {
+      if (step !== 1 || !pd) return;
+      const t = setTimeout(() => {
+        if (!/^[6-9]/.test(pd)) say(`Hmm, Indian mobile numbers start with **6, 7, 8 or 9**. Could you check the first digit?`, { m: 'oops', key: ['phone', 'start' + pd[0]] });
+        else if (pd.length === 10) say(nameOk(v.name) ? `Perfect ✓ Your **role and email** were set by **${clinic}**, so there’s nothing else to fill in. Press **Continue**.` : `Number looks good ✓ Now add your **full name**.`, { m: 'happy', key: ['phone', pd] });
+      }, 650);
+      return () => clearTimeout(t);
+    }, [pd]);
+    const onPhoneBlur = () => { setBlur(true); if (pd.length && pd.length < 10) say(`That number has **${pd.length} digits**. It needs **10**.`, { m: 'oops', key: ['phone', 'len' + pd.length] }); };
+    const hint = (k, t) => say(t, { key: ['hint', k], fast: true });
+    const pickPhoto = (e) => {
+      const f = e.target.files && e.target.files[0]; e.target.value = ''; if (!f) return;
+      if (f.size > 5e6) { say(`That image is over **5 MB**. Could you pick a smaller one?`, { m: 'oops' }); return; }
+      const r = new FileReader(); r.onload = () => { setV((x) => ({ ...x, photo: r.result })); say(`Looking good! 📸 Doctors will see this next to your bookings.`, { m: 'happy' }); }; r.readAsDataURL(f);
+    };
+    const profileReady = nameOk(v.name) && phoneOk(v.phone);
+    const saveProfile = () => {
+      const name = v.name.trim(); setV((x) => ({ ...x, name }));
+      set((x) => ({ ...x, user: { ...x.user, name, phone: v.phone, photo: v.photo } }));
+      if (DB) DB.saveProfile({ name, phone: v.phone, photo: v.photo, step: 2 }).then((p) => { if (p && p.avatar_url) set((x) => ({ ...x, user: { ...x.user, photo: p.avatar_url } })); }).catch((e) => say(`I couldn’t save your profile: ${DB.friendly(e)} I’ll keep your details for now.`, { m: 'oops' }));
+      setStep(2);
+    };
+
+    /* import */
+    const pickMethod = (m) => {
+      if (imp.status === 'run') return; setImp({ method: m.id, status: 'idle' });
+      say({ scan: `Great. Upload clear photos of each **register page**, or PDFs. I’ll read names and phone numbers and flag anything unclear.`, app: `Good choice, most clinics do this. Drop your **CSV or Excel** export. I’ll match the columns and catch duplicates by phone.`, link: `Sure. Paste your **Google Sheets** link. Sharing must be set to **“Anyone with the link can view”**.` }[m.id], { key: ['method', m.id] });
+    };
+    const run = (label, job) => {
+      const stages = ['Reading ' + label, 'Matching columns', 'Checking duplicates by phone'];
+      setImp((x) => ({ ...x, status: 'run', pct: 0, label, stage: stages[0] })); say(`Reading **${label}**…`, { fast: true });
+      const finish = (r) => {
+        if (!alive.current) return; setImp((x) => ({ ...x, status: 'done', pct: 100, label, ...r }));
+        if (r.queued) say(`Got it ✓ Files like these are checked by **our team**. Your patients will appear within **1 working day**.`, { m: 'happy' });
+        else say(`🎉 Found **${r.n} patients**. ${r.dup} share a phone number, so I kept them as family.${r.check ? ` **${r.check}** need a quick check later.` : ''} Looks clean!`, { m: 'happy' });
+      };
+      let p = 0;
+      if (DB && job) {
+        const t = setInterval(() => { p = Math.min(90, p + 3); setImp((x) => ({ ...x, pct: p, stage: stages[Math.min(2, Math.floor(p / 34))] })); }, 80);
+        job().then((r) => { clearInterval(t); finish(r); }).catch((e) => { clearInterval(t); setImp((x) => ({ ...x, status: 'idle' })); say(`That didn’t work: ${DB.friendly(e)} Try again, or skip and import later.`, { m: 'oops' }); });
+        return;
+      }
+      const m = imp.method;
+      const t = setInterval(() => { p += 4; if (p >= 100) { clearInterval(t); finish(m === 'scan' ? { n: 61, dup: 2, check: 4 } : m === 'link' ? { n: 132, dup: 3, check: 0 } : { n: 248, dup: 3, check: 1 }); } else setImp((x) => ({ ...x, pct: p, stage: stages[Math.min(2, Math.floor(p / 34))] })); }, 60);
+    };
+    const files = (list) => { if (!list || !list.length) return; const arr = Array.from(list); const label = arr.length > 1 ? `${arr.length} files` : arr[0].name;
+      run(label, DB && (async () => { let last; for (const f of arr) last = await DB.importFile(imp.method, f); return arr.length > 1 ? { ...last, n: 0, queued: true } : last; })); };
+    const team = () => { if (DB) DB.requestTeam().catch(() => {}); setImp((x) => ({ ...x, status: 'done', queued: true, n: 0, label: 'Migration request' })); say(`Done ✓ Our migration team will contact you within **1 working day**. Let’s carry on.`, { m: 'happy', me: 'Can your team move it for me?' }); };
+
+    /* demo */
+    const p = DEMO_PTS[demo.pi % DEMO_PTS.length];
+    const doc = DEMO_DOCS.find((x) => x.id === demo.doc);
+    const bestOf = (d) => demoSlots(d).find((z) => z.free);
+    const changePatient = () => { const np = DEMO_PTS[(demo.pi + 1) % DEMO_PTS.length]; setDemo((x) => ({ ...x, pi: x.pi + 1 })); say(`Switched to **${np.name}** (${np.reason.toLowerCase()}). Normally you’d search by name or phone.`); };
+    const pickDoc = (d) => {
+      setDemo((x) => ({ ...x, doc: d.id, time: null })); const sl = demoSlots(d); const b = bestOf(d); const busy = sl.filter((z) => !z.free).map((z) => tm(z.t));
+      say(d.from > 600 ? `**${d.short}** joins at **${tm(d.from)}**, so these are afternoon slots. I’d pick **${tm(b.t)}** ✨` : `Good pick! **${d.short}** is in today. ${busy.join(' and ')} ${busy.length > 1 ? 'are' : 'is'} booked, so **${tm(b.t)}** is the earliest gap ✨`, { m: 'happy', key: ['doc', d.id] });
+    };
+    const pickTime = (t) => { setDemo((x) => ({ ...x, time: t })); say(`**${tm(t)}** with ${doc.short}. Press **Book appointment** when you’re ready.`, { key: ['time', doc.id + t], fast: true }); };
+    const pickForMe = () => { const d = doc || DEMO_DOCS[0]; const b = bestOf(d); setDemo((x) => ({ ...x, doc: d.id, time: b.t })); say(`Done ✓ I picked **${d.short}** at **${tm(b.t)}**, the earliest free slot. Press **Book appointment** to confirm.`, { me: 'Pick for me', m: 'happy' }); };
+    const book = () => { setBooked({ p: p.name, d: doc.name, t: demo.time }); if (DB) DB.saveDemo({ patient: p.name, doctor: doc.name, minutes: demo.time }).catch(() => {}); say(`Booked! 🎉 That’s exactly how you’ll schedule every day.`, { m: 'happy' }); setTimeout(() => alive.current && setStep(4), 900); };
+    const onChip = (c) => (c === 'Pick for me' ? (step === 3 ? pickForMe() : null) : ask(c));
+
+    if (step === 4) return html`<${Done} s=${s} v=${v} imp=${imp} booked=${booked} finish=${() => onDone(first(v.name))} />`;
+
+    /* ---------- step bodies ---------- */
+    const phoneLab = !pd ? null : !/^[6-9]/.test(pd) ? html`<em className="e">Starts with 6–9</em>` : pd.length === 10 ? html`<em><${Icon} name="check" size=${14} />Valid number</em>` : html`<em className=${cx(blur ? 'e' : 'g')}>${pd.length} of 10 digits</em>`;
+    const phoneBad = pd && (!/^[6-9]/.test(pd) || (blur && pd.length < 10));
+    const lockTip = () => hint('lock', `Your **role and email** were set by **${clinic}**. Only your clinic admin can change them.`);
+
+    const s1 = html`<div className="oc-col">
+      <span className="oc-invite"><${Icon} name="checkcircle" size=${15} />You’ve been invited to join ${clinic}</span>
+      <h1>Set up your profile</h1>
+      <p className="oc-sub">This takes about a minute. Your team will see this on schedules and patient records.</p>
+      <div className="oc-card">
+        <div className="oc-photo">${v.photo ? html`<img src=${v.photo} alt="Your profile photo" />` : html`<span className="oc-ph">${IC.user(22)}</span>`}
+          <div className="grow"><b>Profile photo</b><span className="oc-tag">Optional</span><small>JPG or PNG, up to 5 MB</small></div>
+          <input ref=${photoRef} type="file" accept="image/png,image/jpeg" hidden onChange=${pickPhoto} />
+          ${v.photo && html`<button type="button" className="oc-link" onClick=${() => setV((x) => ({ ...x, photo: null }))}>Remove</button>`}
+          <button type="button" className="oc-btn-o" onClick=${() => photoRef.current.click()}><${Icon} name="upload" size=${17} />${v.photo ? 'Change' : 'Upload'}</button></div>
+        <div className="oc-field"><label className="oc-lab" htmlFor="ob-name">Full name ${nameOk(v.name) && html`<em><${Icon} name="check" size=${14} />Looks good</em>`}</label>
+          <div className=${cx('oc-in', nameOk(v.name) && 'ok')}><input id="ob-name" value=${v.name} autoComplete="name" placeholder="e.g. Priya Nair" onFocus=${() => !v.name && hint('name', `Type your **full name**. Doctors see it on every booking you make.`)} onInput=${(e) => setV((x) => ({ ...x, name: e.target.value }))} /></div></div>
+        <div className="oc-field"><label className="oc-lab" htmlFor="ob-phone">Mobile number ${phoneLab}</label>
+          <div className=${cx('oc-in', phoneBad && 'bad', phoneOk(v.phone) && 'ok')}><span className="pre">+91${IC.down(14)}</span><input id="ob-phone" inputMode="numeric" autoComplete="tel-national" value=${pd.replace(/^(\d{5})(\d)/, '$1 $2')} placeholder="10-digit mobile number" aria-invalid=${!!phoneBad}
+            onFocus=${() => { setBlur(false); if (!pd) hint('phone', `Your **mobile number** is for OTP login and delay alerts. Patients never see it.`); }} onBlur=${onPhoneBlur} onInput=${(e) => setV((x) => ({ ...x, phone: digits(e.target.value).slice(0, 10) }))} /></div></div>
+        <div className="oc-sep"><div className="oc-lab">Role & email <em className="g"><${Icon} name="lock" size=${13} />Set by your clinic</em></div>
+          <button type="button" className="oc-lock" onClick=${lockTip} aria-label=${'Role: ' + s.user.role + ', set by your clinic'}><${Icon} name="userid" size=${18} /><b>${s.user.role}</b><small>Role</small></button>
+          <button type="button" className="oc-lock" onClick=${lockTip} aria-label=${'Email: ' + s.user.email + ', set by your clinic'}>${IC.mail(18)}<b>${s.user.email}</b><small>Email</small></button></div>
+        <button type="button" className="oc-cta" disabled=${!profileReady} onClick=${saveProfile}>Continue<span className="oc-arr"><${Icon} name="arrowright" size=${15} /></span></button>
+      </div>
+      <p className="oc-legal">By continuing, you agree to Dentflow’s Terms of Service and Privacy Policy.</p></div>`;
+
+    const m = METHODS.find((x) => x.id === imp.method);
+    const s2 = html`<div className="oc-col wide" style=${{ marginTop: mobile ? 14 : 56 }}>
+      <h1>Bring in your existing patients</h1>
+      <p className="oc-sub">Pick how you’d like to import them. You can always add more patients later.</p>
+      <div className="oc-opts" role="radiogroup" aria-label="Import method">${METHODS.map((x) => html`<button type="button" role="radio" aria-checked=${imp.method === x.id} key=${x.id} className=${cx('oc-opt', imp.method === x.id && 'on')} onClick=${() => pickMethod(x)}>
+        <span className="oc-rd"></span><span className="t">${x.icon === 'transfer' ? html`<${Icon} name="transfer" size=${20} />` : IC[x.icon](20)}</span><b>${x.t}</b><p>${x.d}</p><footer><span>${x.f}</span>${x.pop && html`<span className="oc-pop">Most popular</span>`}</footer></button>`)}</div>
+      ${m && (imp.status === 'run' ? html`<div className="oc-strip solid"><${Flo} size=${40} mood="think" /><div className="grow" style=${{ flex: 1 }}><b>${imp.stage}…</b><div className="oc-prog"><i style=${{ width: imp.pct + '%' }}></i></div></div><b>${imp.pct}%</b></div>`
+        : imp.status === 'done' ? html`<div className="oc-strip solid"><span className="ti ok"><${Icon} name="checkcircle" size=${20} /></span><div className="grow" style=${{ flex: 1 }}>${imp.queued ? html`<b>Sent to our team</b><small>Your patients will appear within 1 working day.</small>` : html`<b>${imp.n} patients ready to import</b><small>${imp.dup} shared numbers · ${imp.check} need a check · from ${imp.label}</small>`}</div>${!imp.queued && html`<button type="button" className="oc-link" onClick=${() => setImp({ method: imp.method, status: 'idle' })}>Redo</button>`}</div>`
+        : m.id === 'link' ? html`<${LinkStrip} onRun=${(url) => run('your Google Sheet', DB && (() => DB.importLink(url)))} />`
+        : html`<${DropStrip} m=${m} onFiles=${files} onSample=${() => run(m.id === 'scan' ? '3 register pages' : 'patients-export.csv')} onTeam=${m.id === 'app' ? team : null} />`)}
+      <p className="oc-note"><${Icon} name="lock" size=${14} />Patient data is encrypted and never shared outside your clinic.</p>
+      <div className="oc-acts"><button type="button" className="oc-skip" onClick=${() => { say('No problem. You can import any time from **Patients → Import records**.'); setStep(3); }}>Skip for now</button>
+        <button type="button" className="oc-btn w" onClick=${() => setStep(1)}>${IC.back(16)}Back</button>
+        <button type="button" className="oc-btn" disabled=${imp.status !== 'done'} onClick=${() => setStep(3)}>${imp.status === 'done' && !imp.queued ? `Import ${imp.n} & continue` : 'Continue'}<span className="oc-arr"><${Icon} name="arrowright" size=${15} /></span></button></div></div>`;
+
+    const best = doc && bestOf(doc);
+    const s3 = html`<div className="oc-col wide">
+      <h1>Book a demo appointment <span className="oc-demo">DEMO</span></h1>
+      <p className="oc-sub">Walk through one booking with a sample patient. It’s exactly how you’ll schedule every day.</p>
+      <div className="oc-info">${IC.info(17)}This is practice only. Nothing is saved to your clinic’s records.</div>
+      <div className="oc-card" style=${{ padding: 0, marginTop: 16 }}>
+        <div className="oc-sec"><div className="oc-sh"><span className="oc-n ok"><${Icon} name="check" size=${13} /></span>Patient</div>
+          <div className="oc-pt"><${Avatar} name=${p.name} size=${42} tone="warm" /><div><b>${p.name}</b><small>${p.age} yrs · ${p.gender} · ${p.reason}</small></div><button type="button" className="oc-link" onClick=${changePatient}>Change</button></div></div>
+        <div className="oc-sec"><div className="oc-sh"><span className=${cx('oc-n', doc && 'ok')}>${doc ? html`<${Icon} name="check" size=${13} />` : 2}</span>Doctor</div>
+          <div className="oc-docs" role="radiogroup" aria-label="Doctor">${DEMO_DOCS.map((d) => html`<button type="button" role="radio" aria-checked=${demo.doc === d.id} key=${d.id} className=${cx('oc-doc', demo.doc === d.id && 'on')} onClick=${() => pickDoc(d)}>
+            ${demo.doc === d.id && html`<span className="oc-ck"><${Icon} name="check" size=${13} /></span>`}<${Avatar} name=${d.name} size=${38} tone=${d.tone} /><b>${d.name}</b><small>${d.role}</small><em className=${cx(d.from > 600 && 'l')}>${d.from > 600 ? 'From ' + tm(d.from) : 'Available'}</em></button>`)}</div></div>
+        <div className="oc-sec"><div className="oc-sh"><span className=${cx('oc-n', demo.time && 'ok')}>${demo.time ? html`<${Icon} name="check" size=${13} />` : 3}</span>Time<span className="oc-day"><${Icon} name="calendar" size=${15} />Today</span></div>
+          ${doc ? html`<div className="oc-slots" role="radiogroup" aria-label="Time">${demoSlots(doc).map((z) => html`<button type="button" role="radio" aria-checked=${demo.time === z.t} key=${z.t} disabled=${!z.free} className=${cx('oc-slot', demo.time === z.t && 'on')} onClick=${() => pickTime(z.t)}>${tm(z.t)}${best && best.t === z.t && html`<span className="oc-pick">Flo’s pick</span>`}</button>`)}</div>
+            <div className="oc-legend"><span><i></i>Available</span><span><i className="s"></i>Selected</span><span><i className="b"></i>Booked</span><span><i className="f"></i>Flo’s pick</span></div>`
+            : html`<div className="oc-empty"><${Icon} name="clock" size=${16} />Choose a doctor to see free times.</div>`}</div>
+      </div>
+      <div className="oc-acts"><button type="button" className="oc-skip" onClick=${() => { setBooked(null); setStep(4); }}>Skip for now</button>
+        <button type="button" className="oc-btn w" onClick=${() => setStep(2)}>${IC.back(16)}Back</button>
+        <button type="button" className="oc-btn" disabled=${!(doc && demo.time)} onClick=${book}>Book appointment<span className="oc-arr"><${Icon} name="arrowright" size=${15} /></span></button></div></div>`;
+
+    const card = (close) => html`<${FloCard} chat=${chat} step=${step} onAsk=${ask} onChip=${onChip} onClose=${close} />`;
+    const lastAi = [...chat.msgs].reverse().find((x) => !x.me);
+    return html`<div className=${cx('oc', mobile && 'm')}>
+      ${mobile ? html`<header className="oc-mhead"><div className="oc-logo"><i><${Icon} name="tooth" size=${16} /></i>Dentflow</div>
+          <div className="oc-msteps">${STEPS.map(([t], i) => html`<span key=${t} className=${cx(step > i + 1 && 'done', step === i + 1 && 'on')}><i className="oc-dot">${step > i + 1 ? html`<${Icon} name="check" size=${12} />` : i + 1}</i>${t}</span>`)}</div>
+          <button type="button" className="oc-mflo" onClick=${() => setSheet(true)} aria-label="Open chat with Flo"><${Flo} size=${36} mood=${chat.mood} /><span className="t">${chat.typing ? 'Flo is typing…' : lastAi ? rich(lastAi.text) : 'Hi! I’m Flo.'}</span><${Icon} name="chat" size=${18} /></button></header>`
+        : html`<aside className="oc-rail"><div className="oc-logo"><i><${Icon} name="tooth" size=${18} /></i>Dentflow</div>
+          <ol className="oc-steps">${STEPS.map(([t, d], i) => html`<li key=${t} className=${cx(step > i + 1 && 'done', step === i + 1 && 'on')}><span className="oc-dot">${step > i + 1 ? html`<${Icon} name="check" size=${15} />` : i + 1}</span><div><small>STEP ${i + 1}</small><b>${t}</b><span className="d">${d}</span></div></li>`)}</ol>
+          ${card(null)}
+          <div className="oc-secure"><${Icon} name="lock" size=${16} />Your clinic’s data is encrypted and stored securely.</div></aside>`}
+      <main className="oc-main" ref=${mainRef}>
+        <div className="oc-top"><div className="oc-bars">${[1, 2, 3].map((i) => html`<i key=${i} className=${cx(step >= i && 'on')}></i>`)}</div><span>Step ${step} of 3</span>
+          <button type="button" className="oc-help" onClick=${() => { if (mobile) setSheet(true); ask('What can you help me with?'); }}>${IC.help(16)}Need help?</button></div>
+        ${step === 1 ? s1 : step === 2 ? s2 : s3}
+      </main>
+      ${mobile && sheet && html`<div className="oc-sheet" onClick=${(e) => e.target === e.currentTarget && setSheet(false)}>${card(() => setSheet(false))}</div>`}
+    </div>`;
+  }
+
+  function DropStrip({ m, onFiles, onSample, onTeam }) {
+    const ref = useRef(); const [over, setOver] = useState(false);
+    return html`<div className=${cx('oc-strip', over && 'over')} onDragOver=${(e) => { e.preventDefault(); setOver(true); }} onDragLeave=${() => setOver(false)} onDrop=${(e) => { e.preventDefault(); setOver(false); onFiles(e.dataTransfer.files); }}>
+      <span className="ti"><${Icon} name="upload" size=${19} /></span>
+      <div className="grow" style=${{ flex: 1 }}><b>Drop ${m.id === 'scan' ? 'photos or PDFs of your register' : 'your export file'} here</b><small>${m.f}${onTeam ? html` · or <button type="button" className="oc-link" style=${{ padding: 0, fontSize: 12.5 }} onClick=${onTeam}>let our team move it for free</button>` : ''}</small></div>
+      <input ref=${ref} type="file" accept=${m.accept} multiple=${m.id === 'scan'} hidden onChange=${(e) => { onFiles(e.target.files); e.target.value = ''; }} />
+      <button type="button" className="oc-btn-o" onClick=${() => ref.current.click()}>Choose ${m.id === 'scan' ? 'files' : 'file'}</button>
+      <button type="button" className="oc-btn-o" onClick=${onSample}><${Icon} name="sparkles" size=${15} />Try a sample</button></div>`;
+  }
+  function LinkStrip({ onRun }) {
+    const [url, setUrl] = useState(''); const [err, setErr] = useState('');
+    const go = (e) => { e.preventDefault(); if (!/^https?:\/\/(docs|drive)\.google\.com\//.test(url.trim())) { setErr('Paste a link that starts with https://docs.google.com or https://drive.google.com'); return; } setErr(''); onRun(url.trim()); };
+    return html`<form onSubmit=${go}><div className="oc-strip"><span className="ti">${IC.link(19)}</span><div className=${cx('oc-in', err && 'bad')}><input id="ob-url" value=${url} onInput=${(e) => setUrl(e.target.value)} placeholder="https://docs.google.com/spreadsheets/d/…" aria-label="Google Sheets link" /></div>
+      <button type="submit" className="oc-btn-o">Check link</button><button type="button" className="oc-link" onClick=${() => setUrl('https://docs.google.com/spreadsheets/d/smilecare-patients')}>Sample</button></div>
+      ${err && html`<span className="oc-err" role="alert">${err}</span>`}</form>`;
+  }
+
   /* success: a dark "you're in" moment with a staff ID card that tilts with the mouse */
   function Done({ s, v, imp, booked, finish }) {
     const card = useRef();
@@ -516,95 +520,7 @@
       </div></div>`;
   }
 
-  function Onboarding({ mobile, onDone }) {
-    const { s, set } = useStore();
-    const [step, setStep] = useState(1);
-    const DB = window.DFDB && window.DFDB.enabled ? window.DFDB : null;
-    const [v, setV] = useState(() => DB ? { name: s.user.name && s.user.name !== s.user.email.split('@')[0] ? s.user.name : '', phone: (s.user.phone || '').replace(/^(\d{5})(\d)/, '$1 $2'), photo: s.user.photo || null, photoErr: '' } : { name: '', phone: '', photo: null, photoErr: '' });
-    useEffect(() => { if (DB && step > 1) DB.setStep(step).catch(() => {}); }, [step]);
-    const [imp, setImp] = useState({ method: 'app', status: 'idle' });
-    const [demo, setDemo] = useState({ pi: 0, doctorId: null, time: null });
-    const [booked, setBooked] = useState(null);
-    const [say, setSay] = useState(null); const [open, setOpen] = useState(true); const [unread, setUnread] = useState(0);
-    const scroller = useRef();
-    /* practice booking always runs at 10:40 AM, whatever the live clinic clock says */
-    const sd = useMemo(() => ({ ...s, now: Math.min(s.now, 10 * 60 + 40) }), [s]);
-    const tell = (key, text, me, fast, mood) => { setSay({ key: key + ':' + Date.now(), text, me, fast, mood }); if (!open) setUnread((u) => u + 1); };
-    useEffect(() => { if (open) setUnread(0); }, [open]);
-    useEffect(() => { if (scroller.current) scroller.current.scrollTop = 0; }, [step]);
 
-    /* contextual guidance */
-    useEffect(() => {
-      if (step === 1) tell('s1', `Hi! I’m Flow AI. I’ll help you set up DentFlow in about 2 minutes. Start with your name. Doctors see it on every booking you make.`);
-      if (step === 2) tell('s2', `Nice work, ${first(v.name)}. Now bring in the patients you already have, so search finds them from day one. Most clinics pick “Import from another app”.`);
-      if (step === 3) tell('s3', `Last step: let’s practise one booking. Anjali has a toothache. Pick a doctor first. I’ll point you through it.`);
-      if (step === 4) tell('s4', booked ? `That’s exactly how you’ll book every day. Open your dashboard whenever you’re ready. I’ll be in the top bar under “Ask Flow AI”.` : `All done! I’ll be in the top bar under “Ask Flow AI” whenever you need me.`);
-    }, [step]);
-    const nameOk = v.name.trim().length > 1; const phoneOk = digits(v.phone).length === 10 && /^[6-9]/.test(digits(v.phone));
-    useEffect(() => { if (step !== 1 || !nameOk) return; const t = setTimeout(() => tell('name', `Nice to meet you, ${first(v.name)}! 😊 Next, your mobile number. You’ll use it to log in with an OTP and to get delay alerts.`, null, false, 'happy'), 900); return () => clearTimeout(t); }, [nameOk && first(v.name)]);
-    useEffect(() => { if (step === 1 && phoneOk && nameOk) tell('phone', `Perfect ✓ Your role and email were set by ${s.clinic.name}, so there’s nothing else to fill in. Press Continue.`, null, true, 'happy'); }, [phoneOk]);
-    /* more reactions while typing */
-    const pd = digits(v.phone);
-    useEffect(() => { if (step !== 1 || !pd) return; const t = setTimeout(() => { if (!/^[6-9]/.test(pd)) tell('pstart', 'Hmm, Indian mobile numbers start with 6, 7, 8 or 9. Could you check the first digit?', null, true, 'oops'); else if (pd.length === 10 && !nameOk) tell('pname', 'Number looks good ✓ Now add your full name above.', null, true, 'happy'); }, 600); return () => clearTimeout(t); }, [pd]);
-    useEffect(() => { if (step === 1 && v.photo) tell('photo', 'Looking good! 📸 Doctors will see this next to your bookings.', null, true, 'happy'); }, [v.photo]);
-
-    const onImport = (ev, x) => {
-      if (ev === 'pick') tell('pick', { scan: 'Take clear photos of each register page. I’ll read names and phone numbers and flag anything I’m unsure of.', app: 'Drop your CSV or Excel export. I’ll match the columns and catch duplicates by phone number.', link: 'Paste the Google Sheets link. Sharing must be set to “Anyone with the link can view”.' }[x], null, true);
-      if (ev === 'run') tell('run', 'Reading it now…', null, true);
-      if (ev === 'done') tell('done', `🎉 Found ${x.n} patients. ${x.dup} share a phone number with someone else, so I kept them as family members.${x.check ? ` ${x.check} entr${x.check > 1 ? 'ies need' : 'y needs'} a quick check later.` : ''} Looks clean!`, null, false, 'happy');
-      if (ev === 'queued') tell('queued', 'Got it. Files like Excel sheets, photos and links are checked by our team, so your patients will appear within 1 working day. You can carry on.');
-      if (ev === 'error') tell('err', `That didn’t work: ${x} You can try again, or skip this step and import later.`, null, false, 'oops');
-      if (ev === 'team' && DB) DB.requestTeam().catch((e) => tell('err', `I couldn’t send that request: ${DB.friendly(e)}`, null, true));
-      if (ev === 'team') tell('team', 'Done. I’ve asked our migration team to contact you within 1 working day. You can carry on with setup meanwhile.', 'Can your team move it for me?');
-    };
-    const onDemo = (ev, x) => {
-      if (ev === 'patient') tell('pt', `Switched to ${x}. In real life, you’d search by name or phone number.`, null, true);
-      if (ev === 'doc') { const sl = demoSlots(x).filter((z) => z.free); const later = x.from > DEMO_NOW + 60; tell('doc', later ? `${x.short} joins at ${fmt(x.from)}. You can still book one of their afternoon slots.` : `${x.short} is in today. Crossed-out slots are booked. ${sl.length ? `I’d pick ${fmt(sl[0].t)}. It’s the earliest gap (marked with a spark).` : 'No gaps left today, so try another doctor.'}`); }
-      if (ev === 'time') tell('time', `Great choice. ${fmt(x)} is set. Press “Book appointment”. It’s only practice, so nothing is saved.`, null, true);
-    };
-    const QA = {
-      1: [{ q: 'Why do you need my number?', a: 'For OTP login and alerts, like when a doctor runs late. Patients never see it.' }, { q: 'Can I change this later?', a: 'Yes. Go to Settings → Profile any time. Your role and email can only be changed by your clinic admin.' }],
-      2: [{ q: 'What file formats work?', a: 'CSV and Excel from most dental apps, photos or PDFs of paper registers, and Google Sheets links.' }, { q: 'What about duplicates?', a: 'I check phone numbers. Family members who share a number are kept as separate patients and linked together.' }, { q: 'Can I skip this?', a: 'Sure. You can import from Patients → Import records later. New patients get registered at the desk as they come in.' }],
-      3: [{ q: 'Pick for me', act: true }, { q: 'Is this saved?', a: 'No. It’s a practice booking only. Your real schedule stays untouched.' }, { q: 'What are crossed-out slots?', a: 'Already booked. Doctors set their own working hours, and you book into the gaps.' }],
-    };
-    const onChip = (c) => {
-      if (c.act) { const d = DEMO_DOCS[0]; const t = demoSlots(d).find((z) => z.free).t; setDemo((x) => ({ ...x, doctorId: d.id, time: t })); tell('auto', `I picked ${d.short} at ${fmt(t)}. They’re free and it’s the earliest slot. Press “Book appointment” to confirm.`, 'Pick for me'); return; }
-      tell('qa', c.a, c.q, true);
-    };
-
-    const answerFree = (text) => {
-      const t = text.toLowerCase(); const has = (...w) => w.some((x) => t.includes(x));
-      const a = has('import', 'csv', 'excel', 'xlsx', 'file', 'register', 'sheet') ? 'You can import a CSV or Excel export, photos or PDFs of a paper register, or a Google Sheets link. I match the columns and flag duplicates by phone number.'
-        : has('email', 'role', 'lock') ? 'Your role and email come from your clinic admin, so they are locked here. Ask the admin if either is wrong.'
-        : has('phone', 'number', 'otp', 'mobile') ? 'Your mobile number is used for OTP login and for alerts like a doctor running late. Patients never see it.'
-        : has('skip', 'later') ? 'You can skip any step and come back from the sidebar menu → Replay setup guide.'
-        : has('safe', 'secure', 'privacy', 'data') ? 'Patient data is encrypted and stays inside your clinic. Nothing in the practice booking is saved.'
-        : has('doctor', 'slot', 'book', 'time') ? 'Pick a doctor, then a free slot. Crossed-out slots are already booked. Tap “Pick for me” on step 3 and I’ll choose the earliest gap.'
-        : has('long', 'minute', 'how much') ? 'Setup takes about 2 minutes: profile, patient import, and one practice booking.'
-        : 'I can help with your profile, importing patients and booking. Try “What file formats work?” or “Why is my email locked?”';
-      tell('free', a, text, true);
-    };
-    const [flash, setFlash] = useState(false);
-    const focusAsk = () => { setOpen(true); setFlash(true); setTimeout(() => { const el = document.getElementById('ob-ask'); if (el) el.focus(); }, 60); setTimeout(() => setFlash(false), 2100); };
-    const saveProfile = () => { set((x) => ({ ...x, user: { ...x.user, name: v.name.trim(), phone: v.phone, photo: v.photo } })); if (DB) DB.saveProfile({ name: v.name, phone: v.phone, photo: v.photo, step: 2 }).then((p) => { if (p.avatar_url) set((x) => ({ ...x, user: { ...x.user, photo: p.avatar_url } })); }).catch((e) => tell('perr', `I couldn’t save your profile: ${DB.friendly(e)} I’ll keep your details here. Try Back → Continue again.`)); };
-    const finish = () => { onDone(first(v.name)); };
-    const book = (p, d, t) => { setBooked({ p: p.name, d: d.name || d.short, t }); if (DB) DB.saveDemo({ patient: p.name, doctor: d.name || d.short, minutes: t }).catch(() => {}); setStep(4); };
-
-    if (step === 4) return html`<${Done} s=${s} v=${v} imp=${imp} booked=${booked} finish=${finish} />`;
-    const page = step === 1 ? html`<${Profile} s=${s} v=${v} set=${setV} mobile=${mobile} next=${() => { saveProfile(); setStep(2); }} />`
-      : step === 2 ? html`<${Import} imp=${imp} setImp=${setImp} back=${() => setStep(1)} skip=${() => { setImp({ method: imp.method, status: 'idle' }); setStep(3); }} next=${() => setStep(3)} onEvent=${onImport} />`
-      : step === 3 ? html`<${Demo} s=${sd} demo=${demo} setDemo=${setDemo} back=${() => setStep(2)} skip=${() => { setBooked(null); setStep(4); }} book=${book} onEvent=${onDemo} />`
-      : html`<${Done} v=${v} imp=${imp} booked=${booked} finish=${finish} />`;
-    const guide = html`<${Guide} say=${say} chips=${step < 4 ? QA[step] : null} onChip=${onChip} onAsk=${answerFree} flash=${flash} mobile=${mobile} open=${open} setOpen=${setOpen} unread=${unread} />`;
-    return html`<div className=${cx('ob', mobile && 'm')}>
-      ${(step < 4 || !mobile) && html`<${Rail} step=${step}>${!mobile && guide}<//>`}
-      <main className="ob-main" ref=${scroller}>
-        ${step < 4 && html`<div className="ob-top"><div className="ob-bars">${[1, 2, 3].map((i) => html`<i key=${i} className=${cx(step >= i && 'on')}></i>`)}</div><span>Step ${step} of 3</span><button type="button" className="ob-aichip" onClick=${focusAsk}><${Icon} name="sparkles" size=${14} />AI-guided setup</button><button type="button" className="ob-help" onClick=${() => { setOpen(true); tell('help', 'I’m here. Tap a question below, or just carry on. I’ll explain each step as you go.', 'Need help?', true); }}><${Icon} name="sparkles" size=${18} /><span>Need help?</span></button></div>`}
-        ${!mobile && step < 4 ? html`<${Fit} on=${true} key=${step}>${page}<//>` : page}
-        ${mobile && step < 4 ? html`<div className="ob-dock">${guide}</div>` : null}
-      </main>
-    </div>`;
-  }
-
+  window.DFO_DEMO = { DEMO_DOCS, demoSlots, DEMO_NOW: 540 };
   window.DFO = { Onboarding };
 })();
