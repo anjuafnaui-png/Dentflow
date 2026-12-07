@@ -295,9 +295,9 @@ body:has(.oc:not(.m)) .mode-switch { top: 10px; bottom: auto; right: auto; left:
     </section>`;
   }
 
-  function Onboarding({ mobile, onDone }) {
+  function Onboarding({ mobile, onDone, preview }) {
     const { s, set } = useStore();
-    const DB = window.DFDB && window.DFDB.enabled ? window.DFDB : null;
+    const DB = !preview && window.DFDB && window.DFDB.enabled ? window.DFDB : null;
     const clinic = s.clinic.name;
     const chat = useFloChat(); const say = chat.say;
     const [step, setStep] = useState(1);
