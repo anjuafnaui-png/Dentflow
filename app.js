@@ -125,9 +125,10 @@
   function Root() {
     const [route, go] = useRoute();
     const [overlay, setOverlay] = useState(null); const [menu, setMenu] = useState(false);
-    /* short Flo intro once per browser session, also covers the auth check */
-    const [intro, setIntro] = useState(() => { try { return !sessionStorage.getItem('df-intro'); } catch (e) { return false; } });
-    useEffect(() => { if (!intro) return; const t = setTimeout(() => { try { sessionStorage.setItem('df-intro', '1'); } catch (e) {} setIntro(false); }, 1600); return () => clearTimeout(t); }, []);
+    /* Flo loading screen: plays when the app opens and again right after sign-in, so the order is loading → onboarding → dashboard */
+    const [intro, setIntro] = useState(true); const introT = useRef();
+    const playIntro = useCallback(() => { setIntro(true); clearTimeout(introT.current); introT.current = setTimeout(() => setIntro(false), 1800); }, []);
+    useEffect(() => { playIntro(); return () => clearTimeout(introT.current); }, []);
     const [mode, setModeS] = useState(readMode); const [onboard, setOnboard] = useState(readOnboard); const [out, setOut] = useState(DB ? false : readOut); const [checking, setChecking] = useState(!!DB); const [wide, setWide] = useState(window.innerWidth >= 900);
     const st = useStore();
     /* Supabase: restore the session, load the profile, decide login / onboarding / app */
@@ -148,6 +149,7 @@
       const sub = DB.auth.onChange((ev, session) => { if (ev === 'SIGNED_IN') hydrate(session); if (ev === 'SIGNED_OUT') { lastUid.current = null; setOut(true); setChecking(false); } });
       return () => sub.unsubscribe();
     }, [hydrate]);
+    const wasOut = useRef(out); useEffect(() => { if (wasOut.current && !out) playIntro(); wasOut.current = out; }, [out]);
     useEffect(() => { const f = () => setWide(window.innerWidth >= 900); window.addEventListener('resize', f); return () => window.removeEventListener('resize', f); }, []);
     const setMode = (m) => { setModeS(m); try { localStorage.setItem('dentflow-mode', m); } catch (e) {} };
     const mobile = !wide || mode === 'mobile';
