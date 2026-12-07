@@ -121,7 +121,6 @@
   const DB = window.DFDB && window.DFDB.enabled ? window.DFDB : null;
   const readOnboard = () => { if (location.hash === '#onboarding') return true; try { return !localStorage.getItem('dentflow-onboarded-v3'); } catch (e) { return true; } };
   const readOut = () => { try { return localStorage.getItem('dentflow-signed-out') === '1'; } catch (e) { return false; } };
-  const readMode = () => { try { return localStorage.getItem('dentflow-mode') || 'auto'; } catch (e) { return 'auto'; } };
   function Root() {
     const [route, go] = useRoute();
     const [overlay, setOverlay] = useState(null); const [menu, setMenu] = useState(false);
@@ -129,7 +128,7 @@
     const [intro, setIntro] = useState(true); const introT = useRef();
     const playIntro = useCallback(() => { setIntro(true); clearTimeout(introT.current); introT.current = setTimeout(() => setIntro(false), 1800); }, []);
     useEffect(() => { playIntro(); return () => clearTimeout(introT.current); }, []);
-    const [mode, setModeS] = useState(readMode); const [onboard, setOnboard] = useState(readOnboard); const [out, setOut] = useState(DB ? false : readOut); const [checking, setChecking] = useState(!!DB); const [wide, setWide] = useState(window.innerWidth >= 900);
+    const [onboard, setOnboard] = useState(readOnboard); const [out, setOut] = useState(DB ? false : readOut); const [checking, setChecking] = useState(!!DB); const [wide, setWide] = useState(window.innerWidth >= 900);
     const st = useStore();
     /* Supabase: restore the session, load the profile, decide login / onboarding / app */
     const lastUid = useRef(null);
@@ -151,8 +150,8 @@
     }, [hydrate]);
     const wasOut = useRef(out); useEffect(() => { if (wasOut.current && !out) playIntro(); wasOut.current = out; }, [out]);
     useEffect(() => { const f = () => setWide(window.innerWidth >= 900); window.addEventListener('resize', f); return () => window.removeEventListener('resize', f); }, []);
-    const setMode = (m) => { setModeS(m); try { localStorage.setItem('dentflow-mode', m); } catch (e) {} };
-    const mobile = !wide || mode === 'mobile';
+    /* desktop or mobile layout follows the screen width */
+    const mobile = !wide;
     const open = useCallback((flow, props = {}) => setOverlay({ flow, props, key: D.uid() }), []);
     const close = useCallback(() => setOverlay(null), []);
     useEffect(() => { const k = (e) => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); open('search'); } }; window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k); }, [open]);
@@ -168,7 +167,6 @@
     const app = (checking || intro) ? (D.FloLoading ? html`<${D.FloLoading} />` : html`<div className="boot">Loading your clinic…</div>`) : out && preview && window.DFO ? html`<${window.DFO.Onboarding} mobile=${mobile} preview onDone=${endPreview} />` : out && window.DFA ? html`<${window.DFA.Login} mobile=${mobile} onSignIn=${signIn} />` : onboard && window.DFO ? html`<${window.DFO.Onboarding} mobile=${mobile} onDone=${finish} />` : mobile ? html`<${MobileApp} route=${route} go=${shell.go} open=${open} menu=${menu} setMenu=${setMenu} />` : html`<${DesktopApp} route=${route} go=${shell.go} open=${open} />`;
     return html`<${Shell.Provider} value=${shell}>
       ${mobile && wide ? html`<div className="phone-stage"><div className="phone-intro"><h2>DentFlow mobile</h2><p>The receptionist app for the floor: live queue, check-ins, billing and Flow AI, sharing the same data as the desktop.</p></div><div className="phone">${app}<${F.OverlayHost} /><${Toasts} /></div></div>` : html`${app}<${F.OverlayHost} /><${Toasts} />`}
-      ${wide && html`<div className="mode-switch" role="group" aria-label="View"><button type="button" className=${cx(!mobile && 'on')} onClick=${() => setMode('desktop')}><${Icon} name="monitor" size=${16} />Desktop</button><button type="button" className=${cx(mobile && 'on')} onClick=${() => setMode('mobile')}><${Icon} name="smartphone" size=${16} />Mobile</button></div>`}
     <//>`;
   }
 
