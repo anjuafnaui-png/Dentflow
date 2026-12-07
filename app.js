@@ -125,6 +125,9 @@
   function Root() {
     const [route, go] = useRoute();
     const [overlay, setOverlay] = useState(null); const [menu, setMenu] = useState(false);
+    /* short Flo intro once per browser session, also covers the auth check */
+    const [intro, setIntro] = useState(() => { try { return !sessionStorage.getItem('df-intro'); } catch (e) { return false; } });
+    useEffect(() => { if (!intro) return; const t = setTimeout(() => { try { sessionStorage.setItem('df-intro', '1'); } catch (e) {} setIntro(false); }, 1600); return () => clearTimeout(t); }, []);
     const [mode, setModeS] = useState(readMode); const [onboard, setOnboard] = useState(readOnboard); const [out, setOut] = useState(DB ? false : readOut); const [checking, setChecking] = useState(!!DB); const [wide, setWide] = useState(window.innerWidth >= 900);
     const st = useStore();
     /* Supabase: restore the session, load the profile, decide login / onboarding / app */
@@ -156,7 +159,7 @@
     const logout = useCallback(() => { setOverlay(null); setMenu(false); if (DB) DB.auth.signOut(); try { localStorage.setItem('dentflow-signed-out', '1'); } catch (e) {} setOut(true); }, []);
     const signIn = useCallback(() => { if (DB) return; try { localStorage.removeItem('dentflow-signed-out'); } catch (e) {} setOut(false); go('overview'); st.toast(`Welcome back, ${st.s.user.name.split(' ')[0]}!`); }, [go, st.toast, st.s.user.name]);
     const shell = useMemo(() => ({ mobile, route, go: (p, id) => { setOverlay(null); go(p, id); }, open, close, overlay, toast: st.toast, setMenu, replay, logout }), [mobile, route, go, open, close, overlay, st.toast, replay, logout]);
-    const app = checking ? html`<div className="boot" style=${{ display: 'grid', placeItems: 'center', height: '100%', color: 'var(--muted)' }}>Loading your clinic…</div>` : out && window.DFA ? html`<${window.DFA.Login} mobile=${mobile} onSignIn=${signIn} />` : onboard && window.DFO ? html`<${window.DFO.Onboarding} mobile=${mobile} onDone=${finish} />` : mobile ? html`<${MobileApp} route=${route} go=${shell.go} open=${open} menu=${menu} setMenu=${setMenu} />` : html`<${DesktopApp} route=${route} go=${shell.go} open=${open} />`;
+    const app = (checking || intro) ? (D.FloLoading ? html`<${D.FloLoading} />` : html`<div className="boot">Loading your clinic…</div>`) : out && window.DFA ? html`<${window.DFA.Login} mobile=${mobile} onSignIn=${signIn} />` : onboard && window.DFO ? html`<${window.DFO.Onboarding} mobile=${mobile} onDone=${finish} />` : mobile ? html`<${MobileApp} route=${route} go=${shell.go} open=${open} menu=${menu} setMenu=${setMenu} />` : html`<${DesktopApp} route=${route} go=${shell.go} open=${open} />`;
     return html`<${Shell.Provider} value=${shell}>
       ${mobile && wide ? html`<div className="phone-stage"><div className="phone-intro"><h2>DentFlow mobile</h2><p>The receptionist app for the floor: live queue, check-ins, billing and Flow AI, sharing the same data as the desktop.</p></div><div className="phone">${app}<${F.OverlayHost} /><${Toasts} /></div></div>` : html`${app}<${F.OverlayHost} /><${Toasts} />`}
       ${wide && html`<div className="mode-switch" role="group" aria-label="View"><button type="button" className=${cx(!mobile && 'on')} onClick=${() => setMode('desktop')}><${Icon} name="monitor" size=${16} />Desktop</button><button type="button" className=${cx(mobile && 'on')} onClick=${() => setMode('mobile')}><${Icon} name="smartphone" size=${16} />Mobile</button></div>`}

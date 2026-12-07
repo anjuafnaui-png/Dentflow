@@ -1,178 +1,194 @@
-/* DentFlow receptionist onboarding — a conversation with Flo, the Flow AI guide.
-   The receptionist answers Flo's questions (name, mobile, photo), imports patients and practises
-   one booking, all inside the chat. Saves to Supabase when it is connected (window.DFDB). */
+/* DentFlow receptionist onboarding: normal forms (profile, patient import, practice booking) with Flo, the
+   Flow AI character, in a side chat that watches what the receptionist types and reacts. Saves to Supabase
+   when it is connected (window.DFDB). */
 (function () {
   const D = window.DF;
   const { html, useState, useEffect, useRef, useMemo, fmt, Icon, Avatar, cx, useStore } = D;
+  const Flo = D.Flo;
 
-  /* ---------- styles: blue + lime, scoped to .fo ---------- */
   const css = `
-.fo { --fo-ink: #0E1A33; --fo-ink-2: #33415C; --fo-muted: #5B6880; --fo-line: #DDE5F2; --fo-blue: #2B50E8; --fo-blue-2: #1F3FD0; --fo-blue-soft: #EAF0FF; --fo-lime: #D6FB00; --fo-lime-soft: #F3FFC2; --fo-ok: #12733A; --fo-err: #B42318;
-  height: 100%; overflow: hidden; display: flex; color: var(--fo-ink); font-family: var(--font);
-  background: radial-gradient(60% 55% at 85% 0%, rgba(150, 185, 255, .55) 0%, transparent 70%), radial-gradient(45% 45% at 15% 100%, rgba(214, 251, 0, .14) 0%, transparent 70%), linear-gradient(180deg, #E4ECFA 0%, #F2F6FC 100%); }
-.fo b, .fo strong { font-weight: 700; color: var(--fo-ink); }
+.ob2 { --o-ink: #0E1A33; --o-ink-2: #33415C; --o-muted: #5B6880; --o-line: #DDE5F2; --o-blue: #2B50E8; --o-blue-2: #1F3FD0; --o-blue-soft: #EAF0FF; --o-lime: #D6FB00; --o-lime-soft: #F3FFC2; --o-ok: #12733A; --o-err: #B42318;
+  height: 100%; overflow: hidden; display: flex; color: var(--o-ink); font-family: var(--font);
+  background: radial-gradient(55% 50% at 80% 0%, rgba(150, 175, 255, .5) 0%, transparent 70%), radial-gradient(40% 40% at 10% 100%, rgba(214, 251, 0, .12) 0%, transparent 70%), linear-gradient(180deg, #E4ECFA 0%, #F2F6FC 100%); }
+.ob2 b, .ob2 strong { font-weight: 700; }
+.ob2 h1 { font-size: 28px; font-weight: 800; letter-spacing: -.02em; line-height: 1.15; }
 /* rail */
-.fo-rail { flex: none; width: 320px; display: flex; flex-direction: column; gap: 8px; padding: 36px 28px 28px; background: rgba(255, 255, 255, .72); border-right: 1px solid rgba(255, 255, 255, .9); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); }
-.fo-logo { display: flex; align-items: center; gap: 10px; font-size: 22px; font-weight: 800; letter-spacing: -.02em; margin-bottom: 28px; }
-.fo-logo i { display: grid; place-items: center; width: 38px; height: 38px; border-radius: 11px; background: var(--fo-blue); color: #fff; }
-.fo-steps { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; }
-.fo-steps li { position: relative; display: flex; gap: 14px; padding-bottom: 26px; }
-.fo-steps li:not(:last-child)::after { content: ""; position: absolute; left: 15px; top: 36px; bottom: 4px; width: 2px; border-radius: 2px; background: var(--fo-line); }
-.fo-steps li.done:not(:last-child)::after { background: var(--fo-blue); }
-.fo-dot { flex: none; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; border: 2px solid var(--fo-line); background: #fff; font-weight: 800; font-size: 14px; color: var(--fo-muted); }
-.fo-steps li.on .fo-dot { border-color: var(--fo-blue); background: var(--fo-blue); color: #fff; box-shadow: 0 0 0 5px rgba(43, 80, 232, .14); }
-.fo-steps li.done .fo-dot { border-color: var(--fo-blue); background: var(--fo-blue-soft); color: var(--fo-blue); }
-.fo-steps small { display: block; font-size: 11px; font-weight: 800; letter-spacing: .08em; color: var(--fo-muted); }
-.fo-steps b { display: block; font-size: 16px; margin-top: 2px; }
-.fo-steps li:not(.on):not(.done) b { color: var(--fo-muted); }
-.fo-steps span.d { display: block; font-size: 13.5px; color: var(--fo-muted); margin-top: 2px; }
-.fo-got { display: flex; flex-direction: column; gap: 4px; margin-top: 8px; }
-.fo-got em { display: inline-flex; align-items: center; gap: 6px; font-style: normal; font-size: 13px; font-weight: 600; color: var(--fo-ink-2); }
-.fo-got em .ic { color: var(--fo-ok); }
-.fo-secure { margin-top: auto; display: flex; gap: 10px; align-items: flex-start; font-size: 13px; color: var(--fo-muted); }
-/* main + chat */
-.fo-main { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
-.fo-top { display: flex; align-items: center; gap: 14px; padding: 18px 28px; }
-.fo-bars { display: flex; gap: 6px; } .fo-bars i { width: 36px; height: 5px; border-radius: 9px; background: rgba(14, 26, 51, .12); } .fo-bars i.on { background: var(--fo-blue); }
-.fo-top > span { font-size: 14px; font-weight: 700; color: var(--fo-ink-2); }
-.fo-help { margin-left: auto; display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 16px; border-radius: 99px; border: 1px solid rgba(14, 26, 51, .12); background: rgba(255, 255, 255, .85); font-weight: 700; color: var(--fo-ink); }
-.fo-help:hover { border-color: var(--fo-ink); }
-.fo-chat { flex: 1; min-height: 0; overflow-y: auto; scroll-behavior: smooth; padding: 6px 28px 18px; }
-.fo-col { max-width: 720px; margin: 0 auto; display: flex; flex-direction: column; gap: 14px; }
-.fo-hero { display: flex; align-items: center; gap: 16px; padding: 8px 0 10px; }
-.fo-hero h1 { font-size: 26px; font-weight: 800; letter-spacing: -.02em; line-height: 1.15; }
-.fo-hero p { font-size: 14.5px; color: var(--fo-muted); margin-top: 2px; }
-.fo-hero p b { color: var(--fo-blue); }
-.fo-row { display: flex; align-items: flex-end; gap: 10px; animation: foIn .32s ease both; }
-.fo-row.fo-me { justify-content: flex-end; }
-.fo-bub { max-width: min(560px, 86%); padding: 12px 16px; border-radius: 20px 20px 20px 6px; background: #fff; border: 1px solid rgba(14, 26, 51, .06); box-shadow: 0 6px 20px rgba(30, 50, 100, .07); font-size: 15.5px; line-height: 1.55; color: var(--fo-ink-2); }
-.fo-bub small { display: block; margin-top: 4px; font-size: 13px; color: var(--fo-muted); }
-.fo-row.fo-me .fo-bub { background: var(--fo-blue); border-color: transparent; color: #fff; border-radius: 20px 20px 6px 20px; font-weight: 600; box-shadow: 0 8px 22px rgba(43, 80, 232, .25); }
-.fo-row.fo-me .fo-bub b { color: #fff; }
-.fo-row.fo-me img { width: 120px; height: 120px; object-fit: cover; border-radius: 18px 18px 6px 18px; border: 3px solid var(--fo-blue); }
-.fo-gap { width: 34px; flex: none; }
-.fo-typing { display: inline-flex; gap: 5px; padding: 16px 18px; }
-.fo-typing i { width: 7px; height: 7px; border-radius: 50%; background: #9AA8C2; animation: foDot 1.1s infinite; } .fo-typing i:nth-child(2) { animation-delay: .15s; } .fo-typing i:nth-child(3) { animation-delay: .3s; }
-.fo-div { align-self: center; display: inline-flex; align-items: center; gap: 8px; padding: 6px 14px; border-radius: 99px; background: var(--fo-blue-soft); color: var(--fo-blue-2); font-size: 13px; font-weight: 700; }
-/* the answer widget Flo is waiting for */
-.fo-w { margin-left: 44px; padding: 18px; border-radius: 22px; background: rgba(255, 255, 255, .9); border: 1px solid #fff; box-shadow: 0 14px 40px rgba(30, 50, 100, .1); display: flex; flex-direction: column; gap: 14px; animation: foIn .35s ease both; }
-.fo-w h3 { font-size: 15px; font-weight: 800; }
-.fo-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 48px; padding: 0 22px; border-radius: 14px; border: 0; background: var(--fo-blue); color: #fff; font-size: 15px; font-weight: 700; transition: background .15s, transform .15s; }
-.fo-btn:hover:not(:disabled) { background: var(--fo-blue-2); transform: translateY(-1px); } .fo-btn:disabled { opacity: .45; cursor: not-allowed; }
-.fo-btn.big { height: 54px; width: 100%; font-size: 16px; }
-.fo-btn .arr { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--fo-lime); color: var(--fo-ink); }
-.fo-out { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 46px; padding: 0 18px; border-radius: 14px; border: 1px solid rgba(14, 26, 51, .16); background: #fff; font-weight: 700; color: var(--fo-ink); }
-.fo-out:hover { border-color: var(--fo-ink); }
-.fo-link { border: 0; background: transparent; padding: 6px 4px; font-weight: 700; color: var(--fo-blue-2); text-decoration: underline; text-underline-offset: 3px; }
-.fo-acts { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-.fo-lock { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 14px; border: 1.5px dashed #C8D3E6; background: #F6F8FC; color: var(--fo-ink); }
-.fo-lock .k { font-size: 12.5px; color: var(--fo-muted); width: 48px; } .fo-lock b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.fo-tag { display: inline-flex; align-items: center; gap: 4px; padding: 4px 10px; border-radius: 99px; background: #fff; border: 1px solid var(--fo-line); font-size: 12px; font-weight: 700; color: var(--fo-ink-2); }
-.fo-legal { font-size: 12.5px; color: var(--fo-muted); text-align: center; }
-.fo-opts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
-.fo-opt { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding: 16px; border-radius: 18px; border: 1.5px solid var(--fo-line); background: #fff; text-align: left; transition: border-color .15s, transform .15s, box-shadow .15s; }
-.fo-opt:hover { border-color: var(--fo-blue); transform: translateY(-2px); box-shadow: 0 10px 24px rgba(43, 80, 232, .12); }
-.fo-opt .t { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; background: var(--fo-blue-soft); color: var(--fo-blue); }
-.fo-opt b { font-size: 15px; } .fo-opt span { font-size: 13px; line-height: 1.45; color: var(--fo-muted); } .fo-opt em { font-style: normal; font-size: 12px; font-weight: 700; color: var(--fo-ink-2); margin-top: auto; }
-.fo-pop { position: absolute; top: 12px; right: 12px; padding: 3px 9px; border-radius: 99px; background: var(--fo-lime); color: var(--fo-ink); font-size: 11px; font-weight: 800; }
-.fo-drop { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 22px; border-radius: 18px; border: 2px dashed #BFCDE6; background: #F7F9FD; text-align: center; transition: border-color .15s, background .15s; }
-.fo-drop.over { border-color: var(--fo-blue); background: var(--fo-blue-soft); }
-.fo-drop b { font-size: 15px; } .fo-drop span { font-size: 13px; color: var(--fo-muted); }
-.fo-in { width: 100%; height: 48px; padding: 0 14px; border-radius: 14px; border: 1.5px solid var(--fo-line); background: #fff; font: inherit; font-size: 15px; color: var(--fo-ink); }
-.fo-in:focus { outline: 0; border-color: var(--fo-blue); box-shadow: 0 0 0 4px rgba(43, 80, 232, .14); }
-.fo-err { font-size: 13.5px; font-weight: 700; color: var(--fo-err); }
-.fo-prog { height: 8px; border-radius: 9px; background: #E3E9F5; overflow: hidden; } .fo-prog i { display: block; height: 100%; border-radius: 9px; background: linear-gradient(90deg, var(--fo-blue), #5C7CFF); transition: width .2s; }
-.fo-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; } .fo-stats div { padding: 12px; border-radius: 14px; background: #F4F7FC; text-align: center; } .fo-stats b { display: block; font-size: 22px; font-weight: 800; } .fo-stats small { font-size: 12.5px; color: var(--fo-muted); }
-.fo-pt { display: flex; align-items: center; gap: 12px; } .fo-pt .grow b { display: block; font-size: 16px; } .fo-pt small { font-size: 13.5px; color: var(--fo-muted); }
-.fo-docs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-.fo-doc { display: flex; align-items: center; gap: 12px; padding: 12px; border-radius: 16px; border: 1.5px solid var(--fo-line); background: #fff; text-align: left; transition: border-color .15s, transform .15s; }
-.fo-doc:hover { border-color: var(--fo-blue); transform: translateY(-1px); }
-.fo-doc b { display: block; font-size: 14.5px; } .fo-doc small { display: block; font-size: 12.5px; color: var(--fo-muted); }
-.fo-doc em { display: inline-flex; align-items: center; gap: 5px; margin-top: 3px; font-style: normal; font-size: 12.5px; font-weight: 700; color: var(--fo-ok); } .fo-doc em::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; } .fo-doc em.later { color: #B54708; }
-.fo-slots { display: flex; flex-wrap: wrap; gap: 8px; }
-.fo-slot { position: relative; height: 44px; min-width: 98px; padding: 0 14px; border-radius: 12px; border: 1.5px solid var(--fo-line); background: #fff; font-size: 14.5px; font-weight: 700; color: var(--fo-ink); }
-.fo-slot:hover:not(:disabled) { border-color: var(--fo-blue); } .fo-slot:disabled { background: #F1F3F7; color: #98A2B3; text-decoration: line-through; cursor: not-allowed; }
-.fo-slot.best { border-color: var(--fo-ink); background: var(--fo-lime-soft); }
-.fo-slot.best::after { content: "Flo’s pick"; position: absolute; top: -9px; right: 8px; padding: 1px 7px; border-radius: 99px; background: var(--fo-lime); font-size: 10.5px; font-weight: 800; color: var(--fo-ink); }
-.fo-sum { display: flex; flex-direction: column; gap: 10px; padding: 14px 16px; border-radius: 16px; background: #F4F7FC; }
-.fo-sum div { display: flex; align-items: center; gap: 10px; font-size: 14.5px; } .fo-sum .ic { color: var(--fo-blue); } .fo-sum span { color: var(--fo-muted); width: 64px; }
-.fo-note { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; color: var(--fo-muted); }
-/* composer */
-.fo-comp { padding: 10px 28px 22px; }
-.fo-comp .fo-col { gap: 10px; }
-.fo-chips { display: flex; gap: 8px; flex-wrap: wrap; }
-.fo-chips button { height: 34px; padding: 0 14px; border-radius: 99px; border: 1px solid rgba(14, 26, 51, .1); background: rgba(255, 255, 255, .88); font-size: 13px; font-weight: 700; color: var(--fo-ink-2); }
-.fo-chips button:hover { border-color: var(--fo-blue); color: var(--fo-blue-2); }
-.fo-form { display: flex; align-items: center; gap: 10px; height: 60px; padding: 0 8px 0 18px; border-radius: 20px; background: #fff; border: 1.5px solid #fff; box-shadow: 0 12px 34px rgba(30, 50, 100, .12); transition: border-color .15s, box-shadow .15s; }
-.fo-form.ask { border-color: var(--fo-blue); box-shadow: 0 0 0 5px rgba(43, 80, 232, .12), 0 12px 34px rgba(30, 50, 100, .12); }
-.fo-form.bad { border-color: var(--fo-err); box-shadow: 0 0 0 5px rgba(180, 35, 24, .1); animation: foShake .3s; }
-.fo-form .pre { font-weight: 800; color: var(--fo-ink); padding-right: 10px; border-right: 1px solid var(--fo-line); }
-.fo-form input { flex: 1; min-width: 0; height: 100%; border: 0; background: transparent; font: inherit; font-size: 16px; color: var(--fo-ink); outline: 0; box-shadow: none; padding: 0; }
-.fo-form input::placeholder { color: #8592AA; }
-.fo-send { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 14px; border: 0; background: var(--fo-blue); color: #fff; } .fo-send:disabled { background: #C9D3E6; }
-.fo-hint { font-size: 12.5px; color: var(--fo-muted); text-align: center; }
-/* Flo, the character */
-.flo { position: relative; flex: none; display: grid; place-items: center; border-radius: 50%; background: radial-gradient(circle at 32% 28%, #7E9BFF 0%, #3D5FF0 45%, #1F3FD0 100%); box-shadow: 0 8px 22px rgba(43, 80, 232, .35), inset 0 -4px 8px rgba(10, 20, 80, .25); }
-.flo::before { content: ""; position: absolute; inset: -4px; border-radius: 50%; border: 2px solid rgba(214, 251, 0, .85); opacity: 0; }
-.flo.talk::before { animation: foRing 1.2s ease-out infinite; }
-.flo-face { position: relative; width: 56%; height: 44%; }
-.flo-eye { position: absolute; top: 8%; width: 22%; height: 52%; border-radius: 50%; background: #fff; animation: foBlink 4.2s infinite; transition: transform .25s, height .25s, top .25s; }
-.flo-eye.l { left: 14%; } .flo-eye.r { right: 14%; }
-.flo-mouth { position: absolute; left: 50%; bottom: 0; width: 34%; height: 26%; transform: translateX(-50%); border: 2px solid #fff; border-top: 0; border-radius: 0 0 99px 99px; transition: all .25s; }
-.flo.happy .flo-eye { height: 30%; top: 22%; border-radius: 99px 99px 0 0; }
-.flo.happy .flo-mouth { height: 40%; width: 44%; background: rgba(255, 255, 255, .95); border: 0; }
-.flo.think .flo-eye { transform: translate(18%, -18%); }
-.flo.think .flo-mouth { width: 18%; height: 8%; border-radius: 99px; border-bottom-width: 2px; }
-.flo.oops .flo-mouth { transform: translateX(-50%) rotate(180deg); bottom: -8%; }
-.flo-spark { position: absolute; top: -3px; right: -3px; display: grid; place-items: center; width: 34%; height: 34%; border-radius: 50%; background: var(--fo-lime); color: var(--fo-ink); box-shadow: 0 0 0 2px #fff; }
-.flo.bounce { animation: foBounce .6s ease; }
-/* done */
-.fo-done { flex: 1; display: grid; place-items: center; padding: 24px; position: relative; overflow: hidden; }
-.fo-done-card { position: relative; z-index: 1; width: min(560px, 100%); display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 36px 32px; border-radius: 28px; background: rgba(255, 255, 255, .92); box-shadow: 0 30px 80px rgba(30, 50, 100, .16); text-align: center; }
-.fo-done-card h1 { font-size: 30px; font-weight: 800; letter-spacing: -.02em; }
-.fo-done-card > p { font-size: 15.5px; color: var(--fo-muted); }
-.fo-done-list { width: 100%; display: flex; flex-direction: column; gap: 8px; text-align: left; margin: 6px 0; }
-.fo-done-list div { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 14px; background: #F4F7FC; }
-.fo-done-list .ic { color: var(--fo-ok); } .fo-done-list small { display: block; color: var(--fo-muted); font-size: 13px; }
-.fo-conf { position: absolute; top: -12px; width: 10px; height: 16px; border-radius: 3px; animation: foFall linear forwards; }
-@keyframes foIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
-@keyframes foDot { 0%, 60%, 100% { transform: none; opacity: .5; } 30% { transform: translateY(-4px); opacity: 1; } }
-@keyframes foBlink { 0%, 92%, 100% { transform: scaleY(1); } 95% { transform: scaleY(.1); } }
-@keyframes foRing { from { opacity: .9; transform: scale(.95); } to { opacity: 0; transform: scale(1.25); } }
-@keyframes foBounce { 0%, 100% { transform: none; } 40% { transform: translateY(-6px) scale(1.06); } 70% { transform: translateY(1px); } }
-@keyframes foShake { 25% { transform: translateX(-5px); } 75% { transform: translateX(5px); } }
-@keyframes foFall { to { transform: translateY(110vh) rotate(540deg); opacity: .7; } }
-@media (prefers-reduced-motion: reduce) { .fo *, .fo *::before { animation: none !important; transition: none !important; } .fo-chat { scroll-behavior: auto; } }
+.ob2-rail { flex: none; width: 272px; display: flex; flex-direction: column; padding: 32px 24px 24px; background: rgba(255, 255, 255, .7); border-right: 1px solid rgba(255, 255, 255, .9); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); }
+.ob2-logo { display: flex; align-items: center; gap: 10px; font-size: 22px; font-weight: 800; letter-spacing: -.02em; margin-bottom: 32px; }
+.ob2-logo i { display: grid; place-items: center; width: 38px; height: 38px; border-radius: 11px; background: var(--o-blue); color: #fff; }
+.ob2-steps { list-style: none; margin: 0; padding: 0; }
+.ob2-steps li { position: relative; display: flex; gap: 14px; padding-bottom: 28px; }
+.ob2-steps li:not(:last-child)::after { content: ""; position: absolute; left: 15px; top: 36px; bottom: 4px; width: 2px; border-radius: 2px; background: var(--o-line); }
+.ob2-steps li.done:not(:last-child)::after { background: var(--o-blue); }
+.ob2-dot { flex: none; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; border: 2px solid var(--o-line); background: #fff; font-weight: 800; font-size: 14px; color: var(--o-muted); }
+.ob2-steps li.on .ob2-dot { border-color: var(--o-blue); background: var(--o-blue); color: #fff; box-shadow: 0 0 0 5px rgba(43, 80, 232, .14); }
+.ob2-steps li.done .ob2-dot { border-color: var(--o-blue); background: var(--o-blue-soft); color: var(--o-blue); }
+.ob2-steps small { display: block; font-size: 11px; font-weight: 800; letter-spacing: .08em; color: var(--o-muted); }
+.ob2-steps b { display: block; font-size: 16px; margin-top: 2px; }
+.ob2-steps li:not(.on):not(.done) b { color: var(--o-muted); }
+.ob2-steps .d { display: block; font-size: 13.5px; color: var(--o-muted); margin-top: 2px; }
+.ob2-got { display: flex; flex-direction: column; gap: 3px; margin-top: 8px; }
+.ob2-got em { display: flex; align-items: center; gap: 6px; font-style: normal; font-size: 13px; font-weight: 700; color: var(--o-ink-2); } .ob2-got .ic { color: var(--o-ok); }
+.ob2-secure { margin-top: auto; display: flex; gap: 10px; font-size: 13px; color: var(--o-muted); }
+/* main form column */
+.ob2-main { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+.ob2-head { padding: 30px 40px 18px; }
+.ob2-kicker { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; font-size: 13.5px; font-weight: 700; color: var(--o-ink-2); }
+.ob2-bars { display: flex; gap: 6px; } .ob2-bars i { width: 34px; height: 5px; border-radius: 9px; background: rgba(14, 26, 51, .12); } .ob2-bars i.on { background: var(--o-blue); }
+.ob2-head p { font-size: 15.5px; color: var(--o-muted); margin-top: 6px; }
+.ob2-body { flex: 1; min-height: 0; overflow-y: auto; padding: 4px 40px 20px; }
+.ob2-card { max-width: 760px; display: flex; flex-direction: column; gap: 20px; padding: 26px; border-radius: 24px; background: rgba(255, 255, 255, .92); border: 1px solid #fff; box-shadow: 0 14px 40px rgba(30, 50, 100, .08); }
+.ob2-sec { font-size: 15px; font-weight: 800; }
+.ob2-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.ob2-field { display: flex; flex-direction: column; gap: 7px; min-width: 0; }
+.ob2-field > label, .ob2-field > span.l { font-size: 14px; font-weight: 700; color: var(--o-ink); }
+.ob2-field > label em { font-style: normal; color: var(--o-err); }
+.ob2-input { display: flex; align-items: center; height: 50px; border-radius: 14px; border: 1.5px solid #CFD9EA; background: #fff; transition: border-color .15s, box-shadow .15s; }
+.ob2-input:focus-within { border-color: var(--o-blue); box-shadow: 0 0 0 4px rgba(43, 80, 232, .14); }
+.ob2-input.bad { border-color: var(--o-err); } .ob2-input.bad:focus-within { box-shadow: 0 0 0 4px rgba(180, 35, 24, .12); }
+.ob2-input.good { border-color: #6FBF8E; }
+.ob2-input input { flex: 1; min-width: 0; height: 100%; border: 0; background: transparent; padding: 0 14px; font: inherit; font-size: 15.5px; color: var(--o-ink); outline: 0; box-shadow: none; }
+.ob2-input input::placeholder { color: #8592AA; }
+.ob2-input .pre { padding: 0 12px 0 14px; font-weight: 800; border-right: 1px solid var(--o-line); }
+.ob2-input > .ic { margin-right: 12px; }
+.ob2-input .ok { margin-right: 12px; color: var(--o-ok); }
+.ob2-msg { font-size: 13px; color: var(--o-muted); } .ob2-msg.err { color: var(--o-err); font-weight: 700; }
+.ob2-lock { display: flex; align-items: center; gap: 10px; height: 50px; padding: 0 14px; border-radius: 14px; border: 1.5px dashed #C8D3E6; background: #F5F7FB; color: var(--o-ink-2); cursor: help; text-align: left; font: inherit; }
+.ob2-lock b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15px; color: var(--o-ink); }
+.ob2-photo { display: flex; align-items: center; gap: 18px; }
+.ob2-photo img, .ob2-photo .ph { width: 76px; height: 76px; border-radius: 50%; object-fit: cover; flex: none; }
+.ob2-photo .ph { display: grid; place-items: center; background: var(--o-blue-soft); color: var(--o-blue); border: 2px dashed #B7C6F5; }
+.ob2-photo small { display: block; font-size: 13px; color: var(--o-muted); margin: 2px 0 10px; }
+.ob2-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 48px; padding: 0 22px; border-radius: 14px; border: 0; background: var(--o-blue); color: #fff; font-size: 15px; font-weight: 700; transition: background .15s, transform .15s; }
+.ob2-btn:hover:not(:disabled) { background: var(--o-blue-2); transform: translateY(-1px); } .ob2-btn:disabled { background: #AFC0EE; cursor: not-allowed; }
+.ob2-btn .arr { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--o-lime); color: var(--o-ink); }
+.ob2-out { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 42px; padding: 0 16px; border-radius: 12px; border: 1.5px solid #CFD9EA; background: #fff; font-size: 14px; font-weight: 700; color: var(--o-ink); }
+.ob2-out:hover { border-color: var(--o-ink); }
+.ob2-link { border: 0; background: transparent; padding: 6px 2px; font-size: 14px; font-weight: 700; color: var(--o-blue-2); text-decoration: underline; text-underline-offset: 3px; }
+.ob2-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.ob2-acts { display: flex; align-items: center; gap: 12px; padding: 16px 40px 22px; border-top: 1px solid rgba(14, 26, 51, .06); background: rgba(255, 255, 255, .5); backdrop-filter: blur(10px); }
+.ob2-acts .sum { flex: 1; min-width: 0; font-size: 14px; color: var(--o-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .ob2-acts .sum b { color: var(--o-ink); }
+.ob2-legal { font-size: 12.5px; color: var(--o-muted); }
+/* import */
+.ob2-opts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.ob2-opt { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding: 16px; border-radius: 18px; border: 1.5px solid var(--o-line); background: #fff; text-align: left; transition: border-color .15s, box-shadow .15s, transform .15s; }
+.ob2-opt:hover { border-color: #9DB2F2; transform: translateY(-1px); }
+.ob2-opt.on { border-color: var(--o-blue); box-shadow: 0 0 0 4px rgba(43, 80, 232, .12); }
+.ob2-opt .t { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; background: var(--o-blue-soft); color: var(--o-blue); }
+.ob2-opt.on .t { background: var(--o-blue); color: #fff; }
+.ob2-opt b { font-size: 15px; } .ob2-opt span { font-size: 13px; line-height: 1.45; color: var(--o-muted); } .ob2-opt em { font-style: normal; font-size: 12px; font-weight: 700; color: var(--o-ink-2); }
+.ob2-pop { position: absolute; top: 12px; right: 12px; padding: 3px 9px; border-radius: 99px; background: var(--o-lime); color: var(--o-ink); font-size: 11px; font-weight: 800; }
+.ob2-drop { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 24px; border-radius: 18px; border: 2px dashed #BFCDE6; background: #F7F9FD; text-align: center; transition: border-color .15s, background .15s; }
+.ob2-drop.over { border-color: var(--o-blue); background: var(--o-blue-soft); }
+.ob2-drop > b { font-size: 15.5px; } .ob2-drop > span { font-size: 13px; color: var(--o-muted); }
+.ob2-prog { height: 8px; border-radius: 9px; background: #E3E9F5; overflow: hidden; } .ob2-prog i { display: block; height: 100%; border-radius: 9px; background: linear-gradient(90deg, var(--o-blue), #6E8BFF); transition: width .2s; }
+.ob2-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; } .ob2-stats div { padding: 14px; border-radius: 14px; background: #F4F7FC; } .ob2-stats b { display: block; font-size: 24px; font-weight: 800; } .ob2-stats small { font-size: 13px; color: var(--o-muted); }
+.ob2-stats div:first-child { background: var(--o-lime-soft); }
+.ob2-note { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--o-muted); }
+/* demo */
+.ob2-pt { display: flex; align-items: center; gap: 14px; padding: 14px 16px; border-radius: 18px; background: linear-gradient(120deg, #F3FFC2 0%, #FFFFFF 70%); border: 1.5px solid #E5F3A8; }
+.ob2-pt .grow b { display: block; font-size: 17px; } .ob2-pt small { font-size: 13.5px; color: var(--o-muted); }
+.ob2-tag { display: inline-flex; align-items: center; gap: 5px; height: 28px; padding: 0 12px; border-radius: 99px; background: #fff; border: 1px solid var(--o-line); font-size: 12.5px; font-weight: 800; color: var(--o-ink-2); }
+.ob2-docs { display: flex; flex-direction: column; gap: 8px; }
+.ob2-doc { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 14px; border: 1.5px solid var(--o-line); background: #fff; text-align: left; transition: border-color .15s; }
+.ob2-doc:hover { border-color: #9DB2F2; } .ob2-doc.on { border-color: var(--o-blue); box-shadow: 0 0 0 4px rgba(43, 80, 232, .12); }
+.ob2-doc .grow b { display: block; font-size: 14.5px; } .ob2-doc small { font-size: 12.5px; color: var(--o-muted); }
+.ob2-doc em { font-style: normal; font-size: 12px; font-weight: 800; color: var(--o-ok); white-space: nowrap; } .ob2-doc em.later { color: #A15C07; }
+.ob2-slots { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.ob2-slot { position: relative; height: 46px; border-radius: 12px; border: 1.5px solid var(--o-line); background: #fff; font-size: 15px; font-weight: 700; color: var(--o-ink); }
+.ob2-slot:hover:not(:disabled) { border-color: #9DB2F2; } .ob2-slot:disabled { background: #F1F3F7; color: #98A2B3; text-decoration: line-through; cursor: not-allowed; }
+.ob2-slot.best::after { content: "Flo’s pick"; position: absolute; top: -9px; right: 8px; padding: 1px 7px; border-radius: 99px; background: var(--o-lime); font-size: 10.5px; font-weight: 800; color: var(--o-ink); }
+.ob2-slot.on { border-color: var(--o-blue); background: var(--o-blue); color: #fff; }
+.ob2-empty { display: grid; place-items: center; gap: 8px; height: 100%; min-height: 160px; padding: 16px; border-radius: 16px; border: 1.5px dashed #CFD9EA; color: var(--o-muted); font-size: 14px; text-align: center; }
+/* Flo side chat */
+.ob2-flo { flex: none; width: 360px; display: flex; flex-direction: column; min-height: 0; margin: 16px 16px 16px 0; border-radius: 26px; background: rgba(255, 255, 255, .86); border: 1px solid #fff; box-shadow: 0 20px 50px rgba(30, 50, 100, .12); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); overflow: hidden; }
+.ob2-flo-h { display: flex; align-items: center; gap: 14px; padding: 20px 20px 16px; background: linear-gradient(180deg, #EEF0FF 0%, rgba(238, 240, 255, 0) 100%); }
+.ob2-flo-h b { display: block; font-size: 17px; font-weight: 800; }
+.ob2-flo-h small { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--o-muted); } .ob2-flo-h small i { width: 7px; height: 7px; border-radius: 50%; background: #22A559; }
+.ob2-thread { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; padding: 6px 16px 12px; }
+.ob2-b { max-width: 92%; padding: 11px 14px; border-radius: 18px 18px 18px 6px; background: #F1F4FA; font-size: 14.5px; line-height: 1.5; color: var(--o-ink-2); animation: obIn .3s ease both; }
+.ob2-b b { color: var(--o-ink); }
+.ob2-b.me { align-self: flex-end; border-radius: 18px 18px 6px 18px; background: var(--o-blue); color: #fff; font-weight: 600; } .ob2-b.me b { color: #fff; }
+.ob2-typing { display: inline-flex; gap: 5px; padding: 14px 16px; width: max-content; }
+.ob2-typing i { width: 7px; height: 7px; border-radius: 50%; background: #9AA8C2; animation: obDot 1.1s infinite; } .ob2-typing i:nth-child(2) { animation-delay: .15s; } .ob2-typing i:nth-child(3) { animation-delay: .3s; }
+.ob2-chips { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 16px 10px; }
+.ob2-chips button { height: 32px; padding: 0 12px; border-radius: 99px; border: 1px solid var(--o-line); background: #fff; font-size: 12.5px; font-weight: 700; color: var(--o-ink-2); }
+.ob2-chips button:hover { border-color: var(--o-blue); color: var(--o-blue-2); }
+.ob2-ask { display: flex; align-items: center; gap: 8px; margin: 0 14px 14px; height: 50px; padding: 0 6px 0 14px; border-radius: 16px; background: #fff; border: 1.5px solid var(--o-line); }
+.ob2-ask:focus-within { border-color: var(--o-blue); }
+.ob2-ask input { flex: 1; min-width: 0; height: 100%; border: 0; background: transparent; padding: 0; font: inherit; font-size: 14.5px; outline: 0; box-shadow: none; color: var(--o-ink); }
+.ob2-ask button { display: grid; place-items: center; width: 38px; height: 38px; border-radius: 12px; border: 0; background: var(--o-blue); color: #fff; } .ob2-ask button:disabled { background: #C9D3E6; }
 /* mobile */
-.fo.m { flex-direction: column; }
-.fo.m .fo-top { padding: 14px 16px 6px; } .fo.m .fo-chat { padding: 4px 16px 12px; } .fo.m .fo-comp { padding: 8px 16px 16px; }
-.fo.m .fo-hero h1 { font-size: 21px; } .fo.m .fo-w { margin-left: 0; padding: 14px; }
-.fo.m .fo-opts { grid-template-columns: 1fr; } .fo.m .fo-docs { grid-template-columns: 1fr; }
-.fo.m .fo-bub { font-size: 15px; max-width: 88%; } .fo.m .fo-gap { display: none; }
-.fo.m .fo-help span { display: none; } .fo.m .fo-help { padding: 0 12px; }
-.fo.m .fo-top > span { white-space: nowrap; font-size: 13px; } .fo.m .fo-bars i { width: 20px; } .fo.m .fo-top { gap: 10px; }
-.fo.m .fo-opt { display: grid; grid-template-columns: 40px 1fr; column-gap: 12px; row-gap: 2px; padding: 12px 14px; } .fo.m .fo-opt .t { grid-row: span 3; } .fo.m .fo-opt em { margin-top: 0; } .fo.m .fo-pop { top: auto; bottom: 12px; right: 12px; }
-.fo-mlogo { display: flex; align-items: center; gap: 8px; font-weight: 800; font-size: 17px; }
-.fo-mlogo i { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 9px; background: var(--fo-blue); color: #fff; }
-@media (max-width: 1100px) { .fo-rail { width: 270px; padding: 28px 20px; } }
+.ob2.m { flex-direction: column; }
+.ob2.m .ob2-head { padding: 14px 16px 10px; } .ob2.m h1 { font-size: 22px; } .ob2.m .ob2-head p { font-size: 14px; }
+.ob2.m .ob2-body { padding: 4px 16px 16px; } .ob2.m .ob2-card { padding: 18px; gap: 16px; border-radius: 20px; }
+.ob2.m .ob2-grid, .ob2.m .ob2-opts { grid-template-columns: minmax(0, 1fr); }
+.ob2.m .ob2-acts { padding: 12px 16px 16px; } .ob2.m .ob2-acts .sum { display: none; }
+.ob2.m .ob2-opt { display: grid; grid-template-columns: 40px 1fr; column-gap: 12px; row-gap: 2px; } .ob2.m .ob2-opt .t { grid-row: span 3; } .ob2.m .ob2-pop { top: auto; bottom: 12px; }
+.ob2.m .ob2-pt { flex-wrap: wrap; row-gap: 10px; } .ob2.m .ob2-pt .grow { flex: 1 1 60%; } .ob2.m .ob2-pt .ob2-tag { margin-left: 62px; }
+.ob2.m .ob2-acts { gap: 8px; } .ob2.m .ob2-acts .ob2-link { white-space: nowrap; } .ob2.m .ob2-acts .ob2-btn { flex: 1; padding: 0 14px; } .ob2.m .ob2-acts .ob2-out { padding: 0 12px; }
+.ob2-mtop { display: flex; align-items: center; gap: 10px; padding: 14px 16px 0; font-weight: 800; }
+.ob2-mtop i.lg { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 9px; background: var(--o-blue); color: #fff; }
+.ob2-mtop .ob2-bars { margin-left: auto; } .ob2-mtop .ob2-bars i { width: 20px; }
+.ob2-strip { display: flex; align-items: center; gap: 12px; margin: 12px 16px 0; padding: 10px 14px; border-radius: 18px; border: 1px solid #fff; background: rgba(255, 255, 255, .9); box-shadow: 0 8px 24px rgba(30, 50, 100, .08); text-align: left; font-size: 14px; line-height: 1.45; color: var(--o-ink-2); }
+.ob2-strip span.t { flex: 1; min-width: 0; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.ob2-sheet { position: fixed; inset: 0; z-index: 50; display: flex; flex-direction: column; justify-content: flex-end; background: rgba(14, 26, 51, .35); }
+.ob2-sheet .ob2-flo { width: auto; height: 78%; margin: 0; border-radius: 26px 26px 0 0; }
+/* done: a different, celebratory mode */
+.obd { position: relative; height: 100%; overflow: hidden; display: grid; place-items: center; padding: 32px; color: #fff; font-family: var(--font);
+  background: radial-gradient(45% 50% at 78% 30%, rgba(90, 80, 255, .55) 0%, transparent 70%), radial-gradient(35% 40% at 15% 85%, rgba(110, 245, 255, .22) 0%, transparent 70%), radial-gradient(30% 30% at 20% 10%, rgba(214, 251, 0, .12) 0%, transparent 70%), linear-gradient(160deg, #0B1440 0%, #131F63 55%, #1A2C8F 100%); }
+.obd::before { content: ""; position: absolute; inset: 0; background-image: radial-gradient(rgba(255, 255, 255, .09) 1px, transparent 1px); background-size: 26px 26px; mask-image: radial-gradient(70% 70% at 50% 50%, #000 30%, transparent 100%); }
+.obd-in { position: relative; z-index: 1; width: min(1060px, 100%); display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); gap: 56px; align-items: center; }
+.obd-k { display: inline-flex; align-items: center; gap: 8px; height: 32px; padding: 0 14px; border-radius: 99px; background: rgba(214, 251, 0, .14); color: var(--o-lime, #D6FB00); font-size: 13px; font-weight: 800; letter-spacing: .02em; }
+.obd h1 { margin-top: 16px; font-size: 46px; font-weight: 800; letter-spacing: -.03em; line-height: 1.05; color: #fff; }
+.obd h1 span { color: #D6FB00; }
+.obd-p { margin-top: 14px; font-size: 17px; line-height: 1.55; color: rgba(255, 255, 255, .78); max-width: 460px; }
+.obd-p b { color: #fff; }
+.obd-list { display: flex; flex-direction: column; gap: 10px; margin: 26px 0 30px; }
+.obd-list div { display: flex; align-items: center; gap: 14px; padding: 12px 16px; border-radius: 16px; background: rgba(255, 255, 255, .07); border: 1px solid rgba(255, 255, 255, .1); animation: obUp .5s ease both; }
+.obd-list div:nth-child(2) { animation-delay: .12s; } .obd-list div:nth-child(3) { animation-delay: .24s; }
+.obd-list .n { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 11px; background: #D6FB00; color: #0E1A33; flex: none; } .obd-list .n.off { background: rgba(255, 255, 255, .14); color: #fff; }
+.obd-list b { display: block; font-size: 15.5px; color: #fff; } .obd-list small { font-size: 13.5px; color: rgba(255, 255, 255, .65); }
+.obd-go { display: inline-flex; align-items: center; gap: 12px; height: 58px; padding: 0 12px 0 26px; border-radius: 18px; border: 0; background: #D6FB00; color: #0E1A33; font-size: 17px; font-weight: 800; box-shadow: 0 14px 34px rgba(214, 251, 0, .25); transition: transform .15s, box-shadow .15s; }
+.obd-go:hover { transform: translateY(-2px); box-shadow: 0 18px 40px rgba(214, 251, 0, .35); }
+.obd-go i { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 12px; background: #0E1A33; color: #D6FB00; }
+.obd-stage { position: relative; display: grid; place-items: center; perspective: 1000px; min-height: 460px; }
+.obd-card { position: relative; width: 340px; border-radius: 28px; padding: 26px; background: linear-gradient(160deg, #FFFFFF 0%, #EEF2FF 100%); color: #0E1A33; box-shadow: 0 40px 80px rgba(0, 0, 0, .35), 0 0 0 1px rgba(255, 255, 255, .6) inset; transform-style: preserve-3d; transition: transform .2s ease-out; animation: obCard .8s cubic-bezier(.2, .9, .3, 1.2) both; }
+.obd-card::before { content: ""; position: absolute; left: 50%; top: -14px; width: 64px; height: 26px; transform: translateX(-50%); border-radius: 10px; background: #1A2C8F; box-shadow: inset 0 0 0 6px #0B1440; }
+.obd-ch { display: flex; align-items: center; gap: 8px; padding-right: 58px; font-size: 13px; font-weight: 800; color: #33415C; } .obd-ch i { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 8px; background: #2B50E8; color: #fff; } .obd-ch span { margin-left: auto; font-size: 11px; letter-spacing: .08em; color: #5B6880; }
+.obd-ph { margin: 22px auto 14px; width: 112px; height: 112px; border-radius: 50%; padding: 4px; background: conic-gradient(#2B50E8, #6EF5FF, #D6FB00, #2B50E8); }
+.obd-ph img, .obd-ph .avatar { width: 104px !important; height: 104px !important; border-radius: 50%; object-fit: cover; border: 4px solid #fff; font-size: 34px !important; }
+.obd-card h2 { text-align: center; font-size: 24px; font-weight: 800; letter-spacing: -.02em; }
+.obd-role { display: block; text-align: center; margin-top: 2px; font-size: 14.5px; color: #5B6880; }
+.obd-meta { display: grid; grid-template-columns: 1.5fr 1fr; gap: 8px; margin-top: 18px; }
+.obd-meta div { padding: 10px 12px; border-radius: 14px; background: #fff; border: 1px solid #DDE5F2; } .obd-meta small { display: block; font-size: 11.5px; font-weight: 700; color: #5B6880; } .obd-meta b { font-size: 14px; white-space: nowrap; }
+.obd-stamp { position: absolute; right: -18px; bottom: 74px; padding: 8px 14px; border-radius: 12px; background: #D6FB00; color: #0E1A33; font-size: 13px; font-weight: 800; letter-spacing: .04em; transform: rotate(-8deg) translateZ(30px); box-shadow: 0 10px 24px rgba(0, 0, 0, .25); animation: obStamp .5s .7s cubic-bezier(.2, .9, .3, 1.4) both; }
+.obd-flo { position: absolute; top: -40px; right: -30px; transform: translateZ(60px); }
+.obd-spark { position: absolute; width: 8px; height: 8px; border-radius: 50%; animation: obTw 2.4s ease-in-out infinite; }
+@keyframes obIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@keyframes obUp { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+@keyframes obDot { 0%, 60%, 100% { transform: none; opacity: .5; } 30% { transform: translateY(-4px); opacity: 1; } }
+@keyframes obCard { from { opacity: 0; transform: translateY(60px) rotate(-6deg) scale(.9); } to { opacity: 1; transform: none; } }
+@keyframes obStamp { from { opacity: 0; transform: rotate(-8deg) scale(2); } to { opacity: 1; transform: rotate(-8deg) scale(1); } }
+@keyframes obTw { 0%, 100% { opacity: .2; transform: scale(.6); } 50% { opacity: 1; transform: scale(1.2); } }
+body:has(.ob2) .mode-switch, body:has(.obd) .mode-switch { top: 14px; bottom: auto; right: 50%; transform: translateX(50%); }
+@media (max-width: 1240px) { .ob2-rail { width: 236px; padding: 28px 18px; } .ob2-flo { width: 320px; } .ob2-head, .ob2-body, .ob2-acts { padding-left: 28px; padding-right: 28px; } }
+@media (max-width: 860px) { .obd { place-items: start center; overflow-y: auto; padding: 24px 16px; } .obd-in { grid-template-columns: 1fr; gap: 24px; } .obd-stage { order: -1; min-height: 0; padding-top: 40px; } .obd h1 { font-size: 34px; } .obd-card { width: min(320px, 100%); } .obd-stamp { right: -6px; } .obd-flo { right: -6px; } }
+@media (prefers-reduced-motion: reduce) { .ob2 *, .obd * { animation: none !important; } }
 `;
   const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
 
   const digits = (v) => (v || '').replace(/\D/g, '');
   const first = (n) => (n || '').trim().split(/\s+/)[0] || '';
   const phoneFmt = (p) => { const d = digits(p).slice(-10); return d.length === 10 ? `+91 ${d.slice(0, 5)} ${d.slice(5)}` : p; };
-  /* **bold** markup inside Flo's messages */
   const rich = (t) => String(t).split(/(\*\*[^*]+\*\*)/g).map((x, i) => (/^\*\*/.test(x) ? html`<b key=${i}>${x.slice(2, -2)}</b>` : x));
+  const tm = (t) => fmt(t).toLowerCase();
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  const nameOk = (n) => (n || '').trim().length > 1 && /[a-zA-Zഀ-ൿ]/.test(n);
+  const phoneOk = (p) => { const d = digits(p); return d.length === 10 && /^[6-9]/.test(d); };
 
-  /* ---------- Flo, the Flow AI character ---------- */
-  function Flo({ size = 34, mood = 'idle', talk, bounce }) {
-    return html`<span className=${cx('flo', mood, talk && 'talk', bounce && 'bounce')} style=${{ width: size, height: size }} aria-hidden="true">
-      <span className="flo-face"><i className="flo-eye l"></i><i className="flo-eye r"></i><i className="flo-mouth"></i></span>
-      ${size >= 44 && html`<span className="flo-spark"><${Icon} name="sparkles" size=${Math.round(size * 0.2)} /></span>`}</span>`;
-  }
-
-  /* ---------- practice data from the Figma "Book a demo" design ---------- */
-  const DEMO_PTS = [{ name: 'Anjali Menon', age: 34, gender: 'Female', reason: 'toothache' }, { name: 'Rajesh Kumar', age: 45, gender: 'Male', reason: 'filling check' }, { name: 'Soya Manas', age: 28, gender: 'Female', reason: 'sensitivity' }, { name: 'Faizal Rahman', age: 52, gender: 'Male', reason: 'scaling' }];
+  /* practice data from the Figma "Book a demo" design */
+  const DEMO_PTS = [{ name: 'Anjali Menon', age: 34, gender: 'Female', reason: 'Toothache' }, { name: 'Rajesh Kumar', age: 45, gender: 'Male', reason: 'Filling check' }, { name: 'Soya Manas', age: 28, gender: 'Female', reason: 'Sensitivity' }, { name: 'Faizal Rahman', age: 52, gender: 'Male', reason: 'Scaling' }];
   const DEMO_DOCS = [
     { id: 'ann', name: 'Dr. Ann Joseph', short: 'Dr. Ann', role: 'General dentist', tone: 'blue', from: 570, booked: [600, 660] },
     { id: 'kuriyan', name: 'Dr. Kuriyan Jacob', short: 'Dr. Kuriyan', role: 'Orthodontist', tone: 'green', from: 570, booked: [570, 630] },
@@ -180,269 +196,255 @@
     { id: 'rahulm', name: 'Dr. Rahul Mohan', short: 'Dr. Rahul', role: 'Implants', tone: 'lime', from: 840, booked: [870] },
   ];
   const demoSlots = (d) => Array.from({ length: 6 }, (_, i) => d.from + i * 30).map((t) => ({ t, free: !d.booked.includes(t) }));
-  const tm = (t) => fmt(t).toLowerCase();
-
   const METHODS = [
     { id: 'scan', icon: 'camera', t: 'Scan & upload', d: 'Photos or PDFs of your paper register.', f: 'PDF, JPG, PNG', accept: '.pdf,image/*' },
     { id: 'app', icon: 'transfer', t: 'Import from another app', d: 'An export file from your old software.', f: 'CSV, XLSX', pop: true, accept: '.csv,.xlsx,.xls' },
     { id: 'link', icon: 'globe', t: 'Paste a link', d: 'A Google Sheets or Drive link.', f: 'Google Sheets' },
   ];
-  const STEPS = [['Profile setup', 'Tell your team who you are.'], ['Import patients', 'Bring in the patients you already see.'], ['Book a demo', 'Practice booking with a sample patient.']];
+  const STEPS = [['Profile setup', 'Tell your team who you are.', 'Set up your profile', 'Your team sees this on schedules and patient records.'],
+    ['Import patients', 'Bring in the patients you already see.', 'Import your patients', 'Bring in your existing records so search works from day one.'],
+    ['Book a demo', 'Practice booking with a sample patient.', 'Book a demo appointment', 'Practice once with a sample patient. Nothing here is saved to real records.']];
 
-  /* free questions the receptionist can ask Flo at any time */
   const answerFree = (text) => {
     const t = text.toLowerCase(); const has = (...w) => w.some((x) => t.includes(x));
-    return has('import', 'csv', 'excel', 'xlsx', 'file', 'register', 'sheet') ? 'You can import a **CSV or Excel** export, **photos or PDFs** of a paper register, or a **Google Sheets link**. I match the columns and flag duplicates by phone number.'
+    return has('import', 'csv', 'excel', 'xlsx', 'file', 'register', 'sheet', 'format') ? 'You can import a **CSV or Excel** export, **photos or PDFs** of a paper register, or a **Google Sheets link**. I match the columns and flag duplicates by phone number.'
+      : has('duplicate') ? 'I check **phone numbers**. Family members who share a number are kept as separate patients and linked together.'
       : has('email', 'role', 'lock') ? 'Your **role and email** come from your clinic admin, so they are locked here. Ask your admin if either is wrong.'
-      : has('phone', 'number', 'otp', 'mobile') ? 'Your mobile number is used for **OTP login** and for **alerts**, like a doctor running late. Patients never see it.'
+      : has('phone', 'number', 'otp', 'mobile') ? 'Your mobile number is used for **OTP login** and **alerts**, like a doctor running late. Patients never see it.'
       : has('skip', 'later') ? 'You can skip any step. Come back any time from the sidebar menu → **Replay setup guide**.'
-      : has('safe', 'secure', 'privacy', 'data') ? 'Patient data is **encrypted** and stays inside your clinic. Nothing in the practice booking touches real records.'
-      : has('doctor', 'slot', 'book', 'time') ? 'Pick a doctor, then a free slot. **Crossed-out** slots are already booked, and I mark the **earliest gap** for you.'
+      : has('safe', 'secure', 'privacy', 'data') ? 'Patient data is **encrypted** and stays inside your clinic. The practice booking never touches real records.'
+      : has('doctor', 'slot', 'book', 'time', 'cross') ? 'Pick a doctor, then a free slot. **Crossed-out** slots are already booked, and I mark the **earliest gap** for you.'
       : has('long', 'minute', 'how much') ? 'About **2 minutes**: your profile, a patient import and one practice booking.'
       : has('photo', 'picture', 'image') ? 'A photo is **optional**. Doctors see it next to your bookings, and you can add it later in Account settings.'
-      : has('who are you', 'your name', 'flo') ? 'I’m **Flo**, the Flow AI assistant inside DentFlow. After setup you’ll find me in the top bar under **Ask Flow AI**.'
-      : 'I can help with your **profile**, **importing patients** and **booking**. Try “What file formats work?” or “Why is my email locked?”';
+      : has('name') ? 'Your name shows on **every booking** you make, so doctors know who scheduled it.'
+      : has('who are you', 'flo', 'help') ? 'I’m **Flo**, the Flow AI assistant in DentFlow. I watch your setup and help as you go. After setup, find me under **Ask Flow AI** in the top bar.'
+      : 'I can help with your **profile**, **importing patients** and **booking**. Try “What file formats work?”';
   };
-  const CHIPS = {
-    name: ['Why do you need my name?', 'How long does this take?'], phone: ['Why do you need my number?'], photo: ['Is a photo required?'], locked: ['Why is my email locked?'],
-    method: ['What file formats work?', 'Can I skip this?'], upload: ['What about duplicates?'], imported: [], doctor: ['What are crossed-out slots?'], time: ['Is this saved?'], confirm: [],
-  };
-  const CHIP_ANS = { 'Why do you need my name?': 'Your name shows on **every booking** you make, so doctors know who scheduled it.', 'Is a photo required?': 'No, it’s **optional**. You can add one later in Account settings.', 'What about duplicates?': 'I check **phone numbers**. Family members who share a number are kept as separate patients and linked together.', 'Is this saved?': 'No. It’s a **practice booking**, so your real schedule stays untouched.' };
+  const CHIPS = { 1: ['Why do you need my number?', 'Why is my email locked?'], 2: ['What file formats work?', 'What about duplicates?'], 3: ['What are crossed-out slots?', 'Is this saved?'] };
+
+  /* Flo's chat: lines are queued and "typed" one after another */
+  function useFloChat() {
+    const [msgs, setMsgs] = useState([]); const [typing, setTyping] = useState(false); const [mood, setMood] = useState('idle'); const [bump, setBump] = useState(0);
+    const q = useRef(Promise.resolve()); const alive = useRef(true); const ids = useRef(0); const seen = useRef({});
+    useEffect(() => () => { alive.current = false; }, []);
+    const say = (text, o = {}) => {
+      if (o.key) { if (seen.current[o.key[0]] === o.key[1]) return; seen.current[o.key[0]] = o.key[1]; }
+      if (o.me) setMsgs((x) => [...x, { id: ++ids.current, me: true, text: o.me }]);
+      q.current = q.current.then(async () => {
+        if (!alive.current) return; setTyping(true); setMood('think');
+        await wait(o.fast ? 300 : Math.min(950, 320 + String(text).length * 6)); if (!alive.current) return;
+        setTyping(false); setMsgs((x) => [...x.slice(-16), { id: ++ids.current, text }]); setMood(o.m || 'idle');
+        if (o.m === 'happy') setBump((b) => b + 1);
+        if (o.m) setTimeout(() => alive.current && setMood('idle'), 1800);
+      });
+    };
+    return { msgs, typing, mood, bump, say };
+  }
+
+  function FloPanel({ chat, step, onAsk, onClose }) {
+    const [q, setQ] = useState(''); const end = useRef();
+    useEffect(() => { const el = end.current; if (el) el.scrollTop = el.scrollHeight; }, [chat.msgs.length, chat.typing]);
+    const send = (e) => { e.preventDefault(); if (!q.trim()) return; onAsk(q.trim()); setQ(''); };
+    return html`<aside className="ob2-flo" aria-label="Flo, your setup guide">
+      <div className="ob2-flo-h"><${Flo} size=${60} mood=${chat.mood} float key=${'b' + chat.bump} bounce=${chat.bump > 0} /><div className="grow"><b>Flo</b><small><i></i>Flow AI · watching your setup</small></div>
+        ${onClose && html`<button type="button" className="ob2-out" style=${{ height: 38, padding: '0 10px' }} aria-label="Close" onClick=${onClose}><${Icon} name="x" size=${18} /></button>`}</div>
+      <div className="ob2-thread" ref=${end} aria-live="polite">${chat.msgs.map((m) => html`<div key=${m.id} className=${cx('ob2-b', m.me && 'me')}>${m.me ? m.text : rich(m.text)}</div>`)}
+        ${chat.typing && html`<div className="ob2-b ob2-typing" aria-label="Flo is typing"><i></i><i></i><i></i></div>`}</div>
+      <div className="ob2-chips">${(CHIPS[step] || []).map((c) => html`<button type="button" key=${c} onClick=${() => onAsk(c)}>${c}</button>`)}</div>
+      <form className="ob2-ask" onSubmit=${send}><input id="ob2-ask" value=${q} onInput=${(e) => setQ(e.target.value)} placeholder="Ask Flo anything…" aria-label="Ask Flo" autoComplete="off" /><button type="submit" disabled=${!q.trim()} aria-label="Send"><${Icon} name="send" size=${17} /></button></form></aside>`;
+  }
 
   function Onboarding({ mobile, onDone }) {
     const { s, set } = useStore();
     const DB = window.DFDB && window.DFDB.enabled ? window.DFDB : null;
     const clinic = s.clinic.name;
+    const chat = useFloChat(); const say = chat.say;
     const [step, setStep] = useState(1);
-    const [phase, setPhase] = useState(null); // what Flo is waiting for
-    const [msgs, setMsgs] = useState([]);
-    const [typing, setTyping] = useState(false);
-    const [mood, setMood] = useState('idle'); const [bounce, setBounce] = useState(0);
-    const [v, setV] = useState(() => ({ name: DB && s.user.name && s.user.name !== (s.user.email || '').split('@')[0] ? s.user.name : '', phone: DB ? s.user.phone || '' : '', photo: DB ? s.user.photo || null : null }));
+    const [v, setV] = useState(() => ({ name: DB && s.user.name && s.user.name !== (s.user.email || '').split('@')[0] ? s.user.name : '', phone: DB ? digits(s.user.phone || '').slice(-10) : '', photo: DB ? s.user.photo || null : null }));
+    const [blur, setBlur] = useState({});
     const [imp, setImp] = useState({ method: null, status: 'idle' });
     const [demo, setDemo] = useState({ pi: 0, doc: null, time: null });
     const [booked, setBooked] = useState(null);
-    const [text, setText] = useState(''); const [bad, setBad] = useState(false);
-    const chat = useRef(); const input = useRef(); const queue = useRef(Promise.resolve()); const alive = useRef(true); const ids = useRef(0);
+    const [sheet, setSheet] = useState(false);
+    const photoRef = useRef(); const alive = useRef(true);
     useEffect(() => () => { alive.current = false; }, []);
+    const ask = (t) => say(answerFree(t), { me: t });
 
-    const scrollDown = () => requestAnimationFrame(() => { const c = chat.current; if (c) c.scrollTop = c.scrollHeight; });
-    useEffect(() => { scrollDown(); }, [msgs.length, typing, phase, imp.status, imp.pct, demo.doc, demo.time]);
-    const add = (m) => setMsgs((x) => [...x, { id: ++ids.current, ...m }]);
-    const me = (t, extra) => add({ from: 'me', text: t, ...extra });
-    const happy = () => { setMood('happy'); setBounce((b) => b + 1); setTimeout(() => alive.current && setMood('idle'), 1600); };
-    /* Flo "types" each line, one after another; resolves when all lines are shown */
-    const say = (lines, next, m) => {
-      const list = Array.isArray(lines) ? lines : [lines];
-      queue.current = queue.current.then(async () => {
-        for (const line of list) {
-          if (!alive.current) return;
-          setMood('think'); setTyping(true);
-          const plain = String(typeof line === 'string' ? line : line.text);
-          await new Promise((r) => setTimeout(r, Math.min(1100, 380 + plain.length * 9)));
-          if (!alive.current) return;
-          setTyping(false); setMood(m || 'idle');
-          add({ from: 'ai', ...(typeof line === 'string' ? { text: line } : line) });
-          await new Promise((r) => setTimeout(r, 160));
-        }
-        if (next !== undefined && alive.current) setPhase(next);
-        if (m === 'happy' && alive.current) { setBounce((b) => b + 1); setTimeout(() => alive.current && setMood('idle'), 1600); }
-      });
-    };
+    /* step intros */
+    useEffect(() => {
+      if (step === 1) { say(`Hi! I’m **Flo** 👋 You’ve been invited to join **${clinic}**.`); say(`Fill in your details on the left. I’ll keep an eye on them as you type.`); }
+      if (step === 2) say(`Nice work, **${first(v.name)}**! 🎉 Now let’s bring in your patients. How do you keep records today?`, { m: 'happy' });
+      if (step === 3) say(`Last step: a practice booking. **${DEMO_PTS[demo.pi].name}** just called with a **${DEMO_PTS[demo.pi].reason.toLowerCase()}**. Which doctor should see her?`);
+      if (DB && step > 1 && step < 4) DB.setStep(step).catch(() => {});
+    }, [step]);
 
-    /* ---------- the script ---------- */
-    const startStep = (n) => {
-      setPhase(null); setStep(n);
-      if (DB && n > 1) DB.setStep(n).catch(() => {});
-      if (n === 1) {
-        setMsgs([]);
-        say([`Hi there 👋 I’m **Flo**, your setup guide.`, `You’ve been invited to join **${clinic}**. Let’s get your profile ready. It takes about a minute.`,
-          v.name ? `I already have your name as **${v.name}**. Is that right? You can type a different one.` : `First, what’s your **full name**? Your team sees it on schedules and patient records.`], 'name');
-      }
-      if (n === 2) { setMsgs([{ id: ++ids.current, from: 'div', text: 'Profile saved' }]); say([`Nice work, **${first(v.name)}**! 🎉 Now let’s bring in the **patients you already see**, so search finds them from day one.`, `How do you keep patient records today?`], 'method', 'happy'); }
-      if (n === 3) { const p = DEMO_PTS[0]; setMsgs([{ id: ++ids.current, from: 'div', text: 'Patients done' }]); say([`Last step: let’s practise **one booking**. Nothing here touches your clinic’s real records.`, { text: `**${p.name}** just called. She has a **${p.reason}**.`, card: 'patient' }, `Which **doctor** should see her?`], 'doctor'); }
-    };
-    useEffect(() => { startStep(1); }, []);
-    useEffect(() => { if (phase === 'name' || phase === 'phone') setTimeout(() => input.current && input.current.focus(), 50); }, [phase]);
+    /* react to what is typed (after a short pause) */
+    useEffect(() => {
+      if (step !== 1 || !v.name) return; const t = setTimeout(() => { if (nameOk(v.name)) say(`Nice to meet you, **${first(v.name)}**! 😊 That’s how your name will appear on bookings.`, { m: 'happy', key: ['name', first(v.name).toLowerCase()] }); }, 900);
+      return () => clearTimeout(t);
+    }, [v.name]);
+    useEffect(() => {
+      if (step !== 1) return; const d = digits(v.phone); if (!d) return;
+      const t = setTimeout(() => {
+        if (d.length === 10 && /^[6-9]/.test(d)) say(`Got it ✓ I’ll use **${phoneFmt(d)}** for OTP login and delay alerts.`, { m: 'happy', key: ['phone', d] });
+        else if (!/^[6-9]/.test(d)) say(`Hmm, Indian mobile numbers start with **6, 7, 8 or 9**.`, { m: 'oops', key: ['phone', 'start' + d[0]] });
+      }, 650);
+      return () => clearTimeout(t);
+    }, [v.phone]);
+    const onPhoneBlur = () => { setBlur((b) => ({ ...b, phone: true })); const d = digits(v.phone); if (d.length && d.length < 10) say(`That number has **${d.length} digits**. It needs **10**.`, { m: 'oops', key: ['phone', 'len' + d.length] }); };
+    const hint = (k, t) => say(t, { key: ['hint', k], fast: true });
 
-    const nameOk = (n) => n.trim().length > 1 && /[a-zA-Zഀ-ൿ]/.test(n);
-    const phoneOk = (p) => { const d = digits(p).slice(-10); return d.length === 10 && /^[6-9]/.test(d); };
-    const shake = () => { setBad(true); setMood('oops'); setTimeout(() => { if (alive.current) { setBad(false); setMood('idle'); } }, 700); };
-
-    const submit = (e) => {
-      e && e.preventDefault(); const t = text.trim();
-      if (phase === 'name') {
-        const n = t || v.name; if (!nameOk(n)) { shake(); if (t) say(`Hmm, that doesn’t look like a name. Could you type your **full name**?`, 'name', 'oops'); return; }
-        setText(''); setPhase(null); me(n); setV((x) => ({ ...x, name: n.trim() }));
-        say([`Lovely to meet you, **${first(n)}**! 😊`, { text: `What’s your **mobile number**?`, hint: 'I’ll use it for OTP login and delay alerts. Patients never see it.' }], 'phone', 'happy');
-        return;
-      }
-      if (phase === 'phone') {
-        const p = t || v.phone; const d = digits(p).slice(-10);
-        if (!phoneOk(p)) { shake(); say(d.length === 10 ? `Indian mobile numbers start with **6, 7, 8 or 9**. Could you check it?` : `That number needs **10 digits**. Could you try again?`, 'phone', 'oops'); return; }
-        setText(''); setPhase(null); me(phoneFmt(d)); setV((x) => ({ ...x, phone: d }));
-        say([`Got it ✓`, `Would you like to add a **profile photo**? Doctors see it next to your bookings.`], 'photo', 'happy');
-        return;
-      }
-      if (!t) return;
-      setText(''); me(t); say(answerFree(t));
-    };
-    const ask = (q) => { me(q); say(CHIP_ANS[q] || answerFree(q)); };
-
-    /* step 1 widgets */
-    const photoRef = useRef();
     const pickPhoto = (e) => {
       const f = e.target.files && e.target.files[0]; e.target.value = ''; if (!f) return;
-      if (f.size > 5e6) { say(`That image is over **5 MB**. Could you pick a smaller one?`, 'photo', 'oops'); return; }
-      const r = new FileReader(); r.onload = () => { setPhase(null); setV((x) => ({ ...x, photo: r.result })); me('', { img: r.result }); say(`Looking good! 📸`, 'locked-pre', 'happy'); }; r.readAsDataURL(f);
+      if (f.size > 5e6) { say(`That image is over **5 MB**. Could you pick a smaller one?`, { m: 'oops' }); return; }
+      const r = new FileReader(); r.onload = () => { setV((x) => ({ ...x, photo: r.result })); say(`Looking good! 📸 Doctors will see this next to your bookings.`, { m: 'happy' }); }; r.readAsDataURL(f);
     };
-    const skipPhoto = () => { setPhase(null); me('Skip for now'); say(`No problem. You can add one later in **Account settings**.`, 'locked-pre'); };
-    useEffect(() => { if (phase === 'locked-pre') { setPhase(null); say(`Last thing: **${clinic}** has already set your **role** and **email**. They’re locked 🔒, so only your clinic admin can change them.`, 'locked'); } }, [phase]);
-    const confirmProfile = () => {
-      setPhase(null); me('Looks right 👍');
-      set((x) => ({ ...x, user: { ...x.user, name: v.name, phone: v.phone, photo: v.photo } }));
-      if (DB) DB.saveProfile({ name: v.name, phone: v.phone, photo: v.photo, step: 2 }).then((p) => { if (p && p.avatar_url) set((x) => ({ ...x, user: { ...x.user, photo: p.avatar_url } })); }).catch((e) => say(`I couldn’t save your profile: ${DB.friendly(e)} I’ll keep your details and try again at the end.`));
-      say(`Perfect, your profile is ready ✓`, undefined, 'happy');
-      setTimeout(() => alive.current && startStep(2), 1500);
+    const profileReady = nameOk(v.name) && phoneOk(v.phone);
+    const saveProfile = () => {
+      const name = v.name.trim(); setV((x) => ({ ...x, name }));
+      set((x) => ({ ...x, user: { ...x.user, name, phone: v.phone, photo: v.photo } }));
+      if (DB) DB.saveProfile({ name, phone: v.phone, photo: v.photo, step: 2 }).then((p) => { if (p && p.avatar_url) set((x) => ({ ...x, user: { ...x.user, photo: p.avatar_url } })); }).catch((e) => say(`I couldn’t save your profile: ${DB.friendly(e)} I’ll keep your details for now.`, { m: 'oops' }));
+      setStep(2);
     };
 
-    /* step 2 */
+    /* import */
     const pickMethod = (m) => {
-      setPhase(null); setImp({ method: m.id, status: 'idle' }); me(m.t);
-      say({ scan: [`Great. Take clear photos of each **register page**, or upload PDFs. I’ll read names and phone numbers and flag anything I’m unsure of.`],
-        app: [`Good choice, most clinics do this. Drop your **CSV or Excel** export below. I’ll match the columns and catch duplicates by phone number.`],
-        link: [`Sure. Paste the **Google Sheets** link below. Sharing must be set to **“Anyone with the link can view”**.`] }[m.id], 'upload');
+      if (imp.status === 'run') return; setImp({ method: m.id, status: 'idle' });
+      say({ scan: `Great. Upload clear photos of each **register page**, or PDFs. I’ll read names and phone numbers and flag anything unclear.`, app: `Good choice, most clinics do this. Drop your **CSV or Excel** export. I’ll match the columns for you.`, link: `Sure. Paste your **Google Sheets** link. Sharing must be set to **“Anyone with the link can view”**.` }[m.id], { key: ['method', m.id] });
     };
     const run = (label, job) => {
-      setPhase('importing'); setImp((x) => ({ ...x, status: 'run', pct: 0, label, stage: 'Reading ' + label }));
       const stages = ['Reading ' + label, 'Matching columns', 'Checking duplicates by phone'];
+      setImp((x) => ({ ...x, status: 'run', pct: 0, label, stage: stages[0] })); say(`Reading **${label}**…`, { fast: true });
       const finish = (r) => {
-        setImp((x) => ({ ...x, status: 'done', pct: 100, ...r }));
-        if (r.queued) say([`Got it ✓ Files like these are checked by **our team**, so your patients will appear within **1 working day**.`, `Let’s carry on while they work on it.`], 'imported', 'happy');
-        else say(`Found **${r.n} patients**. ${r.dup} share a phone number, so I kept them as family members.${r.check ? ` **${r.check}** need a quick check later.` : ''} Looks clean!`, 'imported', 'happy');
+        if (!alive.current) return; setImp((x) => ({ ...x, status: 'done', pct: 100, ...r }));
+        if (r.queued) say(`Got it ✓ Files like these are checked by **our team**. Your patients will appear within **1 working day**.`, { m: 'happy' });
+        else say(`Found **${r.n} patients**. ${r.dup} share a phone number, so I kept them as family.${r.check ? ` **${r.check}** need a quick check later.` : ''} Looks clean!`, { m: 'happy' });
       };
       let p = 0;
       if (DB && job) {
         const t = setInterval(() => { p = Math.min(90, p + 3); setImp((x) => ({ ...x, pct: p, stage: stages[Math.min(2, Math.floor(p / 34))] })); }, 80);
-        job().then((r) => { clearInterval(t); finish(r); }).catch((e) => { clearInterval(t); setImp((x) => ({ ...x, status: 'idle' })); say(`That didn’t work: ${DB.friendly(e)} You can try again, or skip this step and import later.`, 'upload', 'oops'); });
+        job().then((r) => { clearInterval(t); finish(r); }).catch((e) => { clearInterval(t); setImp((x) => ({ ...x, status: 'idle' })); say(`That didn’t work: ${DB.friendly(e)} Try again, or skip and import later.`, { m: 'oops' }); });
         return;
       }
-      const t = setInterval(() => { p += 4; if (p >= 100) { clearInterval(t); finish(imp.method === 'scan' ? { n: 61, dup: 2, check: 4 } : imp.method === 'link' ? { n: 132, dup: 3, check: 0 } : { n: 248, dup: 3, check: 1 }); } else setImp((x) => ({ ...x, pct: p, stage: stages[Math.min(2, Math.floor(p / 34))] })); }, 60);
+      const m = imp.method;
+      const t = setInterval(() => { p += 4; if (p >= 100) { clearInterval(t); finish(m === 'scan' ? { n: 61, dup: 2, check: 4 } : m === 'link' ? { n: 132, dup: 3, check: 0 } : { n: 248, dup: 3, check: 1 }); } else setImp((x) => ({ ...x, pct: p, stage: stages[Math.min(2, Math.floor(p / 34))] })); }, 60);
     };
-    const files = (list) => { if (!list || !list.length) return; const arr = Array.from(list); const label = arr.length > 1 ? `${arr.length} files` : arr[0].name; me(`📎 ${label}`);
+    const files = (list) => { if (!list || !list.length) return; const arr = Array.from(list); const label = arr.length > 1 ? `${arr.length} files` : arr[0].name;
       run(label, DB && (async () => { let last; for (const f of arr) last = await DB.importFile(imp.method, f); return arr.length > 1 ? { ...last, n: 0, queued: true } : last; })); };
-    const skipImport = () => { setPhase(null); me('Skip for now'); say(`No problem. You can import any time from **Patients → Import records**.`); setTimeout(() => alive.current && startStep(3), 1700); };
-    const team = () => { me('Can your team move it for me?'); if (DB) DB.requestTeam().catch(() => {}); say(`Done ✓ Our migration team will contact you within **1 working day**. Let’s carry on meanwhile.`, 'imported', 'happy'); setImp((x) => ({ ...x, status: 'done', queued: true, n: 0, label: 'Migration request' })); };
-    const importDone = () => { setPhase(null); me(imp.queued ? 'Continue' : `Import ${imp.n} patients`); setTimeout(() => alive.current && startStep(3), 300); };
+    const team = () => { if (DB) DB.requestTeam().catch(() => {}); setImp((x) => ({ ...x, status: 'done', queued: true, n: 0, label: 'Migration request' })); say(`Done ✓ Our migration team will contact you within **1 working day**. Let’s carry on.`, { m: 'happy', me: 'Can your team move it for me?' }); };
 
-    /* step 3 */
+    /* demo */
     const p = DEMO_PTS[demo.pi % DEMO_PTS.length];
-    const changePatient = () => { const np = DEMO_PTS[(demo.pi + 1) % DEMO_PTS.length]; setDemo((x) => ({ ...x, pi: x.pi + 1 })); say(`Switched to **${np.name}** (${np.reason}). In real life, you’d search by name or phone number.`); };
-    const pickDoc = (d) => {
-      setPhase(null); setDemo((x) => ({ ...x, doc: d.id, time: null })); me(d.name);
-      const free = demoSlots(d).filter((z) => z.free);
-      say(d.from > 600 ? `${d.short} joins at **${tm(d.from)}**. Here are the afternoon slots. I’d go with **${tm(free[0].t)}** ✨` : `Good pick! **${d.short}** is in today. Crossed-out slots are booked. I’d go with **${tm(free[0].t)}** ✨, the earliest gap.`, 'time', 'happy');
-    };
-    const pickTime = (t) => { setPhase(null); setDemo((x) => ({ ...x, time: t })); me(tm(t)); say(`Here’s the booking. Look right?`, 'confirm'); };
-    const book = () => {
-      const d = DEMO_DOCS.find((x) => x.id === demo.doc); setPhase(null); me('Book it ✓');
-      setBooked({ p: p.name, d: d.name, t: demo.time }); if (DB) DB.saveDemo({ patient: p.name, doctor: d.name, minutes: demo.time }).catch(() => {});
-      say(`Booked! 🎉 That’s exactly how you’ll schedule every day.`, undefined, 'happy'); setTimeout(() => alive.current && setStep(4), 1500);
-    };
-    const skipDemo = () => { setPhase(null); me('Skip for now'); setBooked(null); say(`Sure. I can walk you through a booking from the dashboard any time.`); setTimeout(() => alive.current && setStep(4), 1500); };
-
-    /* ---------- render pieces ---------- */
     const doc = DEMO_DOCS.find((x) => x.id === demo.doc);
-    const widget = (() => {
-      if (phase === 'photo') return html`<div className="fo-w"><div className="fo-acts"><input ref=${photoRef} type="file" accept="image/png,image/jpeg" hidden onChange=${pickPhoto} />
-        <button type="button" className="fo-btn" onClick=${() => photoRef.current.click()}><${Icon} name="upload" size=${18} />Upload a photo</button><button type="button" className="fo-out" onClick=${skipPhoto}>Skip for now</button></div><span className="fo-note">JPG or PNG, up to 5 MB</span></div>`;
-      if (phase === 'locked') return html`<div className="fo-w"><h3>Set by your clinic</h3>
-        <div className="fo-lock" aria-label=${'Role: ' + s.user.role + ' (locked)'}><${Icon} name="userid" size=${20} /><span className="k">Role</span><b>${s.user.role}</b><span className="fo-tag"><${Icon} name="lock" size=${12} />Locked</span></div>
-        <div className="fo-lock" aria-label=${'Email: ' + s.user.email + ' (locked)'}><${Icon} name="chat" size=${20} /><span className="k">Email</span><b>${s.user.email}</b><span className="fo-tag"><${Icon} name="lock" size=${12} />Locked</span></div>
-        <button type="button" className="fo-btn big" onClick=${confirmProfile}>Looks right, continue<span className="arr"><${Icon} name="arrowright" size=${16} /></span></button>
-        <p className="fo-legal">By continuing, you agree to Dentflow’s Terms of Service and Privacy Policy.</p></div>`;
-      if (phase === 'method') return html`<div className="fo-w"><div className="fo-opts" role="list">${METHODS.map((m) => html`<button type="button" role="listitem" key=${m.id} className="fo-opt" onClick=${() => pickMethod(m)}>${m.pop && html`<span className="fo-pop">Most popular</span>`}<span className="t"><${Icon} name=${m.icon} size=${22} /></span><b>${m.t}</b><span>${m.d}</span><em>${m.f}</em></button>`)}</div>
-        <div className="fo-acts"><span className="fo-note"><${Icon} name="lock" size=${15} />Patient data is encrypted and never shared outside your clinic.</span><span style=${{ flex: 1 }}></span><button type="button" className="fo-link" onClick=${skipImport}>Skip for now</button></div></div>`;
-      if (phase === 'upload') { const m = METHODS.find((x) => x.id === imp.method) || METHODS[1]; return m.id === 'link' ? html`<${LinkBox} onRun=${(url) => { me(url); run('your Google Sheet', DB && (() => DB.importLink(url))); }} onBack=${() => { setPhase('method'); }} />`
-        : html`<${DropBox} m=${m} onFiles=${files} onSample=${() => { me(m.id === 'scan' ? '📎 3 register pages (sample)' : '📎 patients-export.csv (sample)'); run(m.id === 'scan' ? '3 register pages' : 'patients-export.csv'); }} onTeam=${m.id === 'app' ? team : null} onBack=${() => setPhase('method')} />`; }
-      if (phase === 'importing') return html`<div className="fo-w"><div className="fo-acts"><${Flo} size=${30} mood="think" /><b style=${{ flex: 1 }}>${imp.stage}…</b><b>${imp.pct}%</b></div><div className="fo-prog"><i style=${{ width: imp.pct + '%' }}></i></div></div>`;
-      if (phase === 'imported') return html`<div className="fo-w">${!imp.queued && html`<div className="fo-stats"><div><b>${imp.n}</b><small>Patients</small></div><div><b>${imp.dup}</b><small>Shared numbers</small></div><div><b>${imp.check}</b><small>Need a check</small></div></div>`}
-        <div className="fo-acts"><button type="button" className="fo-btn" onClick=${importDone}>${imp.queued ? 'Continue' : `Import ${imp.n} patients`}<span className="arr"><${Icon} name="arrowright" size=${16} /></span></button>${!imp.queued && html`<button type="button" className="fo-out" onClick=${() => { setImp({ method: imp.method, status: 'idle' }); setPhase('upload'); }}>Redo</button>`}</div></div>`;
-      if (phase === 'doctor') return html`<div className="fo-w"><div className="fo-docs">${DEMO_DOCS.map((d) => html`<button type="button" key=${d.id} className="fo-doc" onClick=${() => pickDoc(d)}><${Avatar} name=${d.name} size=${42} tone=${d.tone} /><span><b>${d.name}</b><small>${d.role}</small><em className=${cx(d.from > 600 && 'later')}>${d.from > 600 ? `From ${tm(d.from)}` : 'Available'}</em></span></button>`)}</div>
-        <div className="fo-acts"><span className="fo-note">Today, practice only</span><span style=${{ flex: 1 }}></span><button type="button" className="fo-link" onClick=${skipDemo}>Skip for now</button></div></div>`;
-      if (phase === 'time' && doc) { const sl = demoSlots(doc); const best = sl.find((z) => z.free); return html`<div className="fo-w"><h3>${doc.name} · Today</h3><div className="fo-slots">${sl.map((z) => html`<button type="button" key=${z.t} disabled=${!z.free} className=${cx('fo-slot', best && best.t === z.t && 'best')} onClick=${() => pickTime(z.t)}>${tm(z.t)}</button>`)}</div>
-        <div className="fo-acts"><button type="button" className="fo-link" onClick=${() => { me('Pick another doctor'); setDemo((x) => ({ ...x, doc: null })); say('Sure. Which doctor instead?', 'doctor'); setPhase(null); }}>Choose another doctor</button></div></div>`; }
-      if (phase === 'confirm' && doc) return html`<div className="fo-w"><div className="fo-sum"><div><${Icon} name="userid" size=${18} /><span>Patient</span><b>${p.name}</b></div><div><${Icon} name="stethoscope" size=${18} /><span>Doctor</span><b>${doc.name}</b></div><div><${Icon} name="clock" size=${18} /><span>Time</span><b>Today, ${tm(demo.time)}</b></div></div>
-        <div className="fo-acts"><button type="button" className="fo-btn" onClick=${book}><${Icon} name="check" size=${18} />Book appointment</button><button type="button" className="fo-out" onClick=${() => { me('Change the time'); say('No problem. Pick another slot.', 'time'); setPhase(null); }}>Change time</button></div></div>`;
-      return null;
-    })();
+    const changePatient = () => { const np = DEMO_PTS[(demo.pi + 1) % DEMO_PTS.length]; setDemo((x) => ({ ...x, pi: x.pi + 1 })); say(`Switched to **${np.name}** (${np.reason.toLowerCase()}). Normally you’d search by name or phone.`); };
+    const pickDoc = (d) => {
+      setDemo((x) => ({ ...x, doc: d.id, time: null })); const free = demoSlots(d).filter((z) => z.free);
+      say(d.from > 600 ? `**${d.short}** joins at **${tm(d.from)}**, so these are afternoon slots. I’d pick **${tm(free[0].t)}** ✨` : `Good pick! **${d.short}** is in today. Crossed-out slots are booked. I’d go with **${tm(free[0].t)}** ✨`, { key: ['doc', d.id] });
+    };
+    const pickTime = (t) => { setDemo((x) => ({ ...x, time: t })); say(`**${tm(t)}** with ${doc.short}. Press **Book appointment** when you’re ready.`, { key: ['time', doc.id + t], fast: true }); };
+    const book = () => { setBooked({ p: p.name, d: doc.name, t: demo.time }); if (DB) DB.saveDemo({ patient: p.name, doctor: doc.name, minutes: demo.time }).catch(() => {}); say(`Booked! 🎉 That’s exactly how you’ll schedule every day.`, { m: 'happy' }); setTimeout(() => alive.current && setStep(4), 1200); };
 
-    const textPhase = phase === 'name' || phase === 'phone';
-    const placeholder = phase === 'name' ? (v.name ? `Press Enter to keep “${v.name}”, or type your name` : 'Type your full name, e.g. Priya Nair') : phase === 'phone' ? '10-digit mobile number' : 'Ask Flo anything…';
-    const chips = (phase && CHIPS[phase]) || [];
+    if (step === 4) return html`<${Done} s=${s} v=${v} imp=${imp} booked=${booked} finish=${() => onDone(first(v.name))} />`;
 
-    if (step === 4) return html`<${Done} mobile=${mobile} v=${v} imp=${imp} booked=${booked} finish=${() => onDone(first(v.name))} />`;
+    /* ---------- step bodies ---------- */
+    const d = digits(v.phone); const phoneErr = (blur.phone && d.length > 0 && d.length < 10) ? 'Enter all 10 digits.' : d.length && !/^[6-9]/.test(d) ? 'Indian mobile numbers start with 6, 7, 8 or 9.' : '';
+    const body = step === 1 ? html`<div className="ob2-card">
+        <div className="ob2-photo">${v.photo ? html`<img src=${v.photo} alt="Your profile photo" />` : html`<span className="ph"><${Icon} name="camera" size=${26} /></span>`}
+          <div><b>Profile photo</b><small>Optional · JPG or PNG, up to 5 MB</small><input ref=${photoRef} type="file" accept="image/png,image/jpeg" hidden onChange=${pickPhoto} />
+            <div className="ob2-row"><button type="button" className="ob2-out" onClick=${() => photoRef.current.click()}><${Icon} name="upload" size=${17} />${v.photo ? 'Change photo' : 'Upload photo'}</button>${v.photo && html`<button type="button" className="ob2-link" onClick=${() => setV((x) => ({ ...x, photo: null }))}>Remove</button>`}</div></div></div>
+        <div className="ob2-grid">
+          <div className="ob2-field"><label htmlFor="ob-name">Full name <em>*</em></label><div className=${cx('ob2-input', nameOk(v.name) && 'good')}><input id="ob-name" value=${v.name} autoComplete="name" placeholder="e.g. Priya Nair" onFocus=${() => hint('name', `Type your **full name**. Doctors see it on every booking you make.`)} onInput=${(e) => setV((x) => ({ ...x, name: e.target.value }))} />${nameOk(v.name) && html`<span className="ok"><${Icon} name="checkcircle" size=${18} /></span>`}</div></div>
+          <div className="ob2-field"><label htmlFor="ob-phone">Mobile number <em>*</em></label><div className=${cx('ob2-input', phoneErr && 'bad', phoneOk(v.phone) && 'good')}><span className="pre">+91</span><input id="ob-phone" inputMode="numeric" autoComplete="tel-national" value=${d.replace(/^(\d{5})(\d)/, '$1 $2')} placeholder="98470 12345" aria-invalid=${!!phoneErr} aria-describedby="ob-phone-m"
+            onFocus=${() => hint('phone', `Your **mobile number** is for OTP login and alerts. Patients never see it.`)} onBlur=${onPhoneBlur} onInput=${(e) => setV((x) => ({ ...x, phone: digits(e.target.value).slice(0, 10) }))} />${phoneOk(v.phone) && html`<span className="ok"><${Icon} name="checkcircle" size=${18} /></span>`}</div>
+            <span id="ob-phone-m" className=${cx('ob2-msg', phoneErr && 'err')}>${phoneErr || 'Used for OTP login and alerts.'}</span></div></div>
+        <div className="ob2-grid">
+          <div className="ob2-field"><span className="l">Role</span><button type="button" className="ob2-lock" onClick=${() => hint('lock', `Your **role and email** were set by **${clinic}**. Only your clinic admin can change them.`)} aria-label=${'Role: ' + s.user.role + ', locked'}><${Icon} name="userid" size=${18} /><b>${s.user.role}</b><${Icon} name="lock" size=${16} /></button></div>
+          <div className="ob2-field"><span className="l">Email</span><button type="button" className="ob2-lock" onClick=${() => hint('lock', `Your **role and email** were set by **${clinic}**. Only your clinic admin can change them.`)} aria-label=${'Email: ' + s.user.email + ', locked'}><${Icon} name="chat" size=${18} /><b>${s.user.email}</b><${Icon} name="lock" size=${16} /></button></div></div>
+        <p className="ob2-legal">By continuing, you agree to Dentflow’s Terms of Service and Privacy Policy.</p></div>`
+      : step === 2 ? html`<div className="ob2-card">
+        <div className="ob2-sec">How do you keep patient records today?</div>
+        <div className="ob2-opts" role="radiogroup" aria-label="Import method">${METHODS.map((m) => html`<button type="button" role="radio" aria-checked=${imp.method === m.id} key=${m.id} className=${cx('ob2-opt', imp.method === m.id && 'on')} onClick=${() => pickMethod(m)}>${m.pop && html`<span className="ob2-pop">Most popular</span>`}<span className="t"><${Icon} name=${m.icon} size=${21} /></span><b>${m.t}</b><span>${m.d}</span><em>${m.f}</em></button>`)}</div>
+        ${imp.method && (imp.status === 'run' ? html`<div className="ob2-field"><div className="ob2-row" style=${{ justifyContent: 'space-between' }}><b>${imp.stage}…</b><b>${imp.pct}%</b></div><div className="ob2-prog"><i style=${{ width: imp.pct + '%' }}></i></div></div>`
+          : imp.status === 'done' ? (imp.queued ? html`<div className="ob2-pt"><${Icon} name="checkcircle" size=${24} /><div className="grow"><b>Sent to our team</b><small>Your patients will appear within 1 working day.</small></div></div>`
+            : html`<div className="ob2-stats"><div><b>${imp.n}</b><small>Patients found</small></div><div><b>${imp.dup}</b><small>Shared numbers</small></div><div><b>${imp.check}</b><small>Need a check</small></div></div>`)
+          : imp.method === 'link' ? html`<${LinkBox} onRun=${(url) => run('your Google Sheet', DB && (() => DB.importLink(url)))} />`
+          : html`<${DropBox} m=${METHODS.find((x) => x.id === imp.method)} onFiles=${files} onSample=${() => run(imp.method === 'scan' ? '3 register pages' : 'patients-export.csv')} onTeam=${imp.method === 'app' ? team : null} />`)}
+        <span className="ob2-note"><${Icon} name="lock" size=${15} />Patient data is encrypted and never shared outside your clinic.</span></div>`
+      : html`<div className="ob2-card">
+        <div className="ob2-pt"><${Avatar} name=${p.name} size=${48} tone="warm" /><div className="grow"><b>${p.name}</b><small>${p.age} yrs · ${p.gender}</small></div><span className="ob2-tag"><${Icon} name="tooth" size=${14} />${p.reason}</span><button type="button" className="ob2-link" onClick=${changePatient}>Change</button></div>
+        <div className="ob2-grid">
+          <div className="ob2-field"><span className="l">1. Choose a doctor</span><div className="ob2-docs" role="radiogroup" aria-label="Doctor">${DEMO_DOCS.map((x) => html`<button type="button" role="radio" aria-checked=${demo.doc === x.id} key=${x.id} className=${cx('ob2-doc', demo.doc === x.id && 'on')} onClick=${() => pickDoc(x)}><${Avatar} name=${x.name} size=${38} tone=${x.tone} /><span className="grow"><b>${x.name}</b><small>${x.role}</small></span><em className=${cx(x.from > 600 && 'later')}>${x.from > 600 ? 'From ' + tm(x.from) : 'Available'}</em></button>`)}</div></div>
+          <div className="ob2-field"><span className="l">2. Pick a time · Today</span>${doc ? html`<div className="ob2-slots" role="radiogroup" aria-label="Time">${(() => { const sl = demoSlots(doc); const best = sl.find((z) => z.free); return sl.map((z) => html`<button type="button" role="radio" aria-checked=${demo.time === z.t} key=${z.t} disabled=${!z.free} className=${cx('ob2-slot', best.t === z.t && demo.time !== z.t && 'best', demo.time === z.t && 'on')} onClick=${() => pickTime(z.t)}>${tm(z.t)}</button>`); })()}</div>`
+            : html`<div className="ob2-empty"><${Icon} name="clock" size=${24} />Choose a doctor to see their free times.</div>`}</div></div></div>`;
 
-    const rail = !mobile && html`<aside className="fo-rail"><div className="fo-logo"><i><${Icon} name="tooth" size=${20} /></i>Dentflow</div>
-      <ol className="fo-steps">${STEPS.map(([t, d], i) => html`<li key=${t} className=${cx(step > i + 1 && 'done', step === i + 1 && 'on')}><span className="fo-dot">${step > i + 1 ? html`<${Icon} name="check" size=${16} />` : i + 1}</span><div><small>STEP ${i + 1}</small><b>${t}</b><span className="d">${d}</span>
-        ${i === 0 && (v.name || v.phone) && step >= 1 && html`<div className="fo-got">${v.name && step > 1 && html`<em><${Icon} name="check" size=${14} />${v.name}</em>`}${v.phone && step > 1 && html`<em><${Icon} name="check" size=${14} />${phoneFmt(v.phone)}</em>`}</div>`}
-        ${i === 1 && step > 2 && html`<div className="fo-got"><em><${Icon} name="check" size=${14} />${imp.status === 'done' ? (imp.queued ? 'Sent to our team' : imp.n + ' patients') : 'Import later'}</em></div>`}</div></li>`)}</ol>
-      <div className="fo-secure"><${Icon} name="lock" size=${18} />Your clinic’s data is encrypted and stored securely.</div></aside>`;
+    const acts = step === 1 ? html`<span className="sum">${profileReady ? html`<b>Looks good!</b> Continue to import patients.` : 'Fill in your name and mobile number.'}</span><button type="button" className="ob2-btn" disabled=${!profileReady} onClick=${saveProfile}>Continue<span className="arr"><${Icon} name="arrowright" size=${15} /></span></button>`
+      : step === 2 ? html`<button type="button" className="ob2-out" onClick=${() => setStep(1)}>Back</button><span className="sum">${imp.status === 'done' ? html`<b>${imp.queued ? 'Request sent' : imp.n + ' patients'}</b> ready` : ''}</span><button type="button" className="ob2-link" onClick=${() => { say('No problem. You can import any time from **Patients → Import records**.'); setStep(3); }}>Skip for now</button>
+          <button type="button" className="ob2-btn" disabled=${imp.status !== 'done'} onClick=${() => setStep(3)}>${imp.status === 'done' && !imp.queued ? `Import ${imp.n} patients` : 'Continue'}<span className="arr"><${Icon} name="arrowright" size=${15} /></span></button>`
+      : html`<button type="button" className="ob2-out" onClick=${() => setStep(2)}>Back</button><span className="sum">${doc && demo.time ? html`<b>${p.name}</b> · ${doc.name} · <b>${tm(demo.time)}</b>` : ''}</span><button type="button" className="ob2-link" onClick=${() => { setBooked(null); setStep(4); }}>Skip for now</button>
+          <button type="button" className="ob2-btn" disabled=${!(doc && demo.time)} onClick=${book}><${Icon} name="check" size=${18} />Book appointment</button>`;
 
-    return html`<div className=${cx('fo', mobile && 'm')}>
-      ${rail}
-      <main className="fo-main">
-        <div className="fo-top">${mobile && html`<span className="fo-mlogo"><i><${Icon} name="tooth" size=${16} /></i>Dentflow</span>`}<div className="fo-bars">${[1, 2, 3].map((i) => html`<i key=${i} className=${cx(step >= i && 'on')}></i>`)}</div><span>Step ${step} of 3</span>
-          <button type="button" className="fo-help" onClick=${() => ask('What can you help me with?')}><${Icon} name="sparkles" size=${16} /><span>Need help?</span></button></div>
-        <div className="fo-chat" ref=${chat} aria-live="polite">
-          <div className="fo-col">
-            <div className="fo-hero"><${Flo} size=${mobile ? 52 : 60} mood=${mood} talk=${typing} bounce=${bounce % 2 === 1} key=${'flo' + bounce} /><div><h1>${STEPS[step - 1][0] === 'Book a demo' ? 'Book a demo appointment' : step === 1 ? 'Set up your profile' : 'Bring in your patients'}</h1><p><b>Flo</b> · Flow AI, your setup guide</p></div></div>
-            ${msgs.map((m) => m.from === 'div' ? html`<span key=${m.id} className="fo-div"><${Icon} name="checkcircle" size=${15} />${m.text}</span>`
-              : m.from === 'me' ? html`<div key=${m.id} className="fo-row fo-me">${m.img ? html`<img src=${m.img} alt="Your profile photo" />` : html`<div className="fo-bub">${m.text}</div>`}</div>`
-              : html`<div key=${m.id} className="fo-row"><${Flo} size=${34} mood="idle" /><div className="fo-bub">${rich(m.text)}${m.hint && html`<small>${m.hint}</small>`}
-                  ${m.card === 'patient' && html`<div className="fo-pt" style=${{ marginTop: 10, paddingTop: 10, borderTop: '1px solid #E8EDF6' }}><${Avatar} name=${p.name} size=${40} tone="warm" /><div className="grow"><b>${p.name}</b><small>${p.age} yrs · ${p.gender} · ${p.reason[0].toUpperCase() + p.reason.slice(1)}</small></div>${!demo.time && html`<button type="button" className="fo-link" onClick=${changePatient}>Change</button>`}</div>`}</div></div>`)}
-            ${typing && html`<div className="fo-row"><${Flo} size=${34} mood="think" talk=${true} /><div className="fo-bub fo-typing" aria-label="Flo is typing"><i></i><i></i><i></i></div></div>`}
-            ${!typing && widget}
-          </div>
-        </div>
-        <div className="fo-comp"><div className="fo-col">
-          ${!typing && chips.length > 0 && html`<div className="fo-chips">${chips.map((c) => html`<button type="button" key=${c} onClick=${() => ask(c)}>${c}</button>`)}</div>`}
-          <form className=${cx('fo-form', textPhase && 'ask', bad && 'bad')} onSubmit=${submit}>
-            ${phase === 'phone' && html`<span className="pre">+91</span>`}
-            <input ref=${input} id="fo-input" value=${text} onInput=${(e) => setText(phase === 'phone' ? digits(e.target.value).slice(0, 10).replace(/^(\d{5})(\d)/, '$1 $2') : e.target.value)}
-              inputMode=${phase === 'phone' ? 'numeric' : 'text'} autoComplete=${phase === 'name' ? 'name' : phase === 'phone' ? 'tel-national' : 'off'} placeholder=${placeholder} aria-label=${phase === 'name' ? 'Your full name' : phase === 'phone' ? 'Your mobile number' : 'Ask Flo'} />
-            <button type="submit" className="fo-send" aria-label="Send" disabled=${!text.trim() && !(phase === 'name' && v.name)}><${Icon} name="send" size=${18} /></button></form>
-          ${textPhase && html`<p className="fo-hint">${phase === 'name' ? 'Type your answer and press Enter' : 'Indian mobile number, 10 digits'}</p>`}
-        </div></div>
-      </main></div>`;
+    const last = [...chat.msgs].reverse().find((m) => !m.me);
+    return html`<div className=${cx('ob2', mobile && 'm')}>
+      ${!mobile && html`<aside className="ob2-rail"><div className="ob2-logo"><i><${Icon} name="tooth" size=${20} /></i>Dentflow</div>
+        <ol className="ob2-steps">${STEPS.map(([t, dd], i) => html`<li key=${t} className=${cx(step > i + 1 && 'done', step === i + 1 && 'on')}><span className="ob2-dot">${step > i + 1 ? html`<${Icon} name="check" size=${16} />` : i + 1}</span><div><small>STEP ${i + 1}</small><b>${t}</b><span className="d">${dd}</span>
+          ${i === 0 && step > 1 && html`<div className="ob2-got"><em><${Icon} name="check" size=${14} />${v.name}</em><em><${Icon} name="check" size=${14} />${phoneFmt(v.phone)}</em></div>`}
+          ${i === 1 && step > 2 && html`<div className="ob2-got"><em><${Icon} name="check" size=${14} />${imp.status === 'done' ? (imp.queued ? 'Sent to our team' : imp.n + ' patients') : 'Import later'}</em></div>`}</div></li>`)}</ol>
+        <div className="ob2-secure"><${Icon} name="lock" size=${18} />Your clinic’s data is encrypted and stored securely.</div></aside>`}
+      <main className="ob2-main">
+        ${mobile && html`<div className="ob2-mtop"><i className="lg"><${Icon} name="tooth" size=${16} /></i>Dentflow<div className="ob2-bars">${[1, 2, 3].map((i) => html`<i key=${i} className=${cx(step >= i && 'on')}></i>`)}</div></div>`}
+        ${mobile && html`<button type="button" className="ob2-strip" onClick=${() => setSheet(true)} aria-label="Open chat with Flo"><${Flo} size=${38} mood=${chat.mood} /><span className="t">${chat.typing ? 'Flo is typing…' : last ? rich(last.text) : 'Hi! I’m Flo.'}</span><${Icon} name="chat" size=${18} /></button>`}
+        <div className="ob2-head">${!mobile && html`<div className="ob2-kicker"><div className="ob2-bars">${[1, 2, 3].map((i) => html`<i key=${i} className=${cx(step >= i && 'on')}></i>`)}</div>Step ${step} of 3</div>`}<h1>${STEPS[step - 1][2]}</h1><p>${STEPS[step - 1][3]}</p></div>
+        <div className="ob2-body">${body}</div>
+        <div className="ob2-acts">${acts}</div>
+      </main>
+      ${!mobile && html`<${FloPanel} chat=${chat} step=${step} onAsk=${ask} />`}
+      ${mobile && sheet && html`<div className="ob2-sheet" onClick=${(e) => e.target === e.currentTarget && setSheet(false)}><${FloPanel} chat=${chat} step=${step} onAsk=${ask} onClose=${() => setSheet(false)} /></div>`}
+    </div>`;
   }
 
-  function DropBox({ m, onFiles, onSample, onTeam, onBack }) {
+  function DropBox({ m, onFiles, onSample, onTeam }) {
     const ref = useRef(); const [over, setOver] = useState(false);
-    return html`<div className="fo-w"><div className=${cx('fo-drop', over && 'over')} onDragOver=${(e) => { e.preventDefault(); setOver(true); }} onDragLeave=${() => setOver(false)} onDrop=${(e) => { e.preventDefault(); setOver(false); onFiles(e.dataTransfer.files); }}>
+    return html`<div className="ob2-field"><div className=${cx('ob2-drop', over && 'over')} onDragOver=${(e) => { e.preventDefault(); setOver(true); }} onDragLeave=${() => setOver(false)} onDrop=${(e) => { e.preventDefault(); setOver(false); onFiles(e.dataTransfer.files); }}>
       <b>Drop ${m.id === 'scan' ? 'photos or PDFs of your register' : 'your export file'} here</b><span>${m.f}</span>
-      <div className="fo-acts" style=${{ justifyContent: 'center' }}><input ref=${ref} type="file" accept=${m.accept} multiple=${m.id === 'scan'} hidden onChange=${(e) => { onFiles(e.target.files); e.target.value = ''; }} />
-        <button type="button" className="fo-btn" onClick=${() => ref.current.click()}><${Icon} name="upload" size=${18} />Choose ${m.id === 'scan' ? 'files' : 'file'}</button><button type="button" className="fo-out" onClick=${onSample}><${Icon} name="sparkles" size=${16} />Try a sample</button></div></div>
-      <div className="fo-acts"><button type="button" className="fo-link" onClick=${onBack}>Choose another way</button><span style=${{ flex: 1 }}></span>${onTeam && html`<button type="button" className="fo-link" onClick=${onTeam}>Rather not? Our team can move it for free</button>`}</div></div>`;
+      <div className="ob2-row" style=${{ justifyContent: 'center' }}><input ref=${ref} type="file" accept=${m.accept} multiple=${m.id === 'scan'} hidden onChange=${(e) => { onFiles(e.target.files); e.target.value = ''; }} />
+        <button type="button" className="ob2-out" onClick=${() => ref.current.click()}><${Icon} name="upload" size=${17} />Choose ${m.id === 'scan' ? 'files' : 'file'}</button><button type="button" className="ob2-out" onClick=${onSample}><${Icon} name="sparkles" size=${16} />Try a sample</button></div></div>
+      ${onTeam && html`<button type="button" className="ob2-link" style=${{ alignSelf: 'flex-start' }} onClick=${onTeam}>Rather not? Our team can move it for free</button>`}</div>`;
   }
-  function LinkBox({ onRun, onBack }) {
+  function LinkBox({ onRun }) {
     const [url, setUrl] = useState(''); const [err, setErr] = useState('');
     const go = (e) => { e.preventDefault(); if (!/^https?:\/\/(docs|drive)\.google\.com\//.test(url.trim())) { setErr('Paste a link that starts with https://docs.google.com or https://drive.google.com'); return; } setErr(''); onRun(url.trim()); };
-    return html`<form className="fo-w" onSubmit=${go}><div className="fo-acts" style=${{ flexWrap: 'nowrap' }}><input id="fo-url" className="fo-in" value=${url} onInput=${(e) => setUrl(e.target.value)} placeholder="https://docs.google.com/spreadsheets/d/…" aria-label="Google Sheets link" /><button type="submit" className="fo-btn">Check link</button></div>
-      ${err && html`<span className="fo-err" role="alert">${err}</span>`}
-      <div className="fo-acts"><button type="button" className="fo-link" onClick=${onBack}>Choose another way</button><span style=${{ flex: 1 }}></span><button type="button" className="fo-link" onClick=${() => setUrl('https://docs.google.com/spreadsheets/d/smilecare-patients')}>Use a sample link</button></div></form>`;
+    return html`<form className="ob2-field" onSubmit=${go}><label htmlFor="ob-url">Google Sheets link</label><div className="ob2-row" style=${{ flexWrap: 'nowrap' }}><div className=${cx('ob2-input', err && 'bad')} style=${{ flex: 1 }}><input id="ob-url" value=${url} onInput=${(e) => setUrl(e.target.value)} placeholder="https://docs.google.com/spreadsheets/d/…" /></div><button type="submit" className="ob2-btn">Check link</button></div>
+      ${err ? html`<span className="ob2-msg err" role="alert">${err}</span>` : html`<button type="button" className="ob2-link" style=${{ alignSelf: 'flex-start' }} onClick=${() => setUrl('https://docs.google.com/spreadsheets/d/smilecare-patients')}>Use a sample link</button>`}</form>`;
   }
 
-  function Done({ v, imp, booked, finish }) {
-    const bits = useMemo(() => Array.from({ length: 34 }, (_, i) => ({ left: Math.random() * 100, delay: Math.random() * 0.8, dur: 2.4 + Math.random() * 1.8, c: ['#D6FB00', '#2B50E8', '#7E9BFF', '#0E1A33', '#C7D6FF'][i % 5] })), []);
-    return html`<div className="fo"><div className="fo-done">${bits.map((b, i) => html`<i key=${i} className="fo-conf" style=${{ left: b.left + '%', background: b.c, animationDelay: b.delay + 's', animationDuration: b.dur + 's' }}></i>`)}
-      <div className="fo-done-card"><${Flo} size=${76} mood="happy" bounce=${true} />
-        <h1>You’re all set, ${first(v.name) || 'there'}!</h1><p>Your front desk is ready for today’s patients. I’ll be in the top bar under <b>Ask Flow AI</b> whenever you need me.</p>
-        <div className="fo-done-list">
-          <div><${Icon} name="checkcircle" size=${22} /><span><b>Profile ready</b><small>${v.name}${v.phone ? ' · ' + phoneFmt(v.phone) : ''}</small></span></div>
-          <div><${Icon} name=${imp.status === 'done' ? 'checkcircle' : 'clock'} size=${22} /><span><b>${imp.status === 'done' ? (imp.queued ? 'Patients on the way' : imp.n + ' patients imported') : 'Patients: import later'}</b><small>${imp.status === 'done' ? (imp.queued ? 'Our team will add them within 1 working day' : 'Search works from day one') : 'Patients → Import records'}</small></span></div>
-          <div><${Icon} name=${booked ? 'checkcircle' : 'clock'} size=${22} /><span><b>${booked ? 'Practice booking done' : 'Practice booking skipped'}</b><small>${booked ? `${booked.p} · ${booked.d} · ${tm(booked.t)}` : 'Ask Flo to walk you through it later'}</small></span></div></div>
-        <button type="button" className="fo-btn big" onClick=${finish}>Open my dashboard<span className="arr"><${Icon} name="arrowright" size=${16} /></span></button></div></div></div>`;
+  /* success: a dark "you're in" moment with a staff ID card that tilts with the mouse */
+  function Done({ s, v, imp, booked, finish }) {
+    const card = useRef();
+    const sparks = useMemo(() => Array.from({ length: 18 }, (_, i) => ({ l: Math.random() * 100, t: Math.random() * 100, d: Math.random() * 2.4, c: ['#D6FB00', '#6EF5FF', '#8C84FF'][i % 3] })), []);
+    const tilt = (e) => { const el = card.current; if (!el || matchMedia('(prefers-reduced-motion: reduce)').matches) return; const r = el.getBoundingClientRect(); const x = (e.clientX - (r.left + r.width / 2)) / r.width; const y = (e.clientY - (r.top + r.height / 2)) / r.height; el.style.transform = `rotateY(${Math.max(-14, Math.min(14, x * 16))}deg) rotateX(${Math.max(-12, Math.min(12, -y * 14))}deg)`; };
+    const reset = () => { if (card.current) card.current.style.transform = ''; };
+    const nm = v.name || s.user.name;
+    return html`<div className="obd" onMouseMove=${tilt} onMouseLeave=${reset}>
+      ${sparks.map((x, i) => html`<i key=${i} className="obd-spark" style=${{ left: x.l + '%', top: x.t + '%', background: x.c, animationDelay: x.d + 's' }}></i>`)}
+      <div className="obd-in">
+        <div>
+          <span className="obd-k"><${Icon} name="sparkles" size=${15} />SETUP COMPLETE</span>
+          <h1>You’re in, <span>${first(nm) || 'there'}</span>.<br />The front desk is yours.</h1>
+          <p className="obd-p">Your staff card is ready for <b>${s.clinic.name}</b>. I’ll be in the top bar under <b>Ask Flow AI</b> whenever you need me.</p>
+          <div className="obd-list">
+            <div><span className="n"><${Icon} name="userid" size=${18} /></span><span><b>Profile ready</b><small>${nm}${v.phone ? ' · ' + phoneFmt(v.phone) : ''}</small></span></div>
+            <div><span className=${cx('n', imp.status !== 'done' && 'off')}><${Icon} name="users" size=${18} /></span><span><b>${imp.status === 'done' ? (imp.queued ? 'Patients on the way' : imp.n + ' patients imported') : 'Patients: import later'}</b><small>${imp.status === 'done' ? (imp.queued ? 'Our team adds them within 1 working day' : 'Search works from day one') : 'Patients → Import records'}</small></span></div>
+            <div><span className=${cx('n', !booked && 'off')}><${Icon} name="calendar" size=${18} /></span><span><b>${booked ? 'First booking practised' : 'Practice booking skipped'}</b><small>${booked ? `${booked.p} · ${booked.d} · ${tm(booked.t)}` : 'Ask Flo to walk you through it later'}</small></span></div></div>
+          <button type="button" className="obd-go" onClick=${finish}>Open my dashboard<i><${Icon} name="arrowright" size=${18} /></i></button>
+        </div>
+        <div className="obd-stage"><div className="obd-card" ref=${card}>
+          <div className="obd-ch"><i><${Icon} name="tooth" size=${15} /></i>${s.clinic.name}<span>STAFF</span></div>
+          <div className="obd-ph">${v.photo ? html`<img src=${v.photo} alt="" />` : html`<${Avatar} name=${nm} size=${104} tone="blue" />`}</div>
+          <h2>${nm}</h2><span className="obd-role">${s.user.role} · Front desk</span>
+          <div className="obd-meta"><div><small>Mobile</small><b>${v.phone ? phoneFmt(v.phone) : '—'}</b></div><div><small>Patients</small><b>${imp.status === 'done' && !imp.queued ? imp.n : '—'}</b></div></div>
+          <span className="obd-stamp">READY ✓</span>
+          <span className="obd-flo"><${Flo} size=${84} mood="happy" float /></span></div></div>
+      </div></div>`;
   }
 
   window.DFO = { Onboarding };

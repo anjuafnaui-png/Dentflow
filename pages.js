@@ -15,8 +15,7 @@
   }
   function ClockChip() {
     const { s, set } = useStore();
-    return html`<div className="clock-chip"><${Icon} name="calendar" size=${18} /><span>${dayLabel(s, 0, true)} · <b>${fmt(s.now)}</b></span>
-      <button type="button" className="clock-btn" title=${s.settings.clockRunning ? 'Pause demo clock' : 'Run demo clock'} aria-label=${s.settings.clockRunning ? 'Pause demo clock' : 'Run demo clock'} onClick=${() => set((x) => ({ ...x, settings: { ...x.settings, clockRunning: !x.settings.clockRunning } }))}><${Icon} name=${s.settings.clockRunning ? 'pause' : 'play'} size=${14} /></button></div>`;
+    return html`<div className="clock-chip"><${Icon} name="calendar" size=${18} /><span>${dayLabel(s, 0, true)} · <b>${fmt(s.now)}</b></span></div>`;
   }
   function AISummary() {
     const { s } = useStore(); const sh = useShell(); const n = L.suggestions(s).length;
@@ -74,7 +73,7 @@
     const [tab, setTab] = useState('All'); const [page, setPage] = useState(0); const [slot, setSlot] = useState('All'); const [rowsRef, rowsH] = useBoxHeight();
     const all = scheduleRows(s);
     const rows = all.filter((r) => tab === 'All' || (tab === 'Waiting' && r.status === 'waiting') || (tab === 'In chair' && r.status === 'in') || (tab === 'Done' && (r.status === 'done' || r.status === 'billing')));
-    const per = rowsH ? Math.max(2, Math.floor((rowsH - 46) / 61)) : 6; const pages = Math.max(1, Math.ceil(rows.length / per)); const pg = Math.min(page, pages - 1);
+    const per = 6; const pages = Math.max(1, Math.ceil(rows.length / per)); const pg = Math.min(page, pages - 1);
     const waiting = s.queue.filter((q) => q.status === 'waiting'); const inChair = s.queue.filter((q) => q.status === 'in');
     const avgWait = waiting.length ? Math.round(waiting.reduce((a, q) => a + (s.now - q.arrivedAt), 0) / waiting.length) : 0;
     const unconf = s.appts.filter((a) => a.day <= 1 && a.status === 'unconfirmed' && !s.sentReminders.includes(a.id));
@@ -85,7 +84,7 @@
       ...(s.patients.filter((p) => p.consentPending).length ? [{ k: 'consent', icon: 'clipboard', tone: 'warn', t: `${s.patients.filter((p) => p.consentPending).length} consent forms unsigned`, sub: s.patients.filter((p) => p.consentPending).map((p) => p.name).join(', '), btn: 'Send link', on: () => commit((n) => n.patients.forEach((p) => { if (p.consentPending) p.consentPending = false; }), 'Consent form links sent on WhatsApp') }] : []),
       ...s.enquiries.filter((e) => e.status === 'new').slice(0, 2).map((e) => ({ k: e.id, icon: 'chat', tone: 'ok', t: 'New enquiry', sub: `${e.topic} · ${Math.max(1, s.now - e.time)} min ago`, btn: 'Reply', on: () => sh.go('enquiries', e.id) })),
     ];
-    return html`<div className="page">
+    return html`<div className="page ov">
       <${PageHead} title="Overview" sub="Here’s today’s report and performance."><${AISummary} /><${ClockChip} /><//>
       <div className="ov-top">
         <div className="kpis">
