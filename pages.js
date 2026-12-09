@@ -40,8 +40,8 @@
     const { s, commit } = useStore(); const sh = useShell();
     if (r.q) {
       const q = r.q; const busy = D.inChair(s, q.doctorId);
-      if (q.status === 'waiting') return html`<${Btn} size="sm" v="line" disabled=${!!busy} title=${busy ? doc(s, q.doctorId).short + ' is with a patient' : ''} onClick=${() => commit((n) => ops.callIn(n, q.token), `${q.token} ${pat(s, q.patientId).name} called in to ${doc(s, q.doctorId).short}`)}>Call in</${Btn}>`;
-      if (q.status === 'in') return html`<${Btn} size="sm" v="line" onClick=${() => commit((n) => ops.markDone(n, q.token), `${pat(s, q.patientId).name}'s treatment done · moved to billing`)}>Mark done</${Btn}>`;
+      if (q.status === 'waiting') return html`<${Btn} size="sm" v=${busy ? 'line' : 'soft'} disabled=${!!busy} title=${busy ? doc(s, q.doctorId).short + ' is with a patient' : ''} onClick=${() => commit((n) => ops.callIn(n, q.token), `${q.token} ${pat(s, q.patientId).name} called in to ${doc(s, q.doctorId).short}`)}>Call in</${Btn}>`;
+      if (q.status === 'in') return html`<${Btn} size="sm" v="primary" onClick=${() => commit((n) => ops.markDone(n, q.token), `${pat(s, q.patientId).name}'s treatment done · moved to billing`)}>Mark done</${Btn}>`;
       if (q.status === 'billing') return html`<${Btn} size="sm" v="primary" onClick=${() => sh.open('collect', { token: q.token })}>Collect</${Btn}>`;
       return html`<${Btn} size="sm" v="line" onClick=${() => sh.open('book', { patientId: q.patientId, doctorId: q.doctorId, source: 'Next visit' })}>Book next</${Btn}>`;
     }
@@ -59,11 +59,11 @@
     const { s } = useStore(); const sh = useShell();
     return html`<div className="table-wrap"><table className="table">
       <thead><tr><th>Time</th><th>Token</th><th>Patient</th>${!compact && html`<th>Doctor</th>`}<th>Status</th><th className="right">Action</th></tr></thead>
-      <tbody>${rows.map((r) => { const p = pat(s, r.patientId); return html`<tr key=${r.key}>
+      <tbody>${rows.map((r) => { const p = pat(s, r.patientId); return html`<tr key=${r.key} className=${cx(r.status === 'in' && 'row-cur')}>
         <td className="num">${fmt(r.time)}</td>
         <td>${r.token ? html`<${Token}>${r.token.replace('T-', '')}<//>` : html`<span className="muted">—</span>`}</td>
         <td><button type="button" className="cell-btn" onClick=${() => r.a ? sh.open('appt', { apptId: r.a.id }) : sh.go('patients', p.id)}><b>${p.name}</b><small>${r.treatment}${r.walkin ? ' · walk-in' : ''}${r.q && r.q.urgency !== 'routine' ? ' · ' + r.q.urgency : ''}</small></button></td>
-        ${!compact && html`<td><span className="row gap-sm"><${Avatar} name=${doc(s, r.doctorId).name} size=${28} tone=${doc(s, r.doctorId).tone} />${doc(s, r.doctorId).short}</span></td>`}
+        ${!compact && html`<td><span className="row gap-sm nowrap"><${Avatar} name=${doc(s, r.doctorId).name} size=${28} tone=${doc(s, r.doctorId).tone} />${doc(s, r.doctorId).short}</span></td>`}
         <td>${statusFor(r, s)}</td><td className="right"><${RowAction} r=${r} /></td></tr>`; })}</tbody></table></div>`;
   }
 
@@ -80,18 +80,18 @@
     const total = s.appts.filter((a) => a.day === 0 && a.status !== 'cancelled' && a.status !== 'moved').length + s.queue.filter((q) => q.kind === 'walkin').length;
     const docs = s.doctors.filter((d) => { const h = hoursFor(s, d.id, 0); return slot === 'All' || (h && (slot === 'Morning' ? h[0] < 13 * 60 : h[1] > 13 * 60)); });
     const fu = [
-      ...s.followups.filter((f) => f.status === 'due').slice(0, 3).map((f) => ({ k: f.id, icon: 'phone', tone: 'info', t: pat(s, f.patientId).name, sub: `${f.title} · due today`, btn: 'Call', on: () => sh.open('call', { patientId: f.patientId, followupId: f.id }) })),
+      ...s.followups.filter((f) => f.status === 'due').slice(0, 3).map((f) => ({ k: f.id, icon: 'phone', tone: 'info', t: pat(s, f.patientId).name, sub: html`${f.title} · <span className="due">due today</span>`, btn: 'Call', on: () => sh.open('call', { patientId: f.patientId, followupId: f.id }) })),
       ...(s.patients.filter((p) => p.consentPending).length ? [{ k: 'consent', icon: 'clipboard', tone: 'warn', t: `${s.patients.filter((p) => p.consentPending).length} consent forms unsigned`, sub: s.patients.filter((p) => p.consentPending).map((p) => p.name).join(', '), btn: 'Send link', on: () => commit((n) => n.patients.forEach((p) => { if (p.consentPending) p.consentPending = false; }), 'Consent form links sent on WhatsApp') }] : []),
       ...s.enquiries.filter((e) => e.status === 'new').slice(0, 2).map((e) => ({ k: e.id, icon: 'chat', tone: 'ok', t: 'New enquiry', sub: `${e.topic} · ${Math.max(1, s.now - e.time)} min ago`, btn: 'Reply', on: () => sh.go('enquiries', e.id) })),
     ];
     return html`<div className="page ov">
-      <${PageHead} title="Overview" sub="Here’s today’s report and performance."><${AISummary} /><${ClockChip} /><//>
+      <${PageHead} title=${`Good ${s.now < 720 ? 'morning' : s.now < 1020 ? 'afternoon' : 'evening'}, ${s.user.name.split(' ')[0]}`} sub="Here’s how the clinic is running today."><${AISummary} /><${ClockChip} /><//>
       <div className="ov-top">
         <div className="kpis">
-          <div className="kpi"><div className="kpi-h"><span className="tile"><${Icon} name="calendar" size=${18} /></span><span>Total appointments</span><${Chip} tone="lime">↑ 13%<//></div><b className="kpi-n">${total}</b><div className="kpi-f"><span>Scheduled today · vs last week</span></div></div>
-          <div className="kpi"><div className="kpi-h"><span className="tile"><${Icon} name="users" size=${18} /></span><span>Waiting patients</span><${Chip} tone="warn">Avg ${avgWait} min<//></div><b className="kpi-n">${String(waiting.length).padStart(2, '0')}</b><div className="kpi-f"><span>In queue right now</span><${Btn} size="sm" v="line" iconRight="arrowright" onClick=${() => sh.go('queue')}>View queue</${Btn}></div></div>
-          <div className="kpi"><div className="kpi-h"><span className="tile"><${Icon} name="chair" size=${18} /></span><span>Patients in chair</span><${Chip} tone="info">${s.doctors.filter((d) => hoursFor(s, d.id, 0)).length - inChair.length} chairs free<//></div><b className="kpi-n">${String(inChair.length).padStart(2, '0')}</b><div className="kpi-f"><span>Under treatment</span><${Btn} size="sm" v="line" iconRight="arrowright" onClick=${() => sh.go('queue')}>View queue</${Btn}></div></div>
-          <div className="kpi"><div className="kpi-h"><span className="tile"><${Icon} name="history" size=${18} /></span><span>Unconfirmed visits</span><${Chip} tone="err">${unconf.length ? '↑ 2%' : '0'}<//></div><b className="kpi-n">${String(unconf.length).padStart(2, '0')}</b><div className="kpi-f"><span>Today & tomorrow</span><${Btn} size="sm" v="line" iconRight="arrowright" disabled=${!unconf.length} onClick=${() => commit((n) => ops.remind(n, unconf.map((a) => a.id)), `Reminders sent to ${unconf.length} patients`)}>Send reminders</${Btn}></div></div>
+          <div className="kpi kpi-hero"><div className="kpi-h"><span className="tile"><${Icon} name="calendar" size=${18} /></span><span>Appointments</span><${Chip} tone="lime">↑ 13%<//></div><div className="kpi-row"><b className="kpi-n">${total}</b><span className="kpi-bars" aria-hidden="true">${[30, 45, 38, 60, 52, 72, 66, 100].map((h, i) => html`<i key=${i} className=${cx(i === 7 && 'l')} style=${{ height: h + '%' }}></i>`)}</span></div><div className="kpi-f"><span>Scheduled today · vs last week</span></div></div>
+          <div className="kpi"><div className="kpi-h"><span className="tile"><${Icon} name="users" size=${18} /></span><span>Waiting patients</span></div><div className="kpi-row"><b className="kpi-n">${String(waiting.length).padStart(2, '0')}</b><${Chip} tone="warn">Avg wait ${avgWait} min<//></div><div className="kpi-f"><span>In queue now</span><${Btn} size="sm" v="line" iconRight="arrowright" onClick=${() => sh.go('queue')}>View queue</${Btn}></div></div>
+          <div className="kpi"><div className="kpi-h"><span className="tile"><${Icon} name="chair" size=${18} /></span><span>Patients in chair</span></div><div className="kpi-row"><b className="kpi-n">${String(inChair.length).padStart(2, '0')}</b><${Chip} tone="ok">${s.doctors.filter((d) => hoursFor(s, d.id, 0)).length - inChair.length} chairs free<//></div><div className="kpi-f"><span>In treatment</span><${Btn} size="sm" v="line" iconRight="arrowright" onClick=${() => sh.go('queue')}>View chairs</${Btn}></div></div>
+          <div className="kpi"><div className="kpi-h"><span className="tile"><${Icon} name="history" size=${18} /></span><span>Unconfirmed visits</span></div><div className="kpi-row"><b className="kpi-n">${String(unconf.length).padStart(2, '0')}</b>${unconf.length ? html`<${Chip} tone="err">↑ 2%<//>` : html`<${Chip} tone="ok">All set<//>`}</div><div className="kpi-f"><span>Next 2 days</span><${Btn} size="sm" v="line" iconRight="arrowright" disabled=${!unconf.length} onClick=${() => commit((n) => ops.remind(n, unconf.map((a) => a.id)), `Reminders sent to ${unconf.length} patients`)}>Remind all</${Btn}></div></div>
         </div>
         <section className="card docs-card"><header className="card-head"><h3>Doctor availability</h3><div className="grow"></div><${Seg} size="sm" items=${['All', 'Morning', 'Afternoon']} value=${slot} onChange=${setSlot} /></header>
           <div className="doc-grid">${docs.map((d) => { const st = D.doctorStatus(s, d); return html`<button type="button" key=${d.id} className="doc-card" onClick=${() => sh.go('doctors')}><${Chip} tone=${st.tone} dot className="doc-st">${st.label}<//><${Avatar} name=${d.name} size=${52} tone=${d.tone} /><b>${d.name}</b><small>${d.role}</small><span className="doc-note">${st.note}</span></button>`; })}</div>
@@ -101,7 +101,7 @@
         <section className="card card-flush"><header className="card-head pad"><h3>Today’s schedule</h3><${Chip} tone="info">${all.length} total<//><div className="grow"></div><${Seg} size="sm" items=${['All', 'Waiting', 'In chair', 'Done']} value=${tab} onChange=${(t) => { setTab(t); setPage(0); }} /><${Btn} size="sm" v="ghost" iconRight="arrowright" onClick=${() => sh.go('appointments')}>View all</${Btn}></header>
           <div className="fit-rows" ref=${rowsRef}><${ScheduleTable} rows=${rows.slice(pg * per, pg * per + per)} /></div>
           <footer className="table-foot"><span className="muted">Showing ${rows.length ? pg * per + 1 : 0}–${Math.min(rows.length, pg * per + per)} of ${rows.length} appointments</span><div className="grow"></div><${Btn} size="sm" disabled=${pg === 0} onClick=${() => setPage(pg - 1)}>Previous</${Btn}><${Btn} size="sm" disabled=${pg >= pages - 1} onClick=${() => setPage(pg + 1)}>Next</${Btn}></footer></section>
-        <section className="card"><header className="card-head"><h3>Follow up due</h3><div className="grow"></div><${Btn} size="sm" v="ghost" iconRight="arrowright" onClick=${() => sh.go('followups')}>View all</${Btn}></header>
+        <section className="card"><header className="card-head"><h3>Follow-ups due</h3>${fu.length ? html`<${Chip} tone="err">${fu.length} today<//>` : null}<div className="grow"></div><${Btn} size="sm" v="ghost" iconRight="arrowright" onClick=${() => sh.go('followups')}>View all</${Btn}></header>
           <div className="list">${fu.length ? fu.map((f) => html`<div key=${f.k} className="list-row"><span className=${'tile tile-' + f.tone}><${Icon} name=${f.icon} size=${18} /></span><div className="grow left"><b>${f.t}</b><small>${f.sub}</small></div><${Btn} size="sm" v="line" onClick=${f.on}>${f.btn}</${Btn}></div>`) : html`<${Empty} title="Nothing due right now" />`}</div></section>
       </div></div>`;
   }

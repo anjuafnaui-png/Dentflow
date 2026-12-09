@@ -53,10 +53,10 @@
   const doctorStatus = (s, d) => {
     const h = hoursFor(s, d.id, 0);
     if (!h) return { label: s.unavailable.some((u) => u.doctorId === d.id && u.day === 0) ? 'Unavailable' : 'Not in today', tone: 'neutral', note: 'Not scheduled today' };
-    if (s.now < h[0]) return { label: 'Joins soon', tone: 'neutral', note: `Available from ${fmt(h[0])}` };
+    if (s.now < h[0]) return { label: 'Joins soon', tone: 'neutral', note: `From ${fmt(h[0]).toLowerCase()}` };
     if (s.now >= h[1]) return { label: 'Left', tone: 'neutral', note: `Back next working day` };
     const q = inChair(s, d.id);
-    if (q) { const o = overBy(s, q); const free = Math.max(s.now, q.startedAt + avgFor(s, q.treatment)); return o >= s.settings.softDelay ? { label: `${o} min late`, tone: 'err', note: `With ${pat(s, q.patientId).name.split(' ')[0]}` } : { label: 'Busy', tone: 'warn', note: `Free at ${fmt(free)}` }; }
+    if (q) { const o = overBy(s, q); const free = Math.max(s.now, q.startedAt + avgFor(s, q.treatment)); return o >= s.settings.softDelay ? { label: `${o} min late`, tone: 'err', note: `With ${pat(s, q.patientId).name.split(' ')[0]}` } : { label: 'With patient', tone: 'info', note: `Free ${fmt(free).toLowerCase()}` }; }
     return { label: 'Available', tone: 'ok', note: 'Free now' };
   };
   const receiptsToday = (s) => s.payments;
