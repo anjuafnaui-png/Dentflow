@@ -180,8 +180,8 @@
   ];
 
   window.DF_SEED = {
-    clinic: { name: 'Dentflow Dental Clinic', today: { y: 2026, m: 11, d: 1 }, consultFee: 300 },
-    user: { name: 'Iva Smith', role: 'Receptionist', email: 'iva@dentflow.clinic' },
+    clinic: { name: 'SmileCore Dental Clinic', today: { y: 2026, m: 11, d: 1 }, consultFee: 300 },
+    user: { name: 'Iva Smith', role: 'Receptionist', email: 'iva@smilecore.clinic' },
     now: H(10, 40),
     doctors, treatments, priceList, patients, appts, queue, payments, followups, enquiries, threads, waitlist,
     unavailable: [], // { doctorId, day }
