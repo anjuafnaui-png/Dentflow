@@ -26,19 +26,92 @@
   function badges(s) {
     return { queue: s.queue.filter((q) => q.status === 'waiting').length, followups: s.followups.filter((f) => f.status === 'due').length, enquiries: s.enquiries.filter((e) => e.status === 'new').length, messages: s.threads.reduce((a, t) => a + t.unread, 0), notifications: P.notifications(s).length };
   }
+  /* change the user's photo: from the profile menu or account page */
+  function usePhotoPicker() {
+    const { set, toast } = useStore(); const ref = useRef();
+    const DBx = window.DFDB && window.DFDB.enabled ? window.DFDB : null;
+    const onPick = (e) => { const f = e.target.files && e.target.files[0]; e.target.value = ''; if (!f) return;
+      if (!/^image\//.test(f.type)) return toast('Pick a JPG or PNG photo'); if (f.size > 5e6) return toast('That photo is over 5 MB. Pick a smaller one.');
+      const r = new FileReader(); r.onload = () => { set((x) => ({ ...x, user: { ...x.user, photo: r.result } })); toast('Profile photo updated');
+        if (DBx) DBx.auth.session().then((ss) => ss && DBx.saveProfile({ name: '', phone: '', photo: r.result }).catch(() => {})); }; r.readAsDataURL(f); };
+    const input = html`<input ref=${ref} type="file" accept="image/*" hidden onChange=${onPick} />`;
+    return [() => ref.current && ref.current.click(), input];
+  }
+  function Dialog({ onClose, children }) {
+    useEffect(() => { const k = (e) => e.key === 'Escape' && onClose(); document.addEventListener('keydown', k); return () => document.removeEventListener('keydown', k); }, []);
+    return html`<div className="dlg-back" onMouseDown=${(e) => e.target === e.currentTarget && onClose()}><div className="dlg" role="dialog" aria-modal="true">${children}</div></div>`;
+  }
+  function EmailChange({ onClose }) {
+    const { s, toast } = useStore(); const [v, setV] = useState(''); const [why, setWhy] = useState('');
+    const ok = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.trim()) && v.trim() !== s.user.email;
+    return html`<${Dialog} onClose=${onClose}><div className="dlg-head"><span className="dlg-ic"><${Icon} name="mail" size=${22} /></span><div className="grow"><h2>Request an email change</h2><p>Your work email is set by your clinic manager. We’ll send them this request; you keep using ${s.user.email} until they approve.</p></div></div>
+      <label className="field"><span className="field-label">New email</span><input type="email" value=${v} onInput=${(e) => setV(e.target.value)} placeholder="name@clinic.com" autoFocus /></label>
+      <label className="field" style=${{ marginTop: 12 }}><span className="field-label">Reason (optional)</span><input value=${why} onInput=${(e) => setWhy(e.target.value)} placeholder="e.g. Typo in my invite" /></label>
+      <div className="dlg-foot"><${Btn} onClick=${onClose}>Cancel</${Btn}><${Btn} v="primary" icon="send" disabled=${!ok} onClick=${() => { toast('Request sent to your clinic manager'); onClose(); }}>Send request</${Btn}></div></${Dialog}>`;
+  }
+  function Privacy({ onClose }) {
+    const { s } = useStore();
+    return html`<${Dialog} onClose=${onClose}><div className="dlg-head"><span className="dlg-ic"><${Icon} name="shield" size=${22} /></span><div className="grow"><h2>Privacy & policy</h2><p>How DentFlow handles ${s.clinic.name}’s data.</p></div></div>
+      <div className="dlg-doc"><h3>Who can see patient data</h3><p>Only people your clinic invites. Receptionists see contact details, appointments and bills; clinical notes are visible to doctors.</p>
+        <h3>How it’s stored</h3><p>Data is encrypted in transit and at rest, and backed up daily. We never sell or share it.</p>
+        <h3>Flow AI</h3><p>Flow AI reads only what it needs to answer you. It suggests actions; nothing is sent to patients until you approve.</p>
+        <h3>Your rights</h3><p>Ask your clinic manager to export or delete your account. Patients can ask the clinic for a copy of their records.</p></div>
+      <div className="dlg-foot"><${Btn} v="primary" onClick=${onClose}>Got it</${Btn}></div></${Dialog}>`;
+  }
+  function ProfileMenu({ close, go, mobile }) {
+    const { s } = useStore(); const sh = D.useShell(); const [pick, input] = usePhotoPicker();
+    const it = (icon, label, fn, cls) => html`<button type="button" role="menuitem" className=${cls} onClick=${() => { fn(); }}><${Icon} name=${icon} size=${18} />${label}</button>`;
+    return html`<div className="acct-menu" role="menu" onClick=${(e) => e.stopPropagation()}>${input}
+      <div className="acct-top"><${Avatar} name=${s.user.name} photo=${s.user.photo} size=${40} tone="warm" /><div className="left grow"><b>${s.user.name}</b><small>${s.user.email}</small></div></div><hr />
+      ${it('userid', 'My profile', () => { close(); go('account'); })}
+      ${it('camera', s.user.photo ? 'Change photo' : 'Add a photo', () => { pick(); })}
+      ${it('mail', 'Request email change', () => { close(); sh.dialog('email'); })}
+      ${it('play', 'Dashboard tour', () => { close(); go('overview'); sh.tour(); })}
+      ${it('settings', 'Clinic settings', () => { close(); go('clinic-settings'); })}
+      ${it('shield', 'Privacy & policy', () => { close(); sh.dialog('privacy'); })}
+      <hr />${it('logout', 'Log out', () => { close(); sh.logout(); }, 'danger')}</div>`;
+  }
   function Sidebar({ route, go }) {
-    const { s } = useStore(); const b = badges(s); const sh = D.useShell(); const [acct, setAcct] = useState(false);
+    const { s } = useStore(); const b = badges(s); const [acct, setAcct] = useState(false);
     useEffect(() => { if (!acct) return; const f = (e) => { if (!e.target.closest('.me')) setAcct(false); }; document.addEventListener('mousedown', f); return () => document.removeEventListener('mousedown', f); }, [acct]);
     const item = ([k, l, ic]) => html`<a key=${k} href=${'#' + k} className=${cx('nav', route.page === k && 'on')} onClick=${(e) => { e.preventDefault(); go(k); }}><${Icon} name=${ic} size=${22} /><span className="grow">${l}</span>${b[k] ? html`<i className=${cx('nbadge', k === 'queue' ? 'nb-lime' : (k === 'followups' || k === 'enquiries' || k === 'notifications') && 'nb-red')}>${b[k]}</i>` : null}</a>`;
     return html`<aside className="sidebar"><div className="logo"><${D.Logo} size=${30} /></div>
       <nav className="navs"><p className="nav-sec">Main menu</p>${NAV.map(item)}<p className="nav-sec">Finance</p>${FIN.map(item)}</nav>
       <div className="grow"></div>${item(['notifications', 'Notifications', 'bell'])}${item(['clinic-settings', 'Settings', 'settings'])}
-      <div className="me" role="button" tabIndex="0" aria-haspopup="menu" aria-expanded=${acct} onClick=${() => setAcct(!acct)} onKeyDown=${(e) => (e.key === 'Enter' || e.key === ' ') && setAcct(!acct)}>
+      <div className="me" role="button" tabIndex="0" aria-haspopup="menu" aria-expanded=${acct} data-tour="profile" onClick=${() => setAcct(!acct)} onKeyDown=${(e) => (e.key === 'Enter' || e.key === ' ') && setAcct(!acct)}>
         <${Avatar} name=${s.user.name} photo=${s.user.photo} size=${42} tone="warm" /><div className="left grow"><b>${s.user.name}</b><small>${s.user.role}</small></div><${Icon} name="chevronleft" size=${18} className="me-chev" />
-        ${acct && html`<div className="acct-menu" role="menu" onClick=${(e) => e.stopPropagation()}>
-          <button type="button" role="menuitem" onClick=${() => { setAcct(false); go('account'); }}><${Icon} name="userid" size=${18} />Account settings</button>
-          <button type="button" role="menuitem" onClick=${() => { setAcct(false); go('clinic-settings'); }}><${Icon} name="settings" size=${18} />Clinic settings</button>
-          <button type="button" role="menuitem" onClick=${() => { setAcct(false); sh.replay(); }}><${Icon} name="sparkles" size=${18} />Replay setup guide</button>${sh.signedIn && html`<hr /><button type="button" role="menuitem" className="danger" onClick=${() => { setAcct(false); sh.logout(); }}><${Icon} name="logout" size=${18} />Log out</button>`}</div>`}</div></aside>`;
+        ${acct && html`<${ProfileMenu} close=${() => setAcct(false)} go=${go} />`}</div></aside>`;
+  }
+  /* dashboard tour: asked once after onboarding, or from the profile menu */
+  const TOUR = [
+    ['[data-tour="kpis"]', 'Today at a glance', 'Appointments by hour, who’s waiting, chairs in use and visits to confirm. Switch Day, Week or Month to compare.'],
+    ['[data-tour="live"]', 'Live appointments', 'Each doctor’s row shows who’s in the chair and who’s next. Call in, mark done or send a WhatsApp right from here.'],
+    ['[data-tour="doctors"]', 'Doctors today', 'Who’s on duty, who’s running late, and who joins later in the day.'],
+    ['[data-tour="flow"]', 'Flow AI', 'Suggestions that need your OK, and a chat for any question about patients or the clinic. Expand it for more room.'],
+    ['.topbar', 'Quick actions', 'Search any patient, add a walk-in, book an appointment or register someone new.'],
+    ['[data-tour="profile"]', 'Your profile', 'Change your photo, request an email change, read the privacy policy or log out.'],
+  ];
+  function Tour({ step, setStep, onEnd }) {
+    const [box, setBox] = useState(null);
+    useEffect(() => { const f = () => { const el = document.querySelector(TOUR[step][0]); if (!el) return setBox(null); const r = el.getBoundingClientRect(); setBox({ x: r.left - 6, y: r.top - 6, w: r.width + 12, h: r.height + 12 }); };
+      f(); const t = setTimeout(f, 60); window.addEventListener('resize', f); const k = (e) => { if (e.key === 'Escape') onEnd(); if (e.key === 'ArrowRight') next(); }; document.addEventListener('keydown', k);
+      return () => { clearTimeout(t); window.removeEventListener('resize', f); document.removeEventListener('keydown', k); }; }, [step]);
+    const last = step === TOUR.length - 1; const next = () => (last ? onEnd() : setStep(step + 1));
+    const W = 340, vw = window.innerWidth, vh = window.innerHeight;
+    let pos = { left: vw / 2 - W / 2, top: vh / 2 - 100 };
+    if (box) { const right = box.x + box.w + 16, below = box.y + box.h + 14;
+      if (right + W < vw) pos = { left: right, top: Math.min(Math.max(16, box.y), vh - 230) };
+      else if (below + 200 < vh) pos = { left: Math.min(Math.max(16, box.x), vw - W - 16), top: below };
+      else if (box.x - W - 16 > 0) pos = { left: box.x - W - 16, top: Math.min(Math.max(16, box.y), vh - 230) };
+      else pos = { left: Math.min(Math.max(16, box.x), vw - W - 16), top: Math.max(16, box.y - 214) }; }
+    return html`<div>${box ? html`<div className="tour-ring" style=${{ left: box.x, top: box.y, width: box.w, height: box.h }}></div>` : html`<div className="tour-ask" style=${{ background: 'rgba(12,24,12,.45)' }}></div>`}
+      <div className="tour-card" style=${pos} role="dialog" aria-label="Dashboard tour"><div className="row"><span className="tour-dots">${TOUR.map((_, i) => html`<i key=${i} className=${cx(i === step && 'on')}></i>`)}</span><span className="grow"></span><small className="muted">${step + 1} of ${TOUR.length}</small></div>
+        <h3 style=${{ marginTop: 12 }}>${TOUR[step][1]}</h3><p>${TOUR[step][2]}</p>
+        <div className="row" style=${{ marginTop: 16, gap: 8 }}><button type="button" className="btn btn-ghost btn-sm" onClick=${onEnd}>Skip tour</button><span className="grow"></span>${step > 0 && html`<${Btn} size="sm" onClick=${() => setStep(step - 1)}>Back</${Btn}>`}<${Btn} v="primary" size="sm" onClick=${next}>${last ? 'Finish' : 'Next'}</${Btn}></div></div></div>`;
+  }
+  function TourAsk({ name, onYes, onNo }) {
+    return html`<div className="tour-ask"><div className="dlg" role="dialog" aria-label="Dashboard tour"><div className="tour-orb"></div><h2>Want a quick tour${name ? `, ${name}` : ''}?</h2><p>Flow AI can show you around your dashboard in about a minute: the live queue, doctors, and where to ask for help.</p>
+      <div className="dlg-foot" style=${{ justifyContent: 'center' }}><${Btn} onClick=${onNo}>Maybe later</${Btn}><${Btn} v="primary" icon="play" onClick=${onYes}>Show me around</${Btn}></div></div></div>`;
   }
   function Topbar({ open }) {
     return html`<header className="topbar"><button type="button" className="searchbar" onClick=${() => open('search')}><${Icon} name="search" size=${20} /><span className="grow left">Search patient by name, phone number or ID</span><kbd>Ctrl K</kbd></button>
@@ -48,14 +121,23 @@
     const m = { overview: P.Overview, queue: P.LiveQueue, appointments: P.Appointments, patients: P.Patients, doctors: P.Doctors, followups: P.Followups, enquiries: P.Enquiries, messages: P.Messages, billing: P.Billing, transactions: P.Transactions, notifications: P.Notifications, 'clinic-settings': P.ClinicSettings, account: window.DFA && window.DFA.Account };
     const C = m[route.page] || P.Overview; return html`<${C} id=${route.id} key=${route.page} />`;
   }
+  /* desktop scales evenly on smaller screens so the dashboard keeps its designed layout without page scroll */
+  function useZoom() {
+    const calc = () => Math.max(0.7, Math.min(1, window.innerWidth / 1440, window.innerHeight / 1024));
+    const [z, setZ] = useState(calc);
+    useEffect(() => { const f = () => setZ(calc()); window.addEventListener('resize', f); return () => window.removeEventListener('resize', f); }, []);
+    return z;
+  }
   function DesktopApp({ route, go, open }) {
-    return html`<div className="desk"><${Sidebar} route=${route} go=${go} /><div className="main"><${Topbar} open=${open} /><div className="main-scroll"><${DesktopPage} route=${route} /></div></div></div>`;
+    const z = useZoom(); const fit = route.page === 'overview';
+    const st = z < 1 ? { zoom: z, width: 100 / z + 'vw', height: 100 / z + 'vh' } : { height: '100vh' };
+    return html`<div className="desk" style=${st}><${Sidebar} route=${route} go=${go} /><div className="main"><${Topbar} open=${open} /><div className=${cx('main-scroll', fit && 'fit')}><${DesktopPage} route=${route} /></div></div></div>`;
   }
 
   /* ---------------- mobile ---------------- */
   function MHeader({ title, sub, big, children, tall }) {
     const { s } = useStore(); const sh = D.useShell(); const n = P.notifications(s).length;
-    return html`<header className=${cx('m-hero', tall && 'tall')}><div className="m-top"><${Avatar} name=${s.user.name} size=${42} tone="warm" /><b className="grow">${s.user.name}</b>
+    return html`<header className=${cx('m-hero', tall && 'tall')}><div className="m-top"><${Avatar} name=${s.user.name} photo=${s.user.photo} size=${42} tone="warm" /><b className="grow">${s.user.name}</b>
       <button type="button" className="m-round" aria-label="Notifications" onClick=${() => sh.go('notifications')}><${Icon} name="bell" size=${22} />${n ? html`<i className="m-dot"></i>` : null}</button>
       <button type="button" className="m-round" aria-label="Menu" onClick=${() => sh.setMenu(true)}><${Icon} name="menu" size=${22} /></button></div>
       <div className="m-hero-body"><small>${sub}</small>${big ? html`<div className="m-big"><b>${big[0]}</b><span>${big[1]}</span></div>` : html`<h1>${title}</h1>`}${children}</div></header>`;
@@ -110,9 +192,10 @@
         <button type="button" className="m-fab" aria-label="Quick add" onClick=${() => open('quick')}><${Icon} name="addcircle" size=${30} /></button></nav>
       ${menu && html`<div className="overlay overlay-m" onMouseDown=${(e) => e.target === e.currentTarget && setMenu(false)}><div className="drawer sheet sheet-menu"><header className="drawer-head"><div className="grow"><h2>Menu</h2></div><${IconBtn} icon="x" title="Close" v="soft" onClick=${() => setMenu(false)} /></header><div className="drawer-body">
         ${[['appointments', 'calendar', 'Appointments'], ['doctors', 'userid', 'Doctors calendar'], ['followups', 'checklist', 'Follow-ups', b.followups], ['enquiries', 'chat', 'Enquiries', b.enquiries], ['messages', 'chatmoney', 'Messages', b.messages], ['transactions', 'transfer', 'Transactions'], ['notifications', 'bell', 'Notifications', b.notifications], ['clinic-settings', 'settings', 'Settings']].map(([k, ic, l, n]) => html`<button type="button" key=${k} className="quick-item" onClick=${() => { setMenu(false); go(k); }}><span className="tile"><${Icon} name=${ic} size=${20} /></span><b className="grow left">${l}</b>${n ? html`<i className="nbadge">${n}</i>` : null}<${Icon} name="chevronright" size=${18} className="muted" /></button>`)}
-        <button type="button" className="quick-item" onClick=${() => { setMenu(false); go('account'); }}><span className="tile"><${Icon} name="userid" size=${20} /></span><b className="grow left">Account settings</b><${Icon} name="chevronright" size=${18} className="muted" /></button>
-        <button type="button" className="quick-item" onClick=${() => { setMenu(false); shx.replay(); }}><span className="tile"><${Icon} name="checklist" size=${20} /></span><b className="grow left">Replay setup guide</b><${Icon} name="chevronright" size=${18} className="muted" /></button>
-        ${shx.signedIn && html`<button type="button" className="quick-item" onClick=${() => { setMenu(false); shx.logout(); }}><span className="tile tile-err"><${Icon} name="logout" size=${20} /></span><b className="grow left err">Log out</b></button>`}
+        <button type="button" className="quick-item" onClick=${() => { setMenu(false); go('account'); }}><span className="tile"><${Icon} name="userid" size=${20} /></span><b className="grow left">My profile</b><${Icon} name="chevronright" size=${18} className="muted" /></button>
+        <button type="button" className="quick-item" onClick=${() => { setMenu(false); shx.dialog('email'); }}><span className="tile"><${Icon} name="mail" size=${20} /></span><b className="grow left">Request email change</b><${Icon} name="chevronright" size=${18} className="muted" /></button>
+        <button type="button" className="quick-item" onClick=${() => { setMenu(false); shx.dialog('privacy'); }}><span className="tile"><${Icon} name="shield" size=${20} /></span><b className="grow left">Privacy & policy</b><${Icon} name="chevronright" size=${18} className="muted" /></button>
+        ${html`<button type="button" className="quick-item" onClick=${() => { setMenu(false); shx.logout(); }}><span className="tile tile-err"><${Icon} name="logout" size=${20} /></span><b className="grow left err">Log out</b></button>`}
         <button type="button" className="quick-item" onClick=${() => { setMenu(false); open('ai'); }}><span className="tile tile-lime"><${Icon} name="sparkles" size=${20} /></span><b className="grow left">Ask Flow AI</b><${Icon} name="chevronright" size=${18} className="muted" /></button></div></div></div>`}</div>`;
   }
 
@@ -136,7 +219,8 @@
       if (lastUid.current === session.user.id) return; lastUid.current = session.user.id;
       try {
         const p = await DB.loadProfile();
-        if (p) st.set((x) => ({ ...x, user: { ...x.user, id: p.id, name: p.full_name || p.email.split('@')[0], email: p.email, role: p.role, phone: p.phone || '', photo: p.avatar_url || null }, clinic: p.clinic ? { ...x.clinic, id: p.clinic.id, name: p.clinic.name } : x.clinic }));
+        const md = (session.user && session.user.user_metadata) || {};
+        if (p) st.set((x) => ({ ...x, user: { ...x.user, id: p.id, name: p.full_name || md.full_name || md.name || p.email.split('@')[0], email: p.email, role: p.role, phone: p.phone || '', photo: p.avatar_url || md.avatar_url || md.picture || null }, clinic: p.clinic ? { ...x.clinic, id: p.clinic.id, name: p.clinic.name } : x.clinic }));
         setOnboard(location.hash === '#onboarding' || !(p && p.onboarded_at)); setOut(false);
       } catch (e) { st.toast(DB.friendly(e)); setOut(true); }
       setChecking(false);
@@ -155,13 +239,20 @@
     const close = useCallback(() => setOverlay(null), []);
     useEffect(() => { const k = (e) => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); open('search'); } }; window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k); }, [open]);
     const replay = useCallback(() => { setOverlay(null); setMenu(false); setOnboard(true); }, []);
+    const [dlg, setDlg] = useState(null); const [tour, setTour] = useState(null); const [askTour, setAskTour] = useState(null);
+    const dialog = useCallback((k) => { setOverlay(null); setMenu(false); setDlg(k); }, []);
+    const startTour = useCallback(() => { setOverlay(null); setMenu(false); setAskTour(null); setTour(0); }, []);
     /* receptionist flow: no login screen. Loading → onboarding → dashboard. Without a signed-in account it runs on sample data (nothing is saved to the database). */
-    const finish = useCallback((name) => { if (DB && !out) DB.finishOnboarding().catch((e) => st.toast(DB.friendly(e))); try { localStorage.setItem('dentflow-onboarded-v3', '1'); } catch (e) {} if (location.hash === '#onboarding') history.replaceState(null, '', location.pathname + location.search); setOnboard(false); go('overview'); st.toast(name ? `Welcome to DentFlow, ${name}! Flow AI is on your dashboard if you need it.` : 'Welcome to DentFlow!', { ms: 6000 }); }, [go, st.toast, out]);
-    const logout = useCallback(() => { setOverlay(null); setMenu(false); if (DB) DB.auth.signOut(); try { localStorage.setItem('dentflow-signed-out', '1'); } catch (e) {} setOut(true); }, []);
-    const shell = useMemo(() => ({ mobile, route, go: (p, id) => { setOverlay(null); go(p, id); }, open, close, overlay, toast: st.toast, setMenu, replay, logout, signedIn: !!DB && !out }), [mobile, route, go, open, close, overlay, st.toast, replay, logout, out]);
-    const app = (checking || intro) ? (D.FloLoading ? html`<${D.FloLoading} />` : html`<div className="boot">Loading your clinic…</div>`) : onboard && window.DFO ? html`<${window.DFO.Onboarding} mobile=${mobile} preview=${!DB || out} onDone=${finish} />` : mobile ? html`<${MobileApp} route=${route} go=${shell.go} open=${open} menu=${menu} setMenu=${setMenu} />` : html`<${DesktopApp} route=${route} go=${shell.go} open=${open} />`;
+    const finish = useCallback((name) => { if (DB && !out) DB.finishOnboarding().catch((e) => st.toast(DB.friendly(e))); try { localStorage.setItem('dentflow-onboarded-v3', '1'); } catch (e) {} if (location.hash === '#onboarding') history.replaceState(null, '', location.pathname + location.search); setOnboard(false); go('overview'); setAskTour({ name: name || '' }); }, [go, st.toast, out]);
+    const logout = useCallback(() => { setOverlay(null); setMenu(false); setTour(null); if (DB) DB.auth.signOut(); try { localStorage.setItem('dentflow-signed-out', '1'); localStorage.removeItem('dentflow-onboarded-v3'); } catch (e) {} setOut(true); setOnboard(true); }, []);
+    const shell = useMemo(() => ({ mobile, route, go: (p, id) => { setOverlay(null); go(p, id); }, open, close, overlay, toast: st.toast, setMenu, replay, logout, dialog, tour: startTour, signedIn: !!DB && !out }), [mobile, route, go, open, close, overlay, st.toast, replay, logout, out, dialog, startTour]);
+    const app = (checking || intro) ? (window.DFO && window.DFO.Loader ? html`<${window.DFO.Loader} />` : html`<div className="boot">Loading your clinic…</div>`) : onboard && window.DFO ? html`<${window.DFO.Onboarding} mobile=${mobile} preview=${!DB || out} onDone=${finish} />` : mobile ? html`<${MobileApp} route=${route} go=${shell.go} open=${open} menu=${menu} setMenu=${setMenu} />` : html`<${DesktopApp} route=${route} go=${shell.go} open=${open} />`;
+    const inApp = !(checking || intro) && !onboard;
+    const extras = html`${dlg === 'email' && html`<${EmailChange} onClose=${() => setDlg(null)} />`}${dlg === 'privacy' && html`<${Privacy} onClose=${() => setDlg(null)} />`}
+      ${inApp && askTour && html`<${TourAsk} name=${askTour.name} onYes=${startTour} onNo=${() => { setAskTour(null); st.toast('You can start the tour any time from your profile menu.', { ms: 5000 }); }} />`}
+      ${inApp && tour !== null && route.page === 'overview' && html`<${Tour} step=${tour} setStep=${setTour} onEnd=${() => { setTour(null); st.toast('Tour done. Flow AI is on your dashboard if you need it.', { ms: 5000 }); }} />`}`;
     return html`<${Shell.Provider} value=${shell}>
-      ${mobile && wide ? html`<div className="phone-stage"><div className="phone-intro"><h2>DentFlow mobile</h2><p>The receptionist app for the floor: live queue, check-ins, billing and Flow AI, sharing the same data as the desktop.</p></div><div className="phone">${app}<${F.OverlayHost} /><${Toasts} /></div></div>` : html`${app}<${F.OverlayHost} /><${Toasts} />`}
+      ${mobile && wide ? html`<div className="phone-stage"><div className="phone-intro"><h2>DentFlow mobile</h2><p>The receptionist app for the floor: live queue, check-ins, billing and Flow AI, sharing the same data as the desktop.</p></div><div className="phone">${app}<${F.OverlayHost} /><${Toasts} />${extras}</div></div>` : html`${app}<${F.OverlayHost} /><${Toasts} />${extras}`}
     <//>`;
   }
 

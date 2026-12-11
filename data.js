@@ -3,14 +3,18 @@
   const H = (h, m = 0) => h * 60 + m;
 
   const doctors = [
-    { id: 'amritha', name: 'Dr Amritha KV', short: 'Dr Amritha', role: 'General dentist', tone: 'blue', chair: 'Chair 1',
+    { id: 'amritha', name: 'Dr Amritha KV', short: 'Dr Amritha', role: 'Dentist', tone: 'blue', chair: 'Chair 1',
       days: { 1: [H(9), H(18)], 2: [H(9), H(18)], 3: [H(9), H(18)], 4: [H(9), H(18)], 5: [H(9), H(18)], 6: [H(9), H(14)] } },
-    { id: 'arun', name: 'Dr Arun Dev', short: 'Dr Arun', role: 'Dental surgeon', tone: 'green', chair: 'Chair 2',
+    { id: 'arun', name: 'Dr Arun Dev', short: 'Dr Arun', role: 'Surgeon', tone: 'green', chair: 'Chair 2',
       days: { 1: [H(9), H(17)], 2: [H(9), H(17)], 3: [H(9), H(17)], 4: [H(9), H(17)], 5: [H(9), H(17)] } },
     { id: 'rahul', name: 'Dr Rahul John', short: 'Dr Rahul', role: 'Orthodontist · visiting', tone: 'lime', chair: 'Chair 3',
       days: { 2: [H(10), H(14)], 4: [H(10), H(14)], 6: [H(10), H(14)] } },
-    { id: 'priya', name: 'Dr Priya Mohan', short: 'Dr Priya', role: 'Child specialist', tone: 'warm', chair: 'Chair 4',
-      days: { 1: [H(13), H(18)], 2: [H(13), H(18)], 3: [H(13), H(18)], 5: [H(13), H(18)] } },
+    { id: 'priya', name: 'Dr Priya Mohan', short: 'Dr Priya', role: 'Kids dentist', tone: 'warm', chair: 'Chair 4',
+      days: { 1: [H(13), H(18)], 2: [H(10, 25), H(18)], 3: [H(13), H(18)], 5: [H(13), H(18)] } },
+    { id: 'meera', name: 'Dr Meera Nair', short: 'Dr Meera Nair', role: 'Periodontist · visiting', tone: 'blue', chair: 'Chair 5',
+      days: { 2: [H(14), H(19)], 4: [H(14), H(19)] } },
+    { id: 'sanjay', name: 'Dr Sanjay Kumar', short: 'Dr Sanjay Kumar', role: 'Prosthodontist · visiting', tone: 'green', chair: 'Chair 6',
+      days: { 2: [H(16, 30), H(20)], 5: [H(16, 30), H(20)] } },
   ];
 
   const treatments = [
@@ -71,6 +75,7 @@
     P('P10051', 'Aparna Dhas', '94470 55901', 34, 'Female', { timeline: [] }),
     P('P10052', 'Arjun Krishna', '97440 33190', 28, 'Male', { timeline: [] }),
     P('P10053', 'Vinod Kumar', '98950 44112', 45, 'Male', { timeline: [] }),
+    P('P10054', 'Fathima Rasheed', '96560 21187', 39, 'Female', { timeline: [{ day: -180, t: 'Cleaning', doc: 'priya', paid: 800 }] }),
   ];
 
   // day 0 = today (Tue 1 Dec 2026). time in minutes after midnight.
@@ -94,6 +99,7 @@
     A('P10049', 'rahul', 0, H(12), 'Braces review', 'confirmed', 'next'),
     A('P10048', 'arun', 0, H(12, 30), 'Implant review', 'cancelled', 'call', { cancelledAt: H(10, 20) }),
     A('P10050', 'amritha', 0, H(14), 'Consultation', 'unconfirmed', 'lead'),
+    A('P10054', 'priya', 0, H(10, 30), 'Cleaning', 'checked', 'call'),
     A('P10053', 'priya', 0, H(15), 'Check-up', 'confirmed', 'desk'),
     A('P10046', 'arun', 0, H(15, 30), 'Filling', 'unconfirmed', 'call'),
     // tomorrow – mostly unconfirmed
@@ -117,12 +123,19 @@
     { token: 'T-03', patientId: 'P10047', doctorId: 'amritha', treatment: 'Consultation', kind: 'walkin', urgency: 'routine', status: 'done', arrivedAt: H(9, 10), startedAt: H(9, 20), doneAt: H(9, 38), charges: [], consultPaid: true },
     { token: 'T-04', patientId: 'P10040', doctorId: 'arun', treatment: 'Check-up', kind: 'walkin', urgency: 'routine', status: 'done', arrivedAt: H(8, 40), startedAt: H(9, 5), doneAt: H(9, 20), charges: [], consultPaid: true },
     { token: 'T-08', patientId: 'P10041', doctorId: 'rahul', treatment: 'Aligner check', kind: 'appointment', urgency: 'routine', status: 'billing', arrivedAt: H(9, 55), startedAt: H(10, 2), doneAt: H(10, 24), charges: [{ label: 'Aligner refinement', amount: 1500 }], consultPaid: true },
-    { token: 'T-09', patientId: 'P10039', doctorId: 'arun', treatment: 'Check-up', kind: 'appointment', urgency: 'routine', status: 'in', arrivedAt: H(10, 10), startedAt: H(10, 25), charges: [], consultPaid: true },
-    { token: 'T-10', patientId: 'P10034', doctorId: 'amritha', treatment: 'Filling', kind: 'appointment', urgency: 'routine', status: 'in', arrivedAt: H(9, 28), startedAt: H(9, 55), charges: [], consultPaid: true },
+    { token: 'T-09', patientId: 'P10039', doctorId: 'arun', treatment: 'Check-up', kind: 'appointment', urgency: 'routine', status: 'billing', arrivedAt: H(10, 10), startedAt: H(10, 12), doneAt: H(10, 30), charges: [{ label: 'IOPA X-ray', amount: 200 }], consultPaid: true },
+    { token: 'T-10', patientId: 'P10034', doctorId: 'amritha', treatment: 'Filling', kind: 'appointment', urgency: 'routine', status: 'in', arrivedAt: H(9, 28), startedAt: H(10, 18), charges: [], consultPaid: true },
     { token: 'T-11', patientId: 'P10035', doctorId: 'arun', treatment: 'Pain & swelling', kind: 'appointment', urgency: 'pain', status: 'waiting', arrivedAt: H(9, 58), charges: [], consultPaid: true },
     { token: 'T-12', patientId: 'P10036', doctorId: 'amritha', treatment: 'Root canal review', kind: 'appointment', urgency: 'routine', status: 'waiting', arrivedAt: H(9, 52), charges: [], consultPaid: true },
     { token: 'T-13', patientId: 'P10037', doctorId: 'rahul', treatment: 'Check-up', kind: 'appointment', urgency: 'routine', status: 'waiting', arrivedAt: H(10, 25), charges: [], consultPaid: true },
+    { token: 'T-14', patientId: 'P10046', doctorId: 'amritha', treatment: 'Consultation', kind: 'walkin', urgency: 'routine', status: 'waiting', arrivedAt: H(10, 28), charges: [], consultPaid: true },
+    { token: 'T-15', patientId: 'P10054', doctorId: 'priya', treatment: 'Cleaning', kind: 'appointment', urgency: 'routine', status: 'waiting', arrivedAt: H(10, 20), charges: [], consultPaid: true },
+    { token: 'T-16', patientId: 'P10050', doctorId: 'arun', treatment: 'Consultation', kind: 'walkin', urgency: 'routine', status: 'waiting', arrivedAt: H(10, 31), charges: [], consultPaid: true },
+    { token: 'T-17', patientId: 'P10045', doctorId: 'rahul', treatment: 'Scaling', kind: 'walkin', urgency: 'routine', status: 'waiting', arrivedAt: H(10, 33), charges: [], consultPaid: true },
+    { token: 'T-18', patientId: 'P10052', doctorId: 'amritha', treatment: 'Check-up', kind: 'walkin', urgency: 'routine', status: 'waiting', arrivedAt: H(10, 36), charges: [], consultPaid: true },
   ];
+  // doctors busy with a procedure that isn't a queue token (surgery, ortho work), and doctors who haven't arrived yet
+  const busy = { arun: { until: H(11), what: 'Surgery' }, rahul: { until: H(11, 15), what: 'Braces fitting' } };
 
   const payments = [
     { id: 'R-1176', patientId: 'P10051', type: 'Consultation', method: 'UPI', amount: 300, time: H(8, 53) },
@@ -141,7 +154,7 @@
   const followups = [
     { id: 'F1', patientId: 'P10047', kind: 'care', title: '24-hour care check', note: 'Filling yesterday · ask about sensitivity', doctorId: 'amritha', status: 'due' },
     { id: 'F2', patientId: 'P10040', kind: 'care', title: '24-hour care check', note: 'Extraction yesterday · bleeding or swelling?', doctorId: 'arun', status: 'due' },
-    { id: 'F3', patientId: 'P10035', kind: 'repeat', title: 'Aligner check', note: 'Set 7 · due today', doctorId: 'rahul', status: 'booked' },
+    { id: 'F3', patientId: 'P10035', kind: 'repeat', title: 'Aligner check', note: 'Set 7 · due today', doctorId: 'rahul', status: 'due' },
     { id: 'F4', patientId: 'P10040', kind: 'repeat', title: 'Aligner check', note: 'Set 3 · due today', doctorId: 'rahul', status: 'due' },
     { id: 'F5', patientId: 'P10041', kind: 'repeat', title: 'Aligner check', note: 'Set 10 · due today', doctorId: 'rahul', status: 'due' },
     { id: 'F6', patientId: 'P10049', kind: 'plan', title: 'Braces adjustment', note: 'Every 4 weeks · stage 4 of 20', doctorId: 'rahul', status: 'booked' },
@@ -150,9 +163,9 @@
   ];
 
   const enquiries = [
-    { id: 'E1', name: 'Priya Thomas', phone: '97456 30021', source: 'WhatsApp', time: H(10, 38), status: 'new', topic: 'Teeth whitening',
-      messages: [{ from: 'them', text: 'Hi, do you do teeth whitening? What is the price? I want it before my sister’s wedding on 20 Dec.', time: H(10, 38) }] },
-    { id: 'E2', name: '@faiz_kochi', phone: '', source: 'Instagram', time: H(10, 22), status: 'new', topic: 'Braces cost',
+    { id: 'E1', name: 'Priya Thomas', phone: '97456 30021', source: 'WhatsApp', time: H(10, 15), status: 'new', topic: 'Implant cost',
+      messages: [{ from: 'them', text: 'Hi, how much does a dental implant cost? My father lost a molar. Do you have EMI?', time: H(10, 15) }] },
+    { id: 'E2', name: '@faiz_kochi', phone: '', source: 'Instagram', time: H(9, 50), status: 'new', topic: 'Braces cost',
       messages: [{ from: 'them', text: 'Braces cost for a 14 year old? Do you have EMI?', time: H(10, 22) }] },
     { id: 'E3', name: 'Rohan George', phone: '98460 77123', source: 'Website', time: H(9, 40), status: 'contacted', topic: 'Implant consultation',
       messages: [{ from: 'them', text: 'Need an implant consultation. Evening slots possible?', time: H(9, 40) }, { from: 'us', text: 'Yes, Dr Arun Dev sees implant cases till 5 PM. Shall I book Thursday 4:30?', time: H(9, 52) }] },
@@ -183,14 +196,14 @@
     clinic: { name: 'SmileCore Dental Clinic', today: { y: 2026, m: 11, d: 1 }, consultFee: 300 },
     user: { name: 'Iva Smith', role: 'Receptionist', email: 'iva@smilecore.clinic' },
     now: H(10, 40),
-    doctors, treatments, priceList, patients, appts, queue, payments, followups, enquiries, threads, waitlist,
+    doctors, treatments, priceList, patients, appts, queue, busy, arrived: ['amritha', 'arun', 'rahul'], payments, followups, enquiries, threads, waitlist,
     unavailable: [], // { doctorId, day }
     editRequests: [],
     sentReminders: [],
     notified: [],
     dismissed: [],
     log: [],
-    nextToken: 14, nextPatient: 10054, nextReceipt: 1187, nextAppt: a,
+    nextToken: 19, nextPatient: 10054, nextReceipt: 1187, nextAppt: a,
     settings: { softDelay: 5, hardDelay: 15, managerAlert: 30, askFirst: true, aiRefill: true, aiDrafts: true, aiWait: true, clockRunning: true, speed: 4 },
   };
 })();

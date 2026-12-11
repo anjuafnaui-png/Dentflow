@@ -30,7 +30,8 @@
       n.queue.push({ token, patientId, doctorId, treatment, kind: 'walkin', urgency, priority: !!priority, plannedAt: plannedAt || null, status: 'waiting', arrivedAt: n.now, charges: [], consultPaid: true, receipt: pay(n, patientId, 'Consultation', method, n.clinic.consultFee) });
       return token;
     },
-    callIn(n, token) { const q = n.queue.find((x) => x.token === token); q.status = 'in'; q.startedAt = n.now; q.priority = false; },
+    callIn(n, token) { const q = n.queue.find((x) => x.token === token); q.status = 'in'; q.startedAt = n.now; q.priority = false; if (n.busy) delete n.busy[q.doctorId]; if (n.arrived && !n.arrived.includes(q.doctorId)) n.arrived.push(q.doctorId); },
+    arrived(n, id) { n.arrived = [...(n.arrived || []), id]; },
     markDone(n, token) {
       const q = n.queue.find((x) => x.token === token); q.status = 'billing'; q.doneAt = n.now;
       const p = n.patients.find((x) => x.id === q.patientId); if (p) p.timeline.unshift({ day: 0, t: q.treatment, doc: q.doctorId, paid: n.clinic.consultFee });
@@ -80,6 +81,19 @@
   /* ---------- Flow AI suggestions ---------- */
   function suggestions(s) {
     const out = [];
+    /* the three everyday asks first: a follow-up call, unsigned consent forms, a new enquiry */
+    const fu = s.followups.filter((f) => f.kind !== 'care' && f.status === 'due' && /today/.test(f.note));
+    for (const f of fu.slice(0, 1)) { const p = pat(s, f.patientId);
+      out.push({ id: 'fu-' + f.id, kind: 'followup', label: 'Follow-up', icon: 'phone', tone: 'info', title: p.name, sub: `${f.title} · due today`,
+        body: `${p.name} (${p.phone}) is due for a ${f.title.toLowerCase()} today. ${f.note.split(' · ')[0]}. Call to book a time with ${doc(s, f.doctorId).short}.`,
+        action: 'Call', run: (c) => c((n) => { const x = n.followups.find((y) => y.id === f.id); if (x) x.status = 'called'; }, `Calling ${p.name} · ${p.phone}`, { ai: true }) }); }
+    const cons = s.patients.filter((p) => p.consentPending);
+    if (cons.length) out.push({ id: 'consent-' + cons.length, kind: 'consent', label: 'Consent', icon: 'file', tone: 'info', title: `${cons.length} consent form${cons.length > 1 ? 's' : ''} unsigned`, sub: cons.map((p) => p.name).join(', '),
+      body: `${cons.map((p) => p.name).join(' and ')} ${cons.length > 1 ? 'have' : 'has'} a consent form to sign before treatment. I can send each a WhatsApp link to sign on their phone.`,
+      action: 'Send', run: (c) => c((n) => { n.patients.forEach((p) => { if (p.consentPending) { p.consentPending = false; p.consentSent = true; } }); }, `Consent links sent to ${cons.length} patient${cons.length > 1 ? 's' : ''} on WhatsApp`, { ai: true }) });
+    const lead0 = s.enquiries.filter((e) => e.status === 'new').sort((a, b) => b.time - a.time)[0];
+    if (lead0) out.push({ id: 'lead-' + lead0.id, kind: 'lead', label: 'Enquiry', icon: 'chat', tone: 'info', title: 'New enquiry', sub: `${lead0.topic} · ${Math.max(1, s.now - lead0.time)} min ago`,
+      body: `${lead0.name} asked on ${lead0.source} about ${lead0.topic.toLowerCase()}. I drafted a reply with real free slots.`, action: 'Reply', go: 'enquiries', goId: lead0.id });
     const est = estimates(s);
     for (const dl of delays(s)) {
       if (dl.over < s.settings.hardDelay) continue;
@@ -121,9 +135,6 @@
       title: `Collect ${money(D.balanceOf(q))} from ${pat(s, q.patientId).name.split(' ')[0]}`,
       body: `${doc(s, q.doctorId).short} added ${q.charges.map((c) => c.label.toLowerCase()).join(', ') || 'treatment charges'}. Consultation fee already paid.`,
       action: 'Collect', open: { flow: 'collect', token: q.token } });
-    const leads = s.enquiries.filter((e) => e.status === 'new');
-    for (const e of leads.slice(0, 1)) out.push({ id: 'lead-' + e.id, kind: 'lead', icon: 'inbox', tone: 'info',
-      title: `Reply to ${e.name}`, body: `${e.source} enquiry about ${e.topic.toLowerCase()}. I drafted a reply with real free slots.`, action: 'Review reply', go: 'enquiries', goId: e.id });
     return out.filter((x) => !s.dismissed.includes(x.id));
   }
 
@@ -150,7 +161,7 @@
 
   /* walk-in placement */
   function walkinPlan(s, urgency, doctorId) {
-    const docs = doctorId && doctorId !== 'any' ? [doc(s, doctorId)] : s.doctors.filter((d) => hoursFor(s, d.id, 0) && /General|surgeon/.test(d.role));
+    const docs = doctorId && doctorId !== 'any' ? [doc(s, doctorId)] : s.doctors.filter((d) => hoursFor(s, d.id, 0) && /^(Dentist|Surgeon|General)/.test(d.role));
     const est = estimates(s);
     const options = docs.map((d) => {
       const cur = inChair(s, d.id); const curEnd = cur ? Math.max(s.now, cur.startedAt + avgFor(s, cur.treatment)) : s.now;
@@ -169,6 +180,7 @@
   /* ---------- Flow AI chat (answers come from the clinic data in this app) ---------- */
   function answer(s, q) {
     const t = q.toLowerCase(); const est = estimates(s);
+    if (/what is flow|who are you|what can you|purpose|what do you do|flow ai\??$/.test(t)) return { text: 'I’m **Flow AI**, the front-desk assistant in DentFlow. I watch the queue and the doctors’ schedules, spot delays and free slots, draft WhatsApp messages and answer questions about patients, appointments and payments.\n\nI only **suggest**. Nothing is sent or changed until you approve it.' };
     if (/long|longest|waiting/.test(t)) {
       const w = s.queue.filter((x) => x.status === 'waiting').sort((a, b) => a.arrivedAt - b.arrivedAt)[0];
       if (!w) return { text: 'Nobody is waiting right now.' };
@@ -204,5 +216,33 @@
     return { text: 'I can answer from today’s clinic data: who is waiting longest, which doctor is late, free slots, today’s collection, unconfirmed visits, or any patient by name.' };
   }
 
-  window.DFL = { ops, suggestions, draftReply, bestSlot, walkinPlan, answer, requestStatus };
+  /* everything Flow AI may need to answer questions about today, as plain text for the model */
+  function context(s) {
+    const st = (a) => a.status; const L2 = [];
+    L2.push(`Clinic: ${s.clinic.name}. Today is ${dayLabel(s, 0, true)}. Time now: ${fmt(s.now)}. Consultation fee: ₹${s.clinic.consultFee || 300}.`);
+    L2.push(`Receptionist using the app: ${s.user.name} (${s.user.role}).`);
+    L2.push('DOCTORS TODAY:');
+    for (const d of s.doctors) { const h = D.hoursFor(s, d.id, 0); const ds = D.doctorStatus(s, d); const late = D.lateDocs(s).find((x) => x.doctor.id === d.id); const b = D.busyWith(s, d.id);
+      L2.push(`- ${d.name} (${d.role}, ${d.chair}): ${h ? `${fmt(h[0])}–${fmt(h[1])}` : 'not working today'}. Status: ${late ? `not arrived yet, ${late.late} min late` : b ? `busy (${b.what}) until ${fmt(b.until)}` : `${ds.label}${ds.note ? ', ' + ds.note : ''}`}.`); }
+    const est = estimates(s);
+    L2.push('QUEUE (tokens today):');
+    for (const q of s.queue.filter((x) => x.status !== 'done')) L2.push(`- ${q.token} ${pat(s, q.patientId).name} · ${q.treatment} · ${doc(s, q.doctorId).short} · ${q.status === 'waiting' ? `waiting since ${fmt(q.arrivedAt)} (${s.now - q.arrivedAt} min), estimated in at ${fmt(est[q.token] || s.now)}` : q.status === 'in' ? `in the chair since ${fmt(q.startedAt)}` : q.status}${q.urgency === 'pain' ? ' · in pain, priority' : ''}`);
+    L2.push('APPOINTMENTS TODAY:');
+    for (const a of s.appts.filter((x) => x.day === 0).sort((x, y) => x.time - y.time)) L2.push(`- ${fmt(a.time)} ${pat(s, a.patientId).name} · ${a.treatment} · ${doc(s, a.doctorId).short} · ${st(a)}`);
+    const tom = s.appts.filter((x) => x.day === 1);
+    if (tom.length) { L2.push(`APPOINTMENTS TOMORROW (${dayLabel(s, 1, true)}):`); for (const a of tom.sort((x, y) => x.time - y.time)) L2.push(`- ${fmt(a.time)} ${pat(s, a.patientId).name} · ${a.treatment} · ${doc(s, a.doctorId).short} · ${st(a)}`); }
+    const free = s.doctors.filter((d) => D.hoursFor(s, d.id, 0)).map((d) => `${d.short}: ${freeSlots(s, d.id, 0).filter((t) => t > s.now).slice(0, 6).map(fmt).join(', ') || 'none'}`);
+    L2.push('FREE SLOTS LATER TODAY: ' + free.join(' | '));
+    const bills = D.pendingBills(s); if (bills.length) L2.push('BILLS TO COLLECT: ' + bills.map((q) => `${pat(s, q.patientId).name} ₹${D.balanceOf(q)}`).join(', '));
+    L2.push(`COLLECTED TODAY: ₹${D.collected(s)}`);
+    const fu = s.followups.filter((f) => f.status === 'due'); if (fu.length) L2.push('FOLLOW-UPS DUE: ' + fu.map((f) => `${pat(s, f.patientId).name} (${f.title}, ${f.note})`).join('; '));
+    const en = s.enquiries.filter((e) => e.status === 'new'); if (en.length) L2.push('NEW ENQUIRIES: ' + en.map((e) => `${e.name} via ${e.source} about ${e.topic}: "${(e.messages[0] || {}).text || ''}"`).join('; '));
+    const sug = suggestions(s); if (sug.length) L2.push('PENDING SUGGESTIONS (need the receptionist’s OK): ' + sug.map((x) => x.title).join('; '));
+    L2.push('PRICE LIST: ' + s.priceList.map((x) => `${x.label} ₹${x.amount}`).join(', '));
+    L2.push('PATIENTS (name · age · phone · notes):');
+    for (const p of s.patients) L2.push(`- ${p.name} · ${p.age} ${p.gender} · ${p.phone}${p.plan ? ` · ${p.plan.name} step ${p.plan.step}/${p.plan.of}` : ''}${p.balance ? ` · balance ₹${p.balance}` : ''}${p.consentPending ? ' · consent form unsigned' : ''}${p.allergies && p.allergies !== 'None recorded' ? ' · allergies: ' + p.allergies : ''}${p.timeline[0] ? ` · last: ${p.timeline[0].t}` : ''}`);
+    return L2.join('\n').slice(0, 15500);
+  }
+
+  window.DFL = { ops, context, suggestions, draftReply, bestSlot, walkinPlan, answer, requestStatus };
 })();

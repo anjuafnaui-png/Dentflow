@@ -338,26 +338,54 @@
 
   /* ---------- Flow AI panel: two calm tabs instead of one long scroll ---------- */
   const PROMPTS = ['Who is waiting longest?', 'Which doctor is late?', 'Free slots today', 'Today’s collection', 'Unconfirmed for tomorrow'];
-  function AIPanel() {
+  /* light markdown for Flow AI replies: **bold**, bullet lines, paragraphs */
+  const md = (t) => String(t || '').split(/\n{2,}/).map((para, i) => {
+    const lines = para.split('\n'); const bullets = lines.every((l) => /^\s*([-*•]|\d+\.)\s+/.test(l));
+    const inline = (x) => x.split(/(\*\*[^*]+\*\*)/g).map((y, k) => (/^\*\*/.test(y) ? html`<b key=${k}>${y.slice(2, -2)}</b>` : y));
+    return bullets ? html`<ul key=${i}>${lines.map((l, k) => html`<li key=${k}>${inline(l.replace(/^\s*([-*•]|\d+\.)\s+/, ''))}</li>`)}</ul>` : html`<p key=${i}>${lines.map((l, k) => html`${k > 0 && html`<br />`}${inline(l)}`)}</p>`;
+  });
+  const KIND = { followup: 'Follow-up', consent: 'Consent', lead: 'Enquiry', delay: 'Delay', fill: 'Free slot', remind: 'Reminder', calls: 'Care calls', bill: 'Billing' };
+  const CHIP = (x) => (x.kind === 'followup' ? `Call ${x.title}` : x.kind === 'consent' ? 'Send consent links' : x.kind === 'lead' ? 'Reply to enquiry' : x.action);
+  function AIPanel({ q: firstQ }) {
     const { s, commit, undo } = useStore(); const sh = useShell(); const sugg = L.suggestions(s);
-    const [tab, setTab] = useState(sugg.length ? 'ok' : 'ask'); const [all, setAll] = useState(false);
-    const [chat, setChat] = useState([]); const [q, setQ] = useState(''); const end = useRef();
-    useEffect(() => { if (chat.length && end.current) end.current.scrollIntoView({ block: 'end' }); }, [chat.length]);
-    const ask = (text) => { if (!text.trim()) return; const a = L.answer(s, text); setChat((c) => [...c, { me: true, text }, { me: false, ...a }]); setQ(''); setTab('ask'); };
+    const first = (s.user.name || '').split(' ')[0];
+    const hello = { me: false, text: sugg.length ? `Hi ${first}! **${sugg.length} suggestion${sugg.length > 1 ? 's' : ''}** need your OK.` : `Hi ${first}! Nothing needs your OK right now. Ask me anything about today, a patient, or the clinic.`, chips: true };
+    const [chat, setChat] = useState([hello]); const [q, setQ] = useState(''); const [busy, setBusy] = useState(false); const [tab, setTab] = useState('chat');
+    const box = useRef(); const inp = useRef(); const alive = useRef(true);
+    useEffect(() => () => { alive.current = false; }, []);
+    useEffect(() => { if (box.current) box.current.scrollTo({ top: box.current.scrollHeight, behavior: 'smooth' }); }, [chat.length, busy]);
+    useEffect(() => { if (firstQ) ask(firstQ); else if (inp.current && !sh.mobile) inp.current.focus(); }, []);
+    const ask = (text) => {
+      text = (text || '').trim(); if (!text || busy) return; setQ(''); setTab('chat');
+      const hist = [...chat.filter((m) => !m.chips && !m.sys), { me: true, text }];
+      setChat((c) => [...c, { me: true, text }]); setBusy(true);
+      const messages = hist.slice(-12).map((m) => ({ role: m.me ? 'user' : 'assistant', content: m.text }));
+      D.askFlow(messages, L.context(s)).then((t) => ({ text: t }), () => L.answer(s, text)).then((a) => { if (!alive.current) return; setBusy(false); setChat((c) => [...c, { me: false, ...a }]); });
+    };
     const runAction = (a) => { if (a.run) a.run(commit); else if (a.log) commit(() => {}, a.log, { ai: true }); else if (a.go) { sh.close(); sh.go(a.go, a.goId); } else if (a.open) sh.open(a.open.flow, a.open); };
-    const last = s.log.find((l) => l.ai); const shown = all ? sugg : sugg.slice(0, 3);
-    const askbar = html`<form className="askbar" onSubmit=${(e) => { e.preventDefault(); ask(q); }}><${Icon} name="sparkles" size=${18} className="ai-ic" /><input id="ai-q" value=${q} onInput=${(e) => setQ(e.target.value)} placeholder="Ask about patients, slots or payments…" /><${Btn} type="submit" v="primary" size="sm" icon="send">Ask</${Btn}></form>`;
-    return html`<${Panel} title="Flow AI" sub=${sugg.length ? `${sugg.length} suggestion${sugg.length > 1 ? 's' : ''} ready. Nothing happens until you approve.` : 'All caught up. Ask me anything about today.'} footer=${tab === 'ask' ? askbar : null}>
-      <${Seg} items=${[{ value: 'ok', label: `Needs your OK${sugg.length ? ' · ' + sugg.length : ''}` }, { value: 'ask', label: 'Ask Flow AI' }]} value=${tab} onChange=${setTab} className="seg-fill" />
-      ${tab === 'ok' ? html`<div className="ai-list">${shown.map((x) => html`<${Suggestion} key=${x.id} x=${x} />`)}
-          ${!sugg.length && html`<${D.Empty} title="All caught up" icon="checkcircle">New suggestions appear here as the day moves.<//>`}
-          ${sugg.length > 3 && html`<button type="button" className="ai-more" onClick=${() => setAll(!all)}>${all ? 'Show fewer' : `Show ${sugg.length - 3} more`}</button>`}</div>`
-        : html`<div className="ai-chat">${!chat.length && html`<div className="ai-hello"><span className="ai-orb"><${Icon} name="sparkles" size=${24} /></span><b>What do you need?</b><small>Ask about waits, free slots, doctors or payments.</small></div>
-            <div className="ai-prompts">${PROMPTS.map((x) => html`<button type="button" key=${x} className="ai-prompt" onClick=${() => ask(x)}><span className="grow left">${x}</span><${Icon} name="arrowright" size=${16} /></button>`)}</div>`}
-          ${chat.map((m, i) => m.me ? html`<div key=${i} className="bubble me">${m.text}</div>` : html`<div key=${i} className="bubble"><p>${m.text}</p>${m.actions && m.actions.length > 0 && html`<div className="row wrap gap-sm">${m.actions.map((a) => html`<${Btn} key=${a.label} size="sm" v="soft" onClick=${() => runAction(a)}>${a.label}</${Btn}>`)}</div>`}</div>`)}
-          <div ref=${end}></div></div>`}
-      ${last && html`<div className="ai-last"><${Icon} name="checkcircle" size=${16} /><small className="grow">Last approved: ${last.text}</small>${s.log[0] && s.log[0].id === last.id && html`<button type="button" onClick=${undo}>Undo</button>`}</div>`}
-    </${Panel}>`;
+    const approve = (x) => { setChat((c) => [...c, { me: true, text: CHIP(x) }, { me: false, sys: true, text: x.go ? `Opening **${KIND[x.kind] || 'it'}**…` : `Done: **${x.title}**. ${x.kind === 'consent' ? 'Each patient gets a WhatsApp link to sign.' : x.kind === 'followup' ? 'I marked the call as made.' : ''}` }]); setTimeout(() => runAction(x), x.go ? 350 : 0); };
+    const review = (x) => { if (x.open) sh.open(x.open.flow, x.open); else if (x.go) { sh.close(); sh.go(x.go, x.goId); } else setChat((c) => [...c, { me: false, sys: true, text: x.body }]); };
+    const skip = (x) => commit((n) => n.dismissed.push(x.id), null);
+    const last = s.log.find((l) => l.ai);
+    const chatPane = html`<section className="fx-chat"><h3>Chat with Flow</h3>
+      <div className="fx-msgs" ref=${box} aria-live="polite">${chat.map((m, i) => m.me ? html`<div key=${i} className="fx-b me">${m.text}</div>`
+        : html`<div key=${i} className="fx-row"><span className="fa-orb fx-av"></span><div className="grow left"><div className="fx-b">${md(m.text)}</div>
+          ${m.chips && sugg.length > 0 && html`<div className="fx-chips">${sugg.slice(0, 3).map((x) => html`<button type="button" key=${x.id} onClick=${() => approve(x)}>${CHIP(x)}</button>`)}</div>`}
+          ${m.chips && html`<div className="fx-chips fx-chips-q">${['What is Flow AI?', 'Who is waiting longest?', 'Free slots today'].map((x) => html`<button type="button" key=${x} onClick=${() => ask(x)}>${x}</button>`)}</div>`}
+          ${m.actions && m.actions.length > 0 && html`<div className="fx-chips">${m.actions.map((a) => html`<button type="button" key=${a.label} onClick=${() => runAction(a)}>${a.label}</button>`)}</div>`}</div></div>`)}
+        ${busy && html`<div className="fx-row"><span className="fa-orb fx-av"></span><div className="fx-b fx-typing"><i></i><i></i><i></i></div></div>`}</div>
+      <form className="fx-ask" onSubmit=${(e) => { e.preventDefault(); ask(q); }}><span className="fa-orb sm"></span><input ref=${inp} value=${q} onInput=${(e) => setQ(e.target.value)} placeholder="Ask Flow anything…" aria-label="Ask Flow AI" /><button type="submit" className="fx-send" disabled=${!q.trim() || busy} aria-label="Send"><${Icon} name="send" size=${18} /></button></form></section>`;
+    const okPane = html`<section className="fx-ok"><div className="row"><h3 className="grow">Needs your OK</h3>${sugg.length > 0 && html`<span className="fx-count">${sugg.length}</span>`}</div>
+      <div className="fx-list">${sugg.map((x) => html`<article key=${x.id} className="fx-card"><div className="row gap-sm" style=${{ alignItems: 'flex-start' }}><span className="fx-ic"><${Icon} name=${x.icon || 'sparkles'} size=${22} /></span><div className="grow left"><small className="fx-kind">${KIND[x.kind] || 'Suggestion'}</small><b>${x.title}</b><span className="fx-sub">${x.sub || x.body.replace(/<[^>]+>/g, '')}</span></div></div>
+          <div className="fx-acts"><button type="button" className="fx-go" onClick=${() => approve(x)}>${(x.action || 'Open').replace(/ \d+$/, '')}</button><button type="button" className="fx-rev" onClick=${() => review(x)}>Review</button><button type="button" className="fx-skip" onClick=${() => skip(x)}>Skip</button></div></article>`)}
+        ${!sugg.length && html`<div className="fx-empty"><${Icon} name="checkcircle" size=${26} /><b>All caught up</b><small>New suggestions appear here as the day moves.</small></div>`}</div>
+      ${last && html`<div className="fx-last"><${Icon} name="checkcircle" size=${16} /><small className="grow">Last approved: ${last.text}</small>${s.log[0] && s.log[0].id === last.id && html`<button type="button" onClick=${undo}>Undo</button>`}</div>`}</section>`;
+    useEffect(() => { const k = (e) => { if (e.key === 'Escape') sh.close(); }; window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k); }, []);
+    return html`<div className="fx-back" onMouseDown=${(e) => e.target === e.currentTarget && sh.close()}><div className="fx" role="dialog" aria-modal="true" aria-label="Flow AI">
+      <header className="fx-head"><span className="fa-orb fx-orb"></span><div className="grow left"><b>Flow AI</b><small><i></i>Pending works · ${sugg.length}</small></div>
+        <button type="button" className="fx-x" onClick=${sh.close} aria-label="Minimize Flow AI" title="Minimize"><${Icon} name="shrink" size=${19} /></button></header>
+      ${sh.mobile && html`<div className="fx-tabs"><button type="button" className=${cx(tab === 'chat' && 'on')} onClick=${() => setTab('chat')}>Chat</button><button type="button" className=${cx(tab === 'ok' && 'on')} onClick=${() => setTab('ok')}>Needs your OK${sugg.length ? ' · ' + sugg.length : ''}</button></div>`}
+      <div className="fx-body">${(!sh.mobile || tab === 'chat') && chatPane}${(!sh.mobile || tab === 'ok') && okPane}</div></div></div>`;
   }
 
   function Suggestion({ x }) {

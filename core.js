@@ -44,12 +44,16 @@
     for (const d of s.doctors) {
       const cur = inChair(s, d.id);
       let cursor = cur ? Math.max(s.now, cur.startedAt + avgFor(s, cur.treatment)) : s.now;
+      const bz = (s.busy || {})[d.id]; if (bz && bz.until > cursor) cursor = bz.until;
       for (const q of waitingFor(s, d.id)) { est[q.token] = cursor; cursor += avgFor(s, q.treatment); }
     }
     return est;
   };
   const delays = (s) => s.doctors.map((d) => { const q = inChair(s, d.id); const o = overBy(s, q); return { doctor: d, item: q, over: o, affected: waitingFor(s, d.id) }; })
     .filter((x) => x.item && x.over >= s.settings.softDelay);
+  /* doctors whose shift has started but who haven't arrived yet */
+  const lateDocs = (s) => s.doctors.map((d) => { const h = hoursFor(s, d.id, 0); return h && s.now >= h[0] && s.now < h[1] && !(s.arrived || []).includes(d.id) ? { doctor: d, late: s.now - h[0], from: h[0] } : null; }).filter(Boolean);
+  const busyWith = (s, id) => { const b = (s.busy || {})[id]; return b && b.until > s.now ? b : null; };
   const doctorStatus = (s, d) => {
     const h = hoursFor(s, d.id, 0);
     if (!h) return { label: s.unavailable.some((u) => u.doctorId === d.id && u.day === 0) ? 'Unavailable' : 'Not in today', tone: 'neutral', note: 'Not scheduled today' };
@@ -65,7 +69,7 @@
   const pendingBills = (s) => s.queue.filter((q) => q.status === 'billing');
 
   /* ---------- store ---------- */
-  const KEY = 'dentflow-demo-v1';
+  const KEY = 'dentflow-demo-v2';
   const load = () => { try { const raw = localStorage.getItem(KEY); if (raw) { const v = JSON.parse(raw); if (v && v.version === 1) return v.state; } } catch (e) {} return null; };
   const save = (st) => { try { localStorage.setItem(KEY, JSON.stringify({ version: 1, state: st })); } catch (e) {} };
   const fresh = () => JSON.parse(JSON.stringify(window.DF_SEED));
@@ -106,6 +110,11 @@
 
   /* ---------- icons (rounded line, 1.5 stroke) ---------- */
   const I = {
+    file: '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/>',
+    expand: '<path d="M14 4h6v6M10 20H4v-6M20 4l-7 7M4 20l7-7"/>', shrink: '<path d="M4 14h6v6M20 10h-6V4M14 10l7-7M3 21l7-7"/>',
+    chevrondown: '<path d="m6 9 6 6 6-6"/>', shield: '<path d="M12 3 4 6v6c0 4.5 3.4 8.3 8 9 4.6-.7 8-4.5 8-9V6z"/><path d="m9 12 2 2 4-4"/>',
+    mail: '<rect x="3" y="5" width="18" height="14" rx="3"/><path d="m4 7 8 6 8-6"/>', help: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.7M12 17h.01"/>',
+    play: '<circle cx="12" cy="12" r="9"/><path d="m10 8.5 5 3.5-5 3.5z"/>', clip: '<path d="m21 11-8.6 8.6a5.5 5.5 0 0 1-7.8-7.8l9.2-9.2a3.7 3.7 0 0 1 5.2 5.2l-9.2 9.2a1.8 1.8 0 0 1-2.6-2.6l8.5-8.5"/>',
     search: '<circle cx="11.5" cy="11.5" r="8"/><path d="m17.5 17.5 3.5 3.5"/>',
     users: '<circle cx="9" cy="7.5" r="3.5"/><path d="M15 11a3 3 0 1 0 0-6"/><path d="M3 19.5c0-2.8 2.7-5 6-5s6 2.2 6 5"/><path d="M17 14.6c2.3.4 4 2.2 4 4.4"/>',
     home: '<path d="M3.5 10.5 12 4l8.5 6.5V19a2 2 0 0 1-2 2h-3.5v-5.5h-6V21H5.5a2 2 0 0 1-2-2v-8.5Z"/>',
@@ -180,12 +189,23 @@
   function Chip({ tone = 'neutral', dot, children, className, onClick }) {
     return html`<span className=${cx('chip', 'chip-' + tone, onClick && 'chip-click', className)} onClick=${onClick}>${dot && html`<i className="chip-dot"></i>`}${children}</span>`;
   }
-  const PHOTOS = { 'Dr Amritha KV': 'dr-amritha', 'Dr Arun Dev': 'dr-arun', 'Dr Rahul John': 'dr-rahul', 'Dr Priya Mohan': 'dr-priya', 'Iva Smith': 'iva', 'Anjali Menon': 'pt-anjali', 'Surya Reka': 'pt-surya', 'Anil Kumar': 'pt-anil' };
+  const PHOTOS = { 'Dr Amritha KV': 'dr-amritha', 'Dr Arun Dev': 'dr-arun', 'Dr Rahul John': 'dr-rahul', 'Dr Priya Mohan': 'dr-priya', 'Anjali Menon': 'pt-anjali', 'Surya Reka': 'pt-surya', 'Anil Kumar': 'pt-anil' };
   function Avatar({ name, size = 40, tone, photo }) {
     const ph = photo || (PHOTOS[name] && 'img/' + PHOTOS[name] + '.jpg');
     if (ph) return html`<img className="avatar avatar-img" src=${ph} alt="" style=${{ width: size, height: size }} />`;
     const t = tone || toneOf(name || '?');
     return html`<span className=${'avatar av-' + t} style=${{ width: size, height: size, fontSize: Math.round(size * 0.36) }}>${initials(name || '?')}</span>`;
+  }
+  /* Flow AI: asks the server function (/api/flow). Throws if it can't be reached, so callers can fall back. */
+  async function askFlow(messages, context) {
+    if (location.protocol === 'file:') throw new Error('offline');
+    const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 25000);
+    try {
+      const r = await fetch('/api/flow', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ messages, context }), signal: ctl.signal });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok || !j.text) throw new Error(j.error || 'Flow AI is unavailable');
+      return j.text;
+    } finally { clearTimeout(t); }
   }
   function Logo({ size = 28 }) {
     return html`<span className="df-logo" style=${{ fontSize: size }}>dentflo<svg width=${size * 0.98} height=${size * 0.72} viewBox="0 0 26 19" aria-hidden="true"><defs><linearGradient id="dflw" x1="0" y1="0" x2="1" y2=".3"><stop offset="0" stopColor="#D6F56A" /><stop offset=".45" stopColor="#9BDB4A" /><stop offset="1" stopColor="#25A045" /></linearGradient></defs><path d="M3.2 3v7.6c0 3.4 2.2 5.4 5 5.4s4.8-2 4.8-5.4V8.2M13 10.6c0 3.4 2 5.4 4.8 5.4s5-2 5-5.4V3" fill="none" stroke="url(#dflw)" strokeWidth="4.4" strokeLinecap="round" strokeLinejoin="round" /></svg></span>`;
@@ -223,6 +243,6 @@
 
   window.DF = { html, React, useState, useEffect, useMemo, useRef, useContext, createContext, useCallback,
     fmt, fmtShort, money, initials, toneOf, dayDate, dayLabel, relDay, uid, pat, doc, avgFor, hoursFor, apptsOn, liveAppts, freeSlots,
-    waitingFor, inChair, overBy, estimates, delays, doctorStatus, receiptsToday, collected, balanceOf, pendingBills, URG,
-    StoreProvider, useStore, Shell, useShell, Icon, Logo, Btn, IconBtn, Chip, Avatar, Token, Seg, Field, Toggle, Card, Empty, AIBadge, Progress, StatusChip, STATUS, cx };
+    waitingFor, inChair, overBy, estimates, delays, lateDocs, busyWith, doctorStatus, receiptsToday, collected, balanceOf, pendingBills, URG,
+    StoreProvider, useStore, Shell, useShell, Icon, Logo, askFlow, Btn, IconBtn, Chip, Avatar, Token, Seg, Field, Toggle, Card, Empty, AIBadge, Progress, StatusChip, STATUS, cx };
 })();

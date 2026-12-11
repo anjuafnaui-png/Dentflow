@@ -70,76 +70,142 @@
   /* ================= Overview (green final design) ================= */
   const runSug = (x, commit, sh) => { if (x.run) x.run(commit); else if (x.go) sh.go(x.go, x.goId); else if (x.open) sh.open(x.open.flow, x.open); };
   const pad2 = (n) => String(n).padStart(2, '0');
+  /* small stable pseudo-random numbers for past periods (demo history) */
+  const seeded = (k) => { let h = 2166136261; for (const c of k) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); } return ((h >>> 0) % 1000) / 1000; };
+  const hr12 = (h) => `${h > 12 ? h - 12 : h} ${h >= 12 ? 'PM' : 'AM'}`;
+  /* KPI chart data for Day / Week / Month and the picked period (0 = current, 1 = previous …) */
+  function chartData(s, range, back) {
+    const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    const t0 = D.dayDate(s, 0);
+    if (range === 'Day') {
+      const hrs = [9, 10, 11, 12, 13, 14, 15, 16, 17]; const d = D.dayDate(s, -back);
+      let per, total, conf;
+      if (!back) {
+        const today = s.appts.filter((a) => a.day === 0 && a.status !== 'cancelled' && a.status !== 'moved');
+        per = hrs.map((h) => today.filter((a) => Math.floor(a.time / 60) === h).length + s.queue.filter((q) => q.kind === 'walkin' && Math.floor(q.arrivedAt / 60) === h).length);
+        total = today.length + s.queue.filter((q) => q.kind === 'walkin').length; conf = total - today.filter((a) => a.status === 'unconfirmed').length;
+      } else {
+        per = hrs.map((h, i) => (d.getDay() === 0 ? 0 : Math.round(4 + seeded(`d${back}h${i}`) * 12 - (h === 13 ? 6 : 0))));
+        total = per.reduce((x, y) => x + y, 0); conf = Math.round(total * (0.82 + seeded('c' + back) * 0.12));
+      }
+      const cur = back ? per.indexOf(Math.max(...per)) : hrs.indexOf(Math.min(17, Math.max(9, Math.floor(s.now / 60))));
+      return { bars: per.map((v, i) => ({ v, label: hr12(hrs[i]) })), cur, total, conf, unit: 'hr', label: `${MON[d.getMonth()]} ${d.getDate()}`,
+        opts: [0, 1, 2, 3, 4, 5, 6].map((i) => { const x = D.dayDate(s, -i); return [i, i === 0 ? `Today · ${MON[x.getMonth()]} ${x.getDate()}` : `${['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][x.getDay()]} · ${MON[x.getMonth()]} ${x.getDate()}`]; }) };
+    }
+    if (range === 'Week') {
+      const dow = (t0.getDay() + 6) % 7; const names = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+      const bars = names.map((n, i) => { const off = i - dow - back * 7;
+        if (off === 0) { const today = s.appts.filter((a) => a.day === 0 && a.status !== 'cancelled' && a.status !== 'moved'); return { v: today.length + s.queue.filter((q) => q.kind === 'walkin').length, label: n }; }
+        if (off > 0) return { v: s.appts.filter((a) => a.day === off && a.status !== 'cancelled').length, label: n };
+        return { v: n === 'Sun' ? 0 : Math.round(18 + seeded(`w${back}${i}`) * 16), label: n }; });
+      const total = bars.reduce((x, b) => x + b.v, 0); const mon = D.dayDate(s, -dow - back * 7);
+      return { bars, cur: back ? -1 : dow, total, conf: Math.round(total * 0.84), unit: 'day', label: back ? `${MON[mon.getMonth()]} ${mon.getDate()}` : 'This week',
+        opts: [0, 1, 2, 3].map((i) => { const m = D.dayDate(s, -dow - i * 7); return [i, i === 0 ? 'This week' : i === 1 ? 'Last week' : `Week of ${MON[m.getMonth()]} ${m.getDate()}`]; }) };
+    }
+    const mDate = new Date(t0.getFullYear(), t0.getMonth() - back, 1); const days = new Date(mDate.getFullYear(), mDate.getMonth() + 1, 0).getDate();
+    const weeks = Math.ceil(days / 7);
+    const bars = Array.from({ length: weeks }, (_, i) => { const startDay = i * 7 + 1; const isNow = !back && t0.getDate() >= startDay && t0.getDate() < startDay + 7;
+      const future = !back && startDay > t0.getDate();
+      return { v: future ? Math.round(30 + seeded(`mf${i}`) * 20) : isNow ? Math.round(60 + seeded('mn') * 30) : Math.round(120 + seeded(`m${back}${i}`) * 50), label: `${startDay}–${Math.min(days, startDay + 6)}` }; });
+    const total = bars.reduce((x, b) => x + b.v, 0);
+    return { bars, cur: back ? -1 : Math.floor((t0.getDate() - 1) / 7), total, conf: Math.round(total * 0.86), unit: 'wk', label: `${MON[mDate.getMonth()]} ${mDate.getFullYear()}`,
+      opts: [0, 1, 2, 3, 4, 5].map((i) => { const m = new Date(t0.getFullYear(), t0.getMonth() - i, 1); return [i, `${['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'][m.getMonth()]} ${m.getFullYear()}`]; }) };
+  }
+  function KpiChart() {
+    const { s } = useStore(); const [range, setRange] = useState('Day'); const [back, setBack] = useState(0);
+    const c = chartData(s, range, back); const mx = Math.max(1, ...c.bars.map((b) => b.v)); const avg = c.bars.reduce((x, b) => x + b.v, 0) / Math.max(1, c.bars.filter((b) => b.v).length);
+    const pick = (r) => { setRange(r); setBack(0); };
+    return html`<section className="k2 k2-chart" data-tour="kpis">
+      <div className="row k2c-top"><div className="k2-seg" role="tablist" aria-label="Period">${['Day', 'Week', 'Month'].map((r) => html`<button type="button" role="tab" key=${r} aria-selected=${range === r} className=${cx(range === r && 'on')} onClick=${() => pick(r)}>${r}</button>`)}</div><span className="grow"></span>
+        <label className="k2-date"><span>${c.label}</span><${Icon} name="chevrondown" size=${15} /><select value=${back} onChange=${(e) => setBack(+e.target.value)} aria-label="Pick a period">${c.opts.map(([v, l]) => html`<option key=${v} value=${v}>${l}</option>`)}</select></label></div>
+      <div className="k2c-plot"><div className="k2-bars" key=${range + back}>
+        <span className="k2-avg" style=${{ bottom: (24 + (avg / mx) * 58) + '%' }}><em>Avg ${Math.round(avg)} / ${c.unit}</em></span>
+        ${c.bars.map((b, i) => html`<i key=${i} className=${cx(i === c.cur && 'on')} style=${{ height: (b.v ? 24 + (b.v / mx) * 58 : 10) + '%', animationDelay: i * 30 + 'ms' }}><span className="k2-tip">${b.label} · ${b.v}</span></i>`)}</div></div>
+      <div className="k2-stats"><div><b>${c.total}</b><small>Appointments</small></div><div><b>${c.conf}</b><small>Confirmed</small></div><div><b>${Math.max(0, c.total - c.conf)}</b><small>Unconfirmed</small></div></div></section>`;
+  }
+  function FlowAsk({ big }) {
+    const sh = useShell(); const [q, setQ] = useState('');
+    return html`<form className="fa-ask" onSubmit=${(e) => { e.preventDefault(); sh.open('ai', { q: q.trim() }); setQ(''); }}><span className="fa-orb sm"></span><input value=${q} onInput=${(e) => setQ(e.target.value)} placeholder="Ask Flow anything…" aria-label="Ask Flow AI" /><button type="submit" className="fa-send" aria-label="Send"><${Icon} name="send" size=${17} /></button></form>`;
+  }
   function Overview() {
-    const { s, commit } = useStore(); const sh = useShell();
-    const [range, setRange] = useState('Day');
+    const { s, commit, toast } = useStore(); const sh = useShell();
+    const [faRef, faH] = useBoxHeight(); const faN = faH ? Math.max(1, Math.min(4, Math.floor((faH + 7) / 57))) : 3;
     const waiting = s.queue.filter((q) => q.status === 'waiting'); const inChair = s.queue.filter((q) => q.status === 'in');
     const avgWait = waiting.length ? Math.round(waiting.reduce((a, q) => a + (s.now - q.arrivedAt), 0) / waiting.length) : 0;
-    const today = s.appts.filter((a) => a.day === 0 && a.status !== 'cancelled' && a.status !== 'moved');
-    const total = today.length + s.queue.filter((q) => q.kind === 'walkin').length;
-    const unconfToday = today.filter((a) => a.status === 'unconfirmed').length; const confirmed = Math.max(0, total - unconfToday);
-    const unconf = s.appts.filter((a) => a.day <= 1 && a.status === 'unconfirmed' && !s.sentReminders.includes(a.id));
-    const chairs = s.settings.chairs || 6;
-    const hrs = [9, 10, 11, 12, 13, 14, 15, 16, 17]; const per = hrs.map((h) => today.filter((a) => Math.floor(a.time / 60) === h).length + s.queue.filter((q) => q.kind === 'walkin' && Math.floor(q.arrivedAt / 60) === h).length);
-    const mx = Math.max(1, ...per); const avg = per.reduce((a, b) => a + b, 0) / hrs.length; const curH = hrs.indexOf(Math.floor(s.now / 60));
+    const busyN = s.doctors.filter((d) => D.busyWith(s, d.id) && !D.inChair(s, d.id)).length;
+    const chairs = s.settings.chairs || 6; const used = Math.min(chairs, inChair.length + busyN);
+    const unconf = s.appts.filter((a) => a.day <= 1 && a.day >= 0 && a.status === 'unconfirmed' && !s.sentReminders.includes(a.id));
     const sug = L.suggestions(s);
+    const late = D.lateDocs(s); const lateOf = (id) => late.find((x) => x.doctor.id === id);
     const onDuty = s.doctors.filter((d) => { const h = hoursFor(s, d.id, 0); return h && s.now >= h[0] && s.now < h[1]; });
     const later = s.doctors.filter((d) => { const h = hoursFor(s, d.id, 0); return h && s.now < h[0]; });
-    const dl = D.delays(s)[0];
-    const rowsDocs = s.doctors.filter((d) => hoursFor(s, d.id, 0));
-    const upcoming = (d) => s.appts.filter((a) => a.day === 0 && a.doctorId === d.id && a.time >= s.now - 15 && !['cancelled', 'moved', 'checked'].includes(a.status) && !s.queue.some((q) => q.apptId === a.id)).sort((x, y) => x.time - y.time);
+    const dl = D.delays(s)[0]; const lateNote = late[0] ? `${late[0].doctor.short} running ${late[0].late} min late` : dl ? `${dl.doctor.short} running ${dl.over} min late` : '';
+    const est = D.estimates(s);
+    const firsts = onDuty.filter((d) => !lateOf(d.id)).map((d) => D.waitingFor(s, d.id)[0]).filter(Boolean);
+    const nextTok = firsts.sort((x, y) => (URGW[y.urgency] || 0) - (URGW[x.urgency] || 0) || (est[x.token] || 0) - (est[y.token] || 0))[0];
+    const apptTime = (q) => { const a = q.apptId ? s.appts.find((x) => x.id === q.apptId) : s.appts.find((x) => x.day === 0 && x.patientId === q.patientId && x.doctorId === q.doctorId); return a ? a.time : q.arrivedAt; };
     const tok = (t) => (t || '').replace('T-', '');
     const nowCell = (d) => {
-      const h = hoursFor(s, d.id, 0); const q = D.inChair(s, d.id);
-      if (s.now < h[0]) return html`<div className="lv-now lv-off"><span className="lv-st"><i></i>Not in yet</span><div className="row gap-sm"><span className="lv-ico"><${Icon} name="clock" size=${18} /></span><div className="left"><b>Joins at ${fmt(h[0])}</b><small>${later.length > 1 ? 'Later today' : 'Afternoon shift'}</small></div></div></div>`;
-      if (!q) return html`<div className="lv-now"><span className="lv-st lv-ok"><i></i>Free now</span><div className="row gap-sm"><span className="lv-ico"><${Icon} name="stethoscope" size=${18} /></span><div className="left"><b>Ready for next</b><small>${D.waitingFor(s, d.id).length ? 'Call in the next patient' : 'Nobody waiting'}</small></div></div></div>`;
-      const o = D.overBy(s, q); const late = o >= s.settings.softDelay; const a = q.apptId && s.appts.find((x) => x.id === q.apptId);
-      return html`<div className=${cx('lv-now', late && 'lv-late')}><span className="lv-st"><i></i>${late ? `Running ${o} min over` : 'In treatment'}<em>· ${fmt(q.startedAt || (a && a.time) || s.now)}</em></span>
-        <div className="row gap-sm"><span className="lv-tok">${tok(q.token)}</span><div className="grow left"><b>${pat(s, q.patientId).name}</b><small>${q.treatment}</small></div><button type="button" className="lv-btn lv-btn-g" onClick=${() => commit((n) => ops.markDone(n, q.token), `${pat(s, q.patientId).name}'s treatment done · moved to billing`)}>Mark done</button></div></div>`;
+      const lt = lateOf(d.id); const q = D.inChair(s, d.id); const b = D.busyWith(s, d.id);
+      if (lt) return html`<div className="lv-now lv-late"><div className="row"><span className="lv-st grow"><i></i>Not in yet</span><button type="button" className="lv-mini" onClick=${() => commit((n) => ops.arrived(n, d.id), `${d.short} has arrived`)}><${Icon} name="check" size=${13} />Mark arrived</button></div><div className="row gap-sm"><span className="lv-ico"><${Icon} name="clock" size=${19} /></span><div className="left"><b>Late ${lt.late}m</b><small>Doctor running late</small></div></div></div>`;
+      if (q) { const o = D.overBy(s, q); const over = o >= s.settings.softDelay;
+        return html`<div className=${cx('lv-now', over && 'lv-late')}><span className="lv-st"><i></i>${over ? `Running ${o} min over` : 'In treatment'}<em>· ${fmt(apptTime(q))}</em></span>
+        <div className="row gap-sm"><span className="lv-tok">${tok(q.token)}</span><div className="grow left"><b>${pat(s, q.patientId).name}</b><small>${q.treatment}</small></div><button type="button" className="lv-btn lv-btn-g" onClick=${() => commit((n) => ops.markDone(n, q.token), `${pat(s, q.patientId).name}'s treatment done · moved to billing`)}><${Icon} name="check" size=${15} />Mark done</button></div></div>`; }
+      if (b) return html`<div className="lv-now"><span className="lv-st"><i></i>In treatment</span><div className="row gap-sm"><span className="lv-ico"><${Icon} name="stethoscope" size=${19} /></span><div className="left"><b>Busy</b><small>Free at ${fmt(b.until).toLowerCase()}</small></div></div></div>`;
+      return html`<div className="lv-now lv-free"><span className="lv-st"><i></i>Free now</span><div className="row gap-sm"><span className="lv-ico"><${Icon} name="stethoscope" size=${19} /></span><div className="left"><b>Ready for next</b><small>${D.waitingFor(s, d.id).length ? 'Call in the next patient' : 'Nobody waiting'}</small></div></div></div>`;
     };
+    const callIn = (d, q) => { const c = D.inChair(s, d.id);
+      if (c) return toast(`${d.short} is with ${pat(s, c.patientId).name.split(' ')[0]}. Mark that done first.`);
+      commit((n) => ops.callIn(n, q.token), `Token ${tok(q.token)} ${pat(s, q.patientId).name} called in to ${d.short}`); };
     const nextCell = (d) => {
-      const w = D.waitingFor(s, d.id); const busy = D.inChair(s, d.id); const late = dl && dl.doctor.id === d.id; const ap = upcoming(d);
-      const items = [];
-      w.slice(0, ap.length ? 1 : 2).forEach((q, i) => { const a = q.apptId && s.appts.find((x) => x.id === q.apptId); const first = i === 0 && !busy;
-        items.push(html`<div key=${q.token} className=${cx('lv-next', first && 'lv-first', late && 'lv-delay')}><div className="row"><span className="lv-h">Token ${tok(q.token)} <em>· ${fmt(a ? a.time : q.arrivedAt)}</em></span><span className="grow"></span><span className=${cx('lv-chip', first ? 'c-g' : late ? 'c-a' : 'c-a')}>${first ? 'Next patient' : late ? `Delayed ${dl.over}m` : 'Waiting'}</span></div>
-          <div className="row gap-sm"><span className="lv-tok">${tok(q.token)}</span><div className="grow left"><b>${pat(s, q.patientId).name}</b><small>${q.treatment}</small></div><button type="button" className=${cx('lv-btn', first && 'lv-btn-g')} disabled=${!!busy} title=${busy ? d.short + ' is with a patient' : ''} onClick=${() => commit((n) => ops.callIn(n, q.token), `${q.token} ${pat(s, q.patientId).name} called in to ${d.short}`)}>Call in</button></div></div>`); });
-      if (ap[0] && items.length < 2) { const a = ap[0];
-        items.push(html`<div key=${a.id} className="lv-then"><div className="row"><span className="lv-h">Then <em>· ${fmt(a.time)}</em></span><span className="grow"></span><span className=${cx('lv-chip', a.status === 'unconfirmed' ? 'c-n' : 'c-g')}>${a.status === 'unconfirmed' ? 'Unconfirmed' : 'Confirmed'}</span></div>
-          <div className="row gap-sm"><b className="grow lv-then-n">${pat(s, a.patientId).name} <span>· ${a.treatment}</span></b>${a.status === 'unconfirmed' ? html`<button type="button" className="lv-btn lv-wa" onClick=${() => commit((n) => ops.remind(n, [a.id]), `WhatsApp reminder sent to ${pat(s, a.patientId).name}`)}><${Icon} name="whatsapp" size=${16} />WhatsApp</button>` : html`<button type="button" className="lv-btn" onClick=${() => sh.open('checkin', { apptId: a.id })}>Check in</button>`}</div></div>`); }
-      if (!items.length) items.push(html`<div key="none" className="lv-next lv-empty"><small>No one waiting</small></div>`);
-      return html`<div className="lv-stack">${items}</div>`;
+      const w = D.waitingFor(s, d.id)[0]; const lt = lateOf(d.id);
+      const ap = thenOf(d);
+      const then = ap && html`<div className="lv-then"><div className="row"><span className="lv-h">Then <em>· ${fmt(ap.time)}</em></span><span className="grow"></span><span className=${cx('lv-chip', ap.status === 'unconfirmed' ? 'c-n' : 'c-g')}>${ap.status === 'unconfirmed' ? 'Unconfirmed' : 'Confirmed'}</span></div>
+          <div className="row gap-sm"><b className="grow lv-then-n">${pat(s, ap.patientId).name} <span>· ${ap.treatment}</span></b>${ap.status === 'unconfirmed' ? html`<button type="button" className="lv-btn lv-wa" onClick=${() => commit((n) => ops.remind(n, [ap.id]), `WhatsApp reminder sent to ${pat(s, ap.patientId).name}`)}><${Icon} name="whatsapp" size=${16} />WhatsApp</button>` : html`<button type="button" className="lv-btn" onClick=${() => sh.open('checkin', { apptId: ap.id })}><${Icon} name="check" size=${15} />Check in</button>`}</div></div>`;
+      if (!w) return html`<div className="lv-next lv-empty">${then || html`<small>No one waiting</small>`}</div>`;
+      const first = nextTok && nextTok.token === w.token;
+      return html`<div className=${cx('lv-next', first && 'lv-first', lt && 'lv-delay')}><div className="row"><span className="lv-h">Token ${tok(w.token)} <em>· ${fmt(apptTime(w))}</em></span><span className="grow"></span><span className=${cx('lv-chip', first ? 'c-g' : 'c-a')}>${first ? 'Next patient' : lt ? `Delayed ${lt.late}m` : 'Waiting'}</span></div>
+        <div className="row gap-sm"><span className="lv-tok">${tok(w.token)}</span><div className="grow left"><b>${pat(s, w.patientId).name}</b><small>${w.treatment}${lt ? ` · ~${fmt(s.now + 10)}` : ''}</small></div>
+          ${lt ? html`<button type="button" className="lv-btn lv-wa" onClick=${() => commit((n) => ops.notifyDelay ? ops.notifyDelay(n, d.id) : null, `Delay message sent to ${pat(s, w.patientId).name} on WhatsApp`)}><${Icon} name="whatsapp" size=${16} />WhatsApp</button>`
+            : html`<button type="button" className=${cx('lv-btn', first && 'lv-btn-g')} onClick=${() => callIn(d, w)}><${Icon} name="walk" size=${15} />Call in</button>`}</div>${then && html`<div className="lv-sep"></div>${then}`}</div>`;
     };
+    const thenOf = (d) => s.appts.filter((a) => a.day === 0 && a.doctorId === d.id && a.time >= s.now && a.time - s.now <= 30 && ['unconfirmed', 'confirmed'].includes(a.status) && !s.queue.some((q) => q.patientId === a.patientId && q.status !== 'done')).sort((x, y) => x.time - y.time)[0];
+    const hasThen = (d) => !!thenOf(d) && !!D.waitingFor(s, d.id)[0];
+    const rowsDocs = onDuty;
     return html`<div className="page ov2">
-      <div className="ov2-head"><div className="grow"><h1>Overview</h1><p>A snapshot of what’s happening at the front desk today.</p></div><button type="button" className="ov2-date"><${Icon} name="calendar" size=${18} />Today · ${dayLabel(s, 0, true)}<span className="ov2-time">${fmt(s.now)}</span></button></div>
+      <div className="ov2-head"><div className="grow"><h1>Overview</h1><p>A snapshot of what’s happening at the front desk today.</p></div>
+        <button type="button" className="ov2-date" onClick=${() => sh.go('appointments')} title="Open the appointment calendar"><${Icon} name="calendar" size=${19} />Today · ${dayLabel(s, 0, true).replace(/, (\d+) (\w+)/, ', $1 $2')}<${Icon} name="chevrondown" size=${17} /></button></div>
       <div className="ov2-kpis">
-        <section className="k2 k2-chart"><div className="row"><${Seg} size="sm" items=${['Day', 'Week', 'Month']} value=${range} onChange=${setRange} className="seg-dark" /><span className="grow"></span><span className="k2-mini">${dayLabel(s, 0, true).split(',').slice(-1)[0].trim()}</span></div>
-          <div className="k2-bars"><span className="k2-avg" style=${{ bottom: (avg / mx) * 100 + '%' }}><em>Avg ${Math.round(avg)} / hr</em></span>${per.map((v, i) => html`<i key=${i} className=${cx(i === curH && 'on')} style=${{ height: Math.max(10, (v / mx) * 100) + '%' }} title=${`${hrs[i] > 12 ? hrs[i] - 12 : hrs[i]} ${hrs[i] >= 12 ? 'PM' : 'AM'} · ${v}`}></i>`)}</div>
-          <div className="k2-stats"><div><b>${total}</b><small>Appointments</small></div><div><b>${confirmed}</b><small>Confirmed</small></div><div><b>${unconfToday}</b><small>Unconfirmed</small></div></div></section>
-        <section className="k2 k2-wait"><div className="row"><h3 className="grow">Waiting patients</h3><span className="k2-pill"><${Icon} name="clock" size=${14} />Avg ${avgWait} min</span></div>
+        <${KpiChart} />
+        <section className="k2 k2-wait"><div className="row"><h3 className="grow">Waiting patients</h3><span className="k2-pill k2-pill-w"><${Icon} name="clock" size=${14} />Avg ${avgWait} min</span></div>
           <div className="k2-n"><b>${pad2(waiting.length)}</b><span>in queue now</span></div>
-          <div className="row"><span className="k2-avs">${waiting.slice(0, 3).map((q) => html`<${Avatar} key=${q.token} name=${pat(s, q.patientId).name} size=${34} />`)}${waiting.length > 3 ? html`<i>+${waiting.length - 3}</i>` : null}</span><span className="grow"></span><button type="button" className="k2-btn k2-btn-w" onClick=${() => sh.go('queue')}>Manage queue</button></div></section>
+          <div className="row"><span className="k2-avs">${waiting.slice(0, 3).map((q) => html`<${Avatar} key=${q.token} name=${pat(s, q.patientId).name} size=${32} />`)}${waiting.length > 3 ? html`<i>+${waiting.length - 3}</i>` : null}</span><span className="grow"></span><button type="button" className="k2-btn k2-btn-w" onClick=${() => sh.go('queue')}>Manage queue<${Icon} name="arrowright" size=${15} /></button></div></section>
         <section className="k2"><div className="row gap-sm"><span className="k2-ico"><${Icon} name="chair" size=${20} /></span><h3>Patients in chair</h3></div>
-          <div className="k2-n"><b>${pad2(inChair.length)}</b><span>/ ${chairs} chairs</span></div>
-          <div className="row"><span className="k2-dots">${Array.from({ length: chairs }, (_, i) => html`<i key=${i} className=${cx(i < inChair.length && 'on')}></i>`)}</span><span className="grow"></span><button type="button" className="k2-btn" onClick=${() => sh.go('queue')}>View all</button></div></section>
-        <section className="k2"><div className="row"><h3 className="grow">Unconfirmed visits</h3><span className="k2-pill k2-amber"><i></i>Next 2 days</span></div>
-          <div className="k2-n"><b>${pad2(unconf.length)}</b><span>to confirm</span></div>
-          <div className="row"><span className="k2-spark">${[30, 50, 40, 70, 45, 100, 55, 35, 60].map((h, i) => html`<i key=${i} className=${cx(i === 5 && 'on')} style=${{ height: h + '%' }}></i>`)}</span><span className="grow"></span><button type="button" className="k2-btn" disabled=${!unconf.length} onClick=${() => commit((n) => ops.remind(n, unconf.map((a) => a.id)), `Reminders sent to ${unconf.length} patients`)}>Send reminders</button></div></section>
+          <div className="k2-n"><b>${pad2(used)}</b><span>/ ${chairs} chairs</span></div>
+          <div className="row"><span className="k2-dots">${Array.from({ length: chairs }, (_, i) => html`<i key=${i} className=${cx(i < used && 'on')}></i>`)}</span><span className="grow"></span><button type="button" className="k2-btn" onClick=${() => sh.go('queue')}>View all<${Icon} name="arrowright" size=${15} /></button></div></section>
+        <section className="k2"><div className="row"><h3 className="grow">Unconfirmed visits</h3><span className="k2-pill k2-up"><i></i>Up 2%</span></div>
+          <div className="k2-n"><b>${pad2(unconf.length)}</b><span>today</span></div>
+          <div className="row"><span className="k2-spark">${[40, 55, 45, 70, 50, 100, 60, 42, 58].map((h, i) => html`<i key=${i} className=${cx(i === 5 && 'on')} style=${{ height: h + '%' }}></i>`)}</span><span className="grow"></span><button type="button" className="k2-btn" disabled=${!unconf.length} onClick=${() => commit((n) => ops.remind(n, unconf.map((a) => a.id)), `Reminders sent to ${unconf.length} patients`)}><${Icon} name="whatsapp" size=${15} />Send reminders</button></div></section>
       </div>
       <div className="ov2-main">
-        <section className="card lv"><header className="row lv-head"><h3>Live appointments</h3><span className="lv-live"><i></i>Live</span><span className="grow"></span><button type="button" className="lv-all" onClick=${() => sh.go('appointments')}>View all<span><${Icon} name="arrowright" size=${16} /></span></button></header>
+        <section className="card lv" data-tour="live"><header className="row lv-head"><h3>Live appointments</h3><span className="lv-live"><i></i>Live</span><span className="grow"></span><button type="button" className="lv-all" onClick=${() => sh.go('appointments')}>View all<span><${Icon} name="arrowright" size=${16} /></span></button></header>
           <div className="lv-grid lv-cols"><span>Doctor</span><span>Now in treatment</span><span>Up next</span></div>
-          ${rowsDocs.map((d) => html`<div key=${d.id} className="lv-grid lv-row"><button type="button" className="lv-doc" onClick=${() => sh.go('doctors')}><${Avatar} name=${d.name} size=${52} tone=${d.tone} /><span className="left"><b>${d.short}</b><small>${d.role.split(' · ')[0]}</small></span></button>${nowCell(d)}${nextCell(d)}</div>`)}
+          <div className="lv-body" style=${{ gridTemplateRows: rowsDocs.map((d) => (hasThen(d) ? 'minmax(0, 1.75fr)' : 'minmax(0, 1fr)')).join(' ') || '1fr' }}>
+          ${rowsDocs.map((d) => html`<div key=${d.id} className="lv-grid lv-row"><button type="button" className="lv-doc" onClick=${() => sh.go('doctors')}><${Avatar} name=${d.name} size=${50} tone=${d.tone} /><span className="left"><b>${d.short}</b><small>${d.role.split(' · ')[0]}</small></span></button>${nowCell(d)}${nextCell(d)}</div>`)}
+          ${!rowsDocs.length && html`<div className="lv-empty-all">No doctors on duty right now.</div>`}</div>
         </section>
         <div className="ov2-side">
-          <section className="card dt"><header className="row"><h3 className="grow">Doctors today</h3><button type="button" className="dt-link" onClick=${() => sh.go('doctors')}>Schedule<${Icon} name="arrowright" size=${15} /></button></header>
-            <div className="row gap-sm dt-now"><span className="k2-avs">${onDuty.map((d) => html`<${Avatar} key=${d.id} name=${d.name} size=${34} tone=${d.tone} />`)}</span><div className="left"><b>${onDuty.length} on duty now</b>${dl ? html`<small className="err">${dl.doctor.short} running ${dl.over} min late</small>` : html`<small>All on time</small>`}</div></div>
-            ${later.length > 0 && html`<p className="dt-sec">Later today</p>${later.map((d) => html`<div key=${d.id} className="row gap-sm dt-row"><${Avatar} name=${d.name} size=${30} tone=${d.tone} /><span className="grow">${d.short}</span><span className="dt-from">from ${fmt(hoursFor(s, d.id, 0)[0])}</span></div>`)}`}</section>
-          <section className="fa"><header className="row gap-sm"><span className="fa-orb"></span><div className="grow left"><b>Flow AI</b><small>${sug.length ? `${sug.length} suggestion${sug.length > 1 ? 's' : ''} need your OK` : 'All caught up'}</small></div><button type="button" className="fa-exp" aria-label="Open Flow AI" onClick=${() => sh.open('ai')}><${Icon} name="arrowup" size=${16} /></button></header>
-            <div className="fa-list">${sug.slice(0, 3).map((x) => html`<div key=${x.id} className="fa-row"><span className="fa-ic"><${Icon} name=${x.icon || 'sparkles'} size=${18} /></span><div className="grow left"><b>${x.title}</b><small>${x.body.replace(/<[^>]+>/g, '').slice(0, 60)}${x.body.length > 60 ? '…' : ''}</small></div><button type="button" className="fa-act" onClick=${() => runSug(x, commit, sh)}>${(x.action || 'Open').split(' ')[0]}</button></div>`)}${!sug.length && html`<div className="fa-row"><small>Nothing needs you right now.</small></div>`}</div>
-            <button type="button" className="fa-ask" onClick=${() => sh.open('ai')}><span className="fa-orb sm"></span><span className="grow left">Ask Flow anything…</span><span className="fa-send"><${Icon} name="send" size=${16} /></span></button></section>
+          <section className="card dt" data-tour="doctors"><header className="row"><h3 className="grow">Doctors today</h3><button type="button" className="dt-link" onClick=${() => sh.go('doctors')}>Schedule<${Icon} name="arrowright" size=${15} /></button></header>
+            <div className="row gap-sm dt-now"><span className="k2-avs">${onDuty.slice(0, 4).map((d) => html`<${Avatar} key=${d.id} name=${d.name} size=${32} tone=${d.tone} />`)}</span><div className="left"><b>${onDuty.length} on duty now</b>${lateNote ? html`<small className="err">${lateNote}</small>` : html`<small>All on time</small>`}</div></div>
+            ${later.length > 0 && html`<p className="dt-sec">Later today</p>${later.map((d) => html`<div key=${d.id} className="row gap-sm dt-row"><span className="dt-ini">${d.name.replace(/^Dr\.? /, '').split(' ').map((x) => x[0]).slice(0, 2).join('')}</span><span className="grow">${d.name}</span><span className="dt-from">from ${fmt(hoursFor(s, d.id, 0)[0])}</span></div>`)}`}</section>
+          <section className="fa" data-tour="flow"><header className="row gap-sm"><span className="fa-orb"></span><div className="grow left"><b>Flow AI</b><small>${sug.length ? `${sug.length} suggestion${sug.length > 1 ? 's' : ''} need your OK` : 'All caught up'}</small></div><button type="button" className="fa-exp" aria-label="Expand Flow AI" title="Expand" onClick=${() => sh.open('ai')}><${Icon} name="expand" size=${17} /></button></header>
+            <div className="fa-list" ref=${faRef}>${sug.slice(0, faN).map((x) => html`<div key=${x.id} className="fa-row"><span className="fa-ic"><${Icon} name=${x.icon || 'sparkles'} size=${19} /></span><div className="grow left"><b>${x.title}</b><small>${x.sub || x.body.replace(/<[^>]+>/g, '')}</small></div><button type="button" className="fa-act" onClick=${() => runSug(x, commit, sh)}>${(x.action || 'Open').split(' ')[0]}</button></div>`)}${!sug.length && html`<div className="fa-row"><small>Nothing needs you right now.</small></div>`}
+</div>
+            <${FlowAsk} /></section>
         </div>
       </div></div>`;
   }
+  const URGW = { pain: 3, urgent: 3, priority: 2, routine: 0 };
 
   /* ================= Live queue ================= */
   function QueueCard({ q }) {

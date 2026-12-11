@@ -12,7 +12,8 @@ Use **bold** for the key fact. Reply in the language the user writes in (English
 
 module.exports = async (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
-  if (req.method !== 'POST') return res.status(405).json({ error: 'Use POST' });
+  if (req.method === 'GET' && req.query && req.query.q) req.body = { messages: [{ role: 'user', content: String(req.query.q).slice(0, 300) }] };
+  else if (req.method !== 'POST') return res.status(405).json({ error: 'Use POST' });
   const token = process.env.AI_GATEWAY_API_KEY || req.headers['x-vercel-oidc-token'] || process.env.VERCEL_OIDC_TOKEN;
   if (!token) return res.status(503).json({ error: 'Flow AI is not connected yet' });
   let body = req.body;

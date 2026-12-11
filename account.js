@@ -1,7 +1,7 @@
 /* DentFlow account: sign-in screen (shown after logging out) and the Account settings page. */
 (function () {
   const D = window.DF;
-  const { html, useState, Icon, Avatar, Btn, Toggle, Seg, cx, useStore, useShell } = D;
+  const { html, useState, useRef, Icon, Avatar, Btn, Toggle, Seg, cx, useStore, useShell } = D;
 
   /* theme preference: System / Light / Dark, remembered in this browser */
   const applyTheme = (t) => { const r = document.documentElement; if (t === 'Light') r.setAttribute('data-theme', 'light'); else if (t === 'Dark') r.setAttribute('data-theme', 'dark'); else r.removeAttribute('data-theme'); };
@@ -76,7 +76,7 @@
         <button type="submit" className="auth-go" disabled=${busy}>${busy ? (up ? 'Creating account…' : 'Signing in…') : up ? 'Create account' : 'Sign in'}<${Icon} name="arrowright" size=${18} /></button>
       </form>
       ${!mobile && html`<div className="auth-art" aria-hidden="true">
-        <div className="auth-float" style=${{ top: '16%', left: '12%' }}><i style=${{ background: '#E8EFFF', color: '#2256D6' }}><${Icon} name="users" size=${16} /></i><span><b>3 patients waiting</b><small>Avg wait 12 min</small></span></div>
+        <div className="auth-float" style=${{ top: '16%', left: '12%' }}><i style=${{ background: '#E6F6DC', color: '#1F8E45' }}><${Icon} name="users" size=${16} /></i><span><b>3 patients waiting</b><small>Avg wait 12 min</small></span></div>
         <div className="auth-float" style=${{ top: '22%', right: '10%', animationDelay: '1.2s' }}><i style=${{ background: '#DFF3E6', color: '#17663A' }}><${Icon} name="rupee" size=${16} /></i><span><b>₹4,800 collected</b><small>Today so far</small></span></div>
         <div className="auth-float" style=${{ bottom: '20%', left: '14%', animationDelay: '.6s' }}><i style=${{ background: '#141519', color: '#D4EE5E' }}><${Icon} name="sparkles" size=${16} /></i><span><b>“Fill the 12:30 gap?”</b><small>Flow AI · needs your OK</small></span></div>
         <div style=${{ display: 'grid', placeItems: 'center' }}><span className="big-orb"><${Icon} name="sparkles" size=${52} /></span><h2>Your front desk, calmer.</h2><p>Queue, bookings and billing in one place.</p></div></div>`}
@@ -88,7 +88,9 @@
     const { s, set } = useStore(); const sh = useShell();
     const [v, setV] = useState({ name: s.user.name, phone: s.user.phone || '' });
     const [n, setN] = useState(s.user.notify || { delay: true, enquiry: true, summary: false });
-    const [theme, setTheme] = useState(readTheme());
+    const [theme, setTheme] = useState(readTheme()); const photoRef = useRef();
+    const pickPhoto = (e) => { const f = e.target.files && e.target.files[0]; e.target.value = ''; if (!f) return; if (!/^image\//.test(f.type) || f.size > 5e6) return sh.toast('Pick a JPG or PNG under 5 MB');
+      const r = new FileReader(); r.onload = () => { set((x) => ({ ...x, user: { ...x.user, photo: r.result } })); sh.toast('Profile photo updated'); const DBx = window.DFDB && window.DFDB.enabled && window.DFDB; if (DBx) DBx.auth.session().then((ss) => ss && DBx.saveProfile({ name: v.name, phone: v.phone, photo: r.result }).catch(() => {})); }; r.readAsDataURL(f); };
     const dirty = v.name !== s.user.name || v.phone !== (s.user.phone || '') || JSON.stringify(n) !== JSON.stringify(s.user.notify || { delay: true, enquiry: true, summary: false });
     const save = () => { if (v.name.trim().length < 2) return; set((x) => ({ ...x, user: { ...x.user, name: v.name.trim(), phone: v.phone, notify: n } })); sh.toast('Account settings saved'); };
     const pickTheme = (t) => { setTheme(t); applyTheme(t); try { localStorage.setItem('dentflow-theme', t); } catch (e) {} };
@@ -97,11 +99,12 @@
       ${!mobile && html`<div className="page-head"><div className="grow"><h1>Account settings</h1><p>Your profile, notifications and sign-in.</p></div><${Btn} v="primary" icon="check" disabled=${!dirty} onClick=${save}>Save changes</${Btn}></div>`}
       <div className="acct">
         <div className="stack">
-          <section className="card"><div className="acct-head"><${Avatar} name=${v.name} size=${64} tone="warm" /><div className="left grow"><b className="h3">${v.name}</b><small className="muted">${s.user.role} · ${s.clinic.name}</small></div><${Btn} size="sm" icon="upload" onClick=${() => sh.toast('Photo upload is available in the full product')}>Change photo</${Btn}></div>
+          <section className="card"><div className="acct-head"><${Avatar} name=${v.name} photo=${s.user.photo} size=${64} tone="warm" /><div className="left grow"><b className="h3">${v.name}</b><small className="muted">${s.user.role} · ${s.clinic.name}</small></div>
+              <input ref=${photoRef} type="file" accept="image/*" hidden onChange=${pickPhoto} /><${Btn} size="sm" icon="camera" onClick=${() => photoRef.current.click()}>${s.user.photo ? 'Change photo' : 'Add photo'}</${Btn}>${s.user.photo && html`<${Btn} size="sm" v="ghost" onClick=${() => { set((x) => ({ ...x, user: { ...x.user, photo: null } })); sh.toast('Photo removed'); }}>Remove</${Btn}>`}</div>
             <label className="acct-field"><span>Full name</span><input id="ac-name" value=${v.name} onInput=${(e) => setV({ ...v, name: e.target.value })} /></label>
             <label className="acct-field"><span>Mobile number</span><input id="ac-phone" inputMode="numeric" value=${v.phone} placeholder="98470 12345" onInput=${(e) => setV({ ...v, phone: e.target.value.replace(/[^\d ]/g, '').slice(0, 11) })} /></label>
             ${locked('userid', 'Role', s.user.role)}${locked('chat', 'Work email', s.user.email)}
-            <small className="muted row gap-xs"><${Icon} name="lock" size=${14} />Role and email are set by your clinic admin. Ask them to change these.</small>
+            <small className="muted row gap-xs"><${Icon} name="lock" size=${14} />Role and email are set by your clinic manager.<button type="button" className="link-btn" onClick=${() => sh.dialog && sh.dialog('email')}>Request an email change</button></small>
             ${mobile && html`<${Btn} v="primary" icon="check" full disabled=${!dirty} onClick=${save}>Save changes</${Btn}>`}</section>
         </div>
         <div className="stack">
