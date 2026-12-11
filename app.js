@@ -21,7 +21,7 @@
   }
 
   /* ---------------- desktop ---------------- */
-  const NAV = [['overview', 'Overview', 'home'], ['queue', 'Live queue', 'users'], ['appointments', 'Appointments', 'calendar'], ['patients', 'Patients', 'pulse'], ['doctors', 'Doctors calendar', 'userid'], ['followups', 'Follow-ups', 'checklist'], ['enquiries', 'Enquiries', 'chat'], ['messages', 'Messages', 'chatmoney']];
+  const NAV = [['overview', 'Overview', 'widget'], ['queue', 'Live queue', 'menu'], ['appointments', 'Appointments', 'calendar'], ['patients', 'Patients', 'users'], ['doctors', 'Doctors calendar', 'stethoscope'], ['followups', 'Follow-ups', 'clipboard'], ['enquiries', 'Enquiries', 'chat'], ['messages', 'Inbox', 'inbox']];
   const FIN = [['billing', 'Billing', 'rupee'], ['transactions', 'Transactions', 'transfer']];
   function badges(s) {
     return { queue: s.queue.filter((q) => q.status === 'waiting').length, followups: s.followups.filter((f) => f.status === 'due').length, enquiries: s.enquiries.filter((e) => e.status === 'new').length, messages: s.threads.reduce((a, t) => a + t.unread, 0), notifications: P.notifications(s).length };
@@ -30,11 +30,11 @@
     const { s } = useStore(); const b = badges(s); const sh = D.useShell(); const [acct, setAcct] = useState(false);
     useEffect(() => { if (!acct) return; const f = (e) => { if (!e.target.closest('.me')) setAcct(false); }; document.addEventListener('mousedown', f); return () => document.removeEventListener('mousedown', f); }, [acct]);
     const item = ([k, l, ic]) => html`<a key=${k} href=${'#' + k} className=${cx('nav', route.page === k && 'on')} onClick=${(e) => { e.preventDefault(); go(k); }}><${Icon} name=${ic} size=${22} /><span className="grow">${l}</span>${b[k] ? html`<i className=${cx('nbadge', k === 'queue' ? 'nb-lime' : (k === 'followups' || k === 'enquiries' || k === 'notifications') && 'nb-red')}>${b[k]}</i>` : null}</a>`;
-    return html`<aside className="sidebar"><div className="logo"><span className="logo-mark"><${Icon} name="tooth" size=${22} /></span><b>Dent<em>flow</em></b></div>
+    return html`<aside className="sidebar"><div className="logo"><${D.Logo} size=${30} /></div>
       <nav className="navs"><p className="nav-sec">Main menu</p>${NAV.map(item)}<p className="nav-sec">Finance</p>${FIN.map(item)}</nav>
       <div className="grow"></div>${item(['notifications', 'Notifications', 'bell'])}${item(['clinic-settings', 'Settings', 'settings'])}
       <div className="me" role="button" tabIndex="0" aria-haspopup="menu" aria-expanded=${acct} onClick=${() => setAcct(!acct)} onKeyDown=${(e) => (e.key === 'Enter' || e.key === ' ') && setAcct(!acct)}>
-        <${Avatar} name=${s.user.name} size=${42} tone="warm" /><div className="left grow"><b>${s.user.name}</b><small>${s.user.role}</small></div><${Icon} name="more" size=${18} />
+        <${Avatar} name=${s.user.name} photo=${s.user.photo} size=${42} tone="warm" /><div className="left grow"><b>${s.user.name}</b><small>${s.user.role}</small></div><${Icon} name="chevronleft" size=${18} className="me-chev" />
         ${acct && html`<div className="acct-menu" role="menu" onClick=${(e) => e.stopPropagation()}>
           <button type="button" role="menuitem" onClick=${() => { setAcct(false); go('account'); }}><${Icon} name="userid" size=${18} />Account settings</button>
           <button type="button" role="menuitem" onClick=${() => { setAcct(false); go('clinic-settings'); }}><${Icon} name="settings" size=${18} />Clinic settings</button>
@@ -42,7 +42,7 @@
   }
   function Topbar({ open }) {
     return html`<header className="topbar"><button type="button" className="searchbar" onClick=${() => open('search')}><${Icon} name="search" size=${20} /><span className="grow left">Search patient by name, phone number or ID</span><kbd>Ctrl K</kbd></button>
-      <div className="grow"></div><${Btn} v="lime" icon="sparkles" size="lg" onClick=${() => open('ai')}>Ask Flow AI</${Btn}><${Btn} size="lg" onClick=${() => open('walkin')}>Walk in</${Btn}><${Btn} size="lg" onClick=${() => open('book')}>Book appointment</${Btn}><${Btn} v="primary" icon="plus" size="lg" onClick=${() => open('register')}>New registration</${Btn}></header>`;
+      <div className="grow"></div><${Btn} size="lg" onClick=${() => open('walkin')}>Walk in</${Btn}><${Btn} size="lg" onClick=${() => open('book')}>Book appointment</${Btn}><${Btn} v="primary" icon="plus" size="lg" onClick=${() => open('register')}>New registration</${Btn}></header>`;
   }
   function DesktopPage({ route }) {
     const m = { overview: P.Overview, queue: P.LiveQueue, appointments: P.Appointments, patients: P.Patients, doctors: P.Doctors, followups: P.Followups, enquiries: P.Enquiries, messages: P.Messages, billing: P.Billing, transactions: P.Transactions, notifications: P.Notifications, 'clinic-settings': P.ClinicSettings, account: window.DFA && window.DFA.Account };

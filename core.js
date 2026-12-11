@@ -180,9 +180,15 @@
   function Chip({ tone = 'neutral', dot, children, className, onClick }) {
     return html`<span className=${cx('chip', 'chip-' + tone, onClick && 'chip-click', className)} onClick=${onClick}>${dot && html`<i className="chip-dot"></i>`}${children}</span>`;
   }
-  function Avatar({ name, size = 40, tone }) {
+  const PHOTOS = { 'Dr Amritha KV': 'dr-amritha', 'Dr Arun Dev': 'dr-arun', 'Dr Rahul John': 'dr-rahul', 'Dr Priya Mohan': 'dr-priya', 'Iva Smith': 'iva', 'Anjali Menon': 'pt-anjali', 'Surya Reka': 'pt-surya', 'Anil Kumar': 'pt-anil' };
+  function Avatar({ name, size = 40, tone, photo }) {
+    const ph = photo || (PHOTOS[name] && 'img/' + PHOTOS[name] + '.jpg');
+    if (ph) return html`<img className="avatar avatar-img" src=${ph} alt="" style=${{ width: size, height: size }} />`;
     const t = tone || toneOf(name || '?');
     return html`<span className=${'avatar av-' + t} style=${{ width: size, height: size, fontSize: Math.round(size * 0.36) }}>${initials(name || '?')}</span>`;
+  }
+  function Logo({ size = 28 }) {
+    return html`<span className="df-logo" style=${{ fontSize: size }}>dentflo<svg width=${size * 0.98} height=${size * 0.72} viewBox="0 0 26 19" aria-hidden="true"><defs><linearGradient id="dflw" x1="0" y1="0" x2="1" y2=".3"><stop offset="0" stopColor="#D6F56A" /><stop offset=".45" stopColor="#9BDB4A" /><stop offset="1" stopColor="#25A045" /></linearGradient></defs><path d="M3.2 3v7.6c0 3.4 2.2 5.4 5 5.4s4.8-2 4.8-5.4V8.2M13 10.6c0 3.4 2 5.4 4.8 5.4s5-2 5-5.4V3" fill="none" stroke="url(#dflw)" strokeWidth="4.4" strokeLinecap="round" strokeLinejoin="round" /></svg></span>`;
   }
   function Token({ children, tone }) { return html`<span className=${cx('token', tone && 'token-' + tone)}>${children}</span>`; }
   function Seg({ items, value, onChange, className, size }) {
@@ -218,5 +224,5 @@
   window.DF = { html, React, useState, useEffect, useMemo, useRef, useContext, createContext, useCallback,
     fmt, fmtShort, money, initials, toneOf, dayDate, dayLabel, relDay, uid, pat, doc, avgFor, hoursFor, apptsOn, liveAppts, freeSlots,
     waitingFor, inChair, overBy, estimates, delays, doctorStatus, receiptsToday, collected, balanceOf, pendingBills, URG,
-    StoreProvider, useStore, Shell, useShell, Icon, Btn, IconBtn, Chip, Avatar, Token, Seg, Field, Toggle, Card, Empty, AIBadge, Progress, StatusChip, STATUS, cx };
+    StoreProvider, useStore, Shell, useShell, Icon, Logo, Btn, IconBtn, Chip, Avatar, Token, Seg, Field, Toggle, Card, Empty, AIBadge, Progress, StatusChip, STATUS, cx };
 })();
