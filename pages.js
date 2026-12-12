@@ -143,27 +143,12 @@
         ${Array.from({ length: days }, (_, i) => { const o = diff(i + 1); const ok = o >= -90 && o <= 60; return html`<button type="button" key=${i} disabled=${!ok} className=${cx(o === off && 'on', o === 0 && 'today', o < 0 && 'past')} onClick=${() => { onPick(o); onClose(); }}>${i + 1}</button>`; })}</div>
       <div className="row mcal-f"><button type="button" onClick=${() => { onPick(0); onClose(); }}>Today</button><button type="button" onClick=${() => { onPick(-1); onClose(); }}>Yesterday</button><button type="button" onClick=${() => { onPick(1); onClose(); }}>Tomorrow</button></div></div>`;
   }
-  /* one-time tip: drag a patient into the chair, then undo. A tiny practice board you can really drag. */
-  function DragTip({ onClose }) {
-    const [state, setState] = useState('idle'); const [left, setLeft] = useState(5); const [over, setOver] = useState(false);
-    useEffect(() => { if (state !== 'in') return; setLeft(5); const t = setInterval(() => setLeft((x) => { if (x <= 1) { clearInterval(t); setState('kept'); return 0; } return x - 1; }), 1000); return () => clearInterval(t); }, [state]);
-    const drop = (e) => { e.preventDefault(); setOver(false); setState('in'); };
-    const chip = html`<div className="dtp-chip" draggable="true" onDragStart=${(e) => { e.dataTransfer.setData('text/plain', 'demo'); e.dataTransfer.effectAllowed = 'move'; }} onClick=${() => setState('in')}><${Icon} name="grip" size=${14} /><span className="dtp-tok">99</span><b>Anu Thomas</b></div>`;
-    return html`<aside className="dtip" role="dialog" aria-label="Tip: drag to call in"><button type="button" className="dtip-x" aria-label="Close tip" onClick=${onClose}><${Icon} name="x" size=${16} /></button>
-      <div className="row gap-sm"><span className="dtip-ic"><${Icon} name="hand" size=${18} /></span><b>Tip: drag to call in</b></div>
-      <p>Drag a patient from <b>Up next</b> into <b>Now in treatment</b>. Changed your mind? Press <b>Undo</b> within 5 seconds.</p>
-      <div className="dtp"><div className=${cx('dtp-col dtp-now', over && 'over', state !== 'idle' && 'filled')} onDragOver=${(e) => { e.preventDefault(); setOver(true); }} onDragLeave=${() => setOver(false)} onDrop=${drop}><small>Now in treatment</small>${state !== 'idle' ? chip : html`<em>Drop here</em>`}</div>
-        <div className="dtp-col"><small>Up next</small>${state === 'idle' ? html`${chip}<span className="dtp-hand"><${Icon} name="hand" size=${20} /></span>` : html`<em>Empty</em>`}</div></div>
-      <div className="row gap-sm dtip-f">${state === 'in' ? html`<span className="grow dtip-ok"><${Icon} name="checkcircle" size=${15} />Called in</span><button type="button" className="dtip-undo" onClick=${() => setState('idle')}><${Icon} name="undo" size=${14} />Undo · ${left}s</button>`
-        : state === 'kept' ? html`<span className="grow dtip-ok"><${Icon} name="checkcircle" size=${15} />That’s it. Try it on a real row.</span><button type="button" className="dtip-got" onClick=${onClose}>Got it</button>`
-        : html`<span className="grow muted small">Try it: drag Anu across</span><button type="button" className="dtip-got" onClick=${onClose}>Got it</button>`}</div></aside>`;
-  }
   const TIPKEY = 'dentflow-dragtip-v1';
   function Overview() {
     const { s, commit, toast, undo, redo, canUndo, canRedo } = useStore(); const sh = useShell(); const run = F.useRunAction();
     const [off, setOff] = useState(0); const [cal, setCal] = useState(false); const [hideDelay, setHideDelay] = useState([]); const [drag, setDrag] = useState(null); const [over, setOver] = useState(null);
     const [tip, setTip] = useState(false);
-    useEffect(() => { let seen = false; try { seen = localStorage.getItem(TIPKEY) === '1'; } catch (e) {} if (seen || sh.mobile) return; const t = setTimeout(() => setTip(true), 9000); return () => clearTimeout(t); }, []);
+    useEffect(() => { let seen = false; try { seen = localStorage.getItem(TIPKEY) === '1'; } catch (e) {} if (seen || sh.mobile) return; const t = setTimeout(() => setTip(true), 2500); return () => clearTimeout(t); }, []);
     const closeTip = () => { setTip(false); try { localStorage.setItem(TIPKEY, '1'); } catch (e) {} };
     const [faRef, faH] = useBoxHeight(); const faN = faH ? Math.max(1, Math.min(4, Math.floor((faH + 7) / 57))) : 3;
     const waiting = s.queue.filter((q) => q.status === 'waiting'); const inChair = s.queue.filter((q) => q.status === 'in');
@@ -182,38 +167,52 @@
     const apptTime = (q) => { const a = q.apptId ? s.appts.find((x) => x.id === q.apptId) : s.appts.find((x) => x.day === 0 && x.patientId === q.patientId && x.doctorId === q.doctorId); return a ? a.time : q.arrivedAt; };
     const tok = (t) => (t || '').replace('T-', '');
     const est = D.estimates(s);
+    const [landed, setLanded] = useState(null);
+    useEffect(() => { if (!landed) return; const t = setTimeout(() => setLanded(null), 1600); return () => clearTimeout(t); }, [landed]);
+    /* call a patient in: whoever is in the chair moves to billing, the next one moves up. Undo in the toast or the header. */
     const callIn = (d, q) => {
       const c = D.inChair(s, d.id); const moved = q.doctorId !== d.id; const nm = pat(s, q.patientId).name;
-      commit((n) => { if (moved) ops.moveTo(n, q.token, d.id); ops.callIn(n, q.token); }, `${nm} is now with ${d.short}${c ? ` · ${pat(s, c.patientId).name.split(' ')[0]} moved to billing` : ''}${moved ? ' (moved from ' + doc(s, q.doctorId).short + ')' : ''}`, { ms: 5000 });
+      commit((n) => { if (moved) ops.moveTo(n, q.token, d.id); ops.callIn(n, q.token); }, `${nm} is now with ${d.short}${c ? ` · ${pat(s, c.patientId).name.split(' ')[0]} moved to billing` : ''}`, { ms: 5000 });
+      setLanded(d.id);
     };
-    const dragProps = (q) => ({ draggable: true, onDragStart: (e) => { e.dataTransfer.setData('text/plain', q.token); e.dataTransfer.effectAllowed = 'move'; setDrag(q.token); }, onDragEnd: () => { setDrag(null); setOver(null); } });
-    const dropProps = (d) => ({ onDragOver: (e) => { if (!drag) return; e.preventDefault(); setOver(d.id); }, onDragLeave: () => setOver((x) => (x === d.id ? null : x)),
-      onDrop: (e) => { e.preventDefault(); const t = e.dataTransfer.getData('text/plain') || drag; setOver(null); setDrag(null); const q = s.queue.find((x) => x.token === t && x.status === 'waiting'); if (q) callIn(d, q); } });
-    const wa = (pid, msg, log) => sh.confirm({ kind: 'whatsapp', to: [{ patientId: pid }], msg, onDone: () => commit(() => {}, log) });
+    /* a booked patient dragged in: check them in, then call them in */
+    const callInAppt = (d, ap) => {
+      const nm = pat(s, ap.patientId).name; const c = D.inChair(s, d.id);
+      commit((n) => { ops.checkIn(n, ap.id, 'desk'); const q = n.queue.find((x) => x.apptId === ap.id || (x.patientId === ap.patientId && x.status === 'waiting')); if (q) { if (q.doctorId !== d.id) ops.moveTo(n, q.token, d.id); ops.callIn(n, q.token); } }, `${nm} checked in and called in to ${d.short}${c ? ` · ${pat(s, c.patientId).name.split(' ')[0]} moved to billing` : ''}`, { ms: 5000 });
+      setLanded(d.id);
+    };
+    const dragProps = (key) => ({ draggable: true, onDragStart: (e) => { e.dataTransfer.setData('text/plain', key); e.dataTransfer.effectAllowed = 'move'; setDrag(key); closeTip(); }, onDragEnd: () => { setDrag(null); setOver(null); } });
+    const dropProps = (d) => ({ onDragOver: (e) => { if (!drag) return; e.preventDefault(); e.dataTransfer.dropEffect = 'move'; if (over !== d.id) setOver(d.id); }, onDragLeave: (e) => { if (!e.currentTarget.contains(e.relatedTarget)) setOver((x) => (x === d.id ? null : x)); },
+      onDrop: (e) => { e.preventDefault(); const k = e.dataTransfer.getData('text/plain') || drag; setOver(null); setDrag(null);
+        if (k.startsWith('A')) { const ap = s.appts.find((x) => x.id === k); if (ap) callInAppt(d, ap); return; }
+        const q = s.queue.find((x) => x.token === k && x.status === 'waiting'); if (q) callIn(d, q); } });
     const nowCell = (d) => {
-      const lt = lateOf(d.id); const q = D.inChair(s, d.id); const b = D.busyWith(s, d.id); const dp = dropProps(d); const hot = over === d.id;
-      const wrap = (cls, inner) => html`<div className=${cx('lv-now', cls, hot && 'lv-drop', drag && 'lv-can')} ...${dp}>${inner}${drag && html`<span className="lv-droptag"><${Icon} name="walk" size=${14} />Drop to call in</span>`}</div>`;
-      if (lt) return wrap('lv-late', html`<div className="row"><span className="lv-st grow"><i></i>Not in yet</span><button type="button" className="lv-mini" onClick=${() => commit((n) => ops.arrived(n, d.id), `${d.short} has arrived`)}><${Icon} name="check" size=${13} />Mark arrived</button></div><div className="row gap-sm"><span className="lv-ico"><${Icon} name="clock" size=${19} /></span><div className="left"><b>Late ${D.fmtDur(lt.late)}</b><small>Shift started ${fmt(lt.from)}</small></div></div>`);
+      const lt = lateOf(d.id); const q = D.inChair(s, d.id); const b = D.busyWith(s, d.id);
+      const box = (cls, inner) => html`<div className=${cx('lv-now', cls, drag && 'lv-can', over === d.id && 'lv-drop', landed === d.id && 'lv-land')} ...${dropProps(d)}>${inner}${over === d.id && html`<span className="lv-droptag"><${Icon} name="walk" size=${13} />Drop to call in</span>`}${landed === d.id && html`<span className="lv-landtag"><${Icon} name="check" size=${12} />Called in</span>`}</div>`;
+      if (lt) return box('lv-late', html`<div className="row"><span className="lv-st grow"><i></i>Not in yet</span><button type="button" className="lv-mini" onClick=${() => commit((n) => ops.arrived(n, d.id), `${d.short} has arrived`)}><${Icon} name="check" size=${13} />Mark arrived</button></div><div className="row gap-sm"><span className="lv-ico"><${Icon} name="clock" size=${19} /></span><div className="left"><b>Late ${D.fmtDur(lt.late)}</b><small>Doctor running late</small></div></div>`);
       if (q) { const o = D.overBy(s, q); const ov = o >= s.settings.softDelay;
-        return wrap(ov && 'lv-late', html`<span className="lv-st"><i></i>${ov ? `Running ${D.fmtDur(o)} over` : 'In treatment'}<em>· since ${fmt(q.startedAt)}</em></span>
-        <div className="row gap-sm"><${Avatar} name=${pat(s, q.patientId).name} size=${36} /><div className="grow left"><b>${pat(s, q.patientId).name}</b><small>Token ${tok(q.token)} · ${q.treatment}</small></div><button type="button" className="lv-btn lv-btn-g" onClick=${() => commit((n) => ops.markDone(n, q.token), `${pat(s, q.patientId).name}'s treatment done · moved to billing`)}><${Icon} name="check" size=${15} />Done</button></div>`); }
-      if (b) return wrap('', html`<span className="lv-st"><i></i>Busy</span><div className="row gap-sm"><span className="lv-ico"><${Icon} name="stethoscope" size=${19} /></span><div className="left"><b>${b.what}</b><small>Free at ${fmt(b.until)}</small></div></div>`);
-      return wrap('lv-free', html`<span className="lv-st"><i></i>Free now</span><div className="row gap-sm"><span className="lv-ico"><${Icon} name="stethoscope" size=${19} /></span><div className="left"><b>Ready for next</b><small>${D.waitingFor(s, d.id).length ? 'Call in or drag a patient here' : 'Nobody waiting'}</small></div></div>`);
+        return box(ov && 'lv-late', html`<span className="lv-st"><i></i>${ov ? `Running ${D.fmtDur(o)} over` : 'In treatment'}<em>· ${fmt(apptTime(q))}</em></span>
+        <div className="row gap-sm lv-in"><span className="lv-tok">${tok(q.token)}</span><div className="grow left"><b>${pat(s, q.patientId).name}</b><small>${q.treatment}</small></div><button type="button" className="lv-btn lv-btn-g" onClick=${() => commit((n) => ops.markDone(n, q.token), `${pat(s, q.patientId).name}'s treatment done · moved to billing`)}><${Icon} name="check" size=${15} />Mark done</button></div>`); }
+      if (b) return box('', html`<span className="lv-st"><i></i>In treatment</span><div className="row gap-sm"><span className="lv-ico"><${Icon} name="stethoscope" size=${19} /></span><div className="left"><b>Busy</b><small>Free at ${fmt(b.until).toLowerCase()}</small></div></div>`);
+      return box('lv-free', html`<span className="lv-st"><i></i>Free now</span><div className="row gap-sm"><span className="lv-ico"><${Icon} name="stethoscope" size=${19} /></span><div className="left"><b>Ready for next</b><small>${D.waitingFor(s, d.id).length ? 'Call in or drag the next patient here' : 'Nobody waiting'}</small></div></div>`);
     };
-    /* new time for the i-th waiting patient of a late doctor: never earlier than the doctor can start, one treatment apart */
-    const newT = (d, i, lateM) => { const w = D.waitingFor(s, d.id); const start = s.now + Math.max(5, Math.round(lateM / 3)); let t = Math.max(est[w[0] && w[0].token] || start, start); for (let k = 1; k <= i; k++) t = Math.max(est[w[k] && w[k].token] || 0, t + D.avgFor(s, w[k - 1].treatment)); return Math.ceil(t / 5) * 5; };
-    const patCell = (d, q, i) => {
-      const lt = lateOf(d.id) || (L.bigDelays(s).find((x) => x.doctor.id === d.id)); const lateM = lt ? (lt.late || lt.mins) : 0;
-      if (!q) { const ap = s.appts.filter((a) => a.day === 0 && a.doctorId === d.id && a.time >= s.now && ['unconfirmed', 'confirmed'].includes(a.status) && !s.queue.some((x) => x.patientId === a.patientId && x.status !== 'done')).sort((x, y) => x.time - y.time)[i - D.waitingFor(s, d.id).length];
-        if (!ap) return html`<div className="lv-next lv-empty"><small>${i === 0 ? 'No one waiting' : 'Nothing booked'}</small></div>`;
-        return html`<div className="lv-next lv-appt"><div className="row"><span className="lv-h">Booked <em>· ${fmt(ap.time)}</em></span><span className="grow"></span><span className=${cx('lv-chip', ap.status === 'unconfirmed' ? 'c-n' : 'c-g')}>${ap.status === 'unconfirmed' ? 'Unconfirmed' : 'Confirmed'}</span></div>
-          <div className="row gap-sm"><${Avatar} name=${pat(s, ap.patientId).name} size=${34} /><div className="grow left"><b>${pat(s, ap.patientId).name}</b><small>${ap.treatment}</small></div>${ap.status === 'unconfirmed' ? html`<button type="button" className="lv-btn lv-wa" onClick=${() => wa(ap.patientId, `Hi {name}, can you confirm your visit today at ${fmt(ap.time)} with ${d.short}? Reply YES.`, `Confirmation request sent to ${pat(s, ap.patientId).name}`)}><${Icon} name="whatsapp" size=${16} />WhatsApp</button>` : html`<button type="button" className="lv-btn" onClick=${() => sh.open('checkin', { apptId: ap.id })}><${Icon} name="check" size=${15} />Check in</button>`}</div></div>`; }
-      const first = i === 0;
-      return html`<div className=${cx('lv-next', first && 'lv-first', lt && 'lv-delay', drag === q.token && 'lv-dragging')} ...${dragProps(q)} title="Drag into Now in treatment to call in">
-        <div className="row"><span className="lv-h"><${Icon} name="grip" size=${13} />Token ${tok(q.token)} <em>· ${fmt(apptTime(q))}</em></span><span className="grow"></span>${lt ? html`<span className="lv-chip c-a" title="New estimated time">New ~${fmt(newT(d, i, lateM))}</span>` : !first && est[q.token] ? html`<span className="lv-chip c-w" title="Estimated time">~${fmt(est[q.token])}</span>` : null}</div>
-        <div className="row gap-sm"><${Avatar} name=${pat(s, q.patientId).name} size=${34} /><div className="grow left"><b>${pat(s, q.patientId).name}</b><small>${q.treatment}${q.urgency === 'pain' ? ' · in pain' : ''}</small></div>
-          ${lt && first ? html`<button type="button" className="lv-btn lv-wa" onClick=${() => wa(q.patientId, `Hi {name}, ${d.short} is running about ${D.fmtDur(lateM)} late. Your new time is about ${fmt(newT(d, i, lateM))}. Sorry for the wait.`, `Delay message sent to ${pat(s, q.patientId).name} on WhatsApp`)}><${Icon} name="whatsapp" size=${16} />WhatsApp</button>`
-            : lt ? null : first ? html`<button type="button" className="lv-btn lv-btn-g" onClick=${() => callIn(d, q)}><${Icon} name="walk" size=${15} />Call in</button>` : null}</div></div>`;
+    /* who comes after "Up next": the second patient waiting, or else the next booking in the coming hour */
+    const thenOf = (d) => { const ap = s.appts.filter((a) => a.day === 0 && a.doctorId === d.id && a.time >= s.now && a.time - s.now <= 30 && ['unconfirmed', 'confirmed'].includes(a.status) && !s.queue.some((q) => q.patientId === a.patientId && q.status !== 'done')).sort((x, y) => x.time - y.time)[0];
+      return ap ? { ap } : null; };
+    const hasThen = (d) => !!thenOf(d) && !!D.waitingFor(s, d.id)[0];
+    const waTo = (pid, msg, log) => sh.confirm({ kind: 'whatsapp', to: [{ patientId: pid }], msg, onDone: () => commit(() => {}, log) });
+    const nextCell = (d) => {
+      const w = D.waitingFor(s, d.id)[0]; const lt = lateOf(d.id); const th = thenOf(d);
+      const then = th && (th.q ? html`<div className=${cx('lv-then', drag === th.q.token && 'lv-dragging')} ...${dragProps(th.q.token)} title="Drag into Now in treatment to call in"><div className="row"><span className="lv-h"><${Icon} name="grip" size=${12} />Then <em>· Token ${tok(th.q.token)} · ~${fmt(est[th.q.token] || s.now)}</em></span><span className="grow"></span><span className="lv-chip c-w">Waiting</span></div>
+          <div className="row gap-sm"><b className="grow lv-then-n">${pat(s, th.q.patientId).name} <span>· ${th.q.treatment}</span></b></div></div>`
+        : html`<div className=${cx('lv-then', drag === th.ap.id && 'lv-dragging')} ...${dragProps(th.ap.id)} title="Drag into Now in treatment to check in and call in"><div className="row"><span className="lv-h"><${Icon} name="grip" size=${12} />Then <em>· ${fmt(th.ap.time)}</em></span><span className="grow"></span><span className=${cx('lv-chip', th.ap.status === 'unconfirmed' ? 'c-n' : 'c-g')}>${th.ap.status === 'unconfirmed' ? 'Unconfirmed' : 'Confirmed'}</span></div>
+          <div className="row gap-sm"><b className="grow lv-then-n">${pat(s, th.ap.patientId).name} <span>· ${th.ap.treatment}</span></b>${th.ap.status === 'unconfirmed' ? html`<button type="button" className="lv-btn lv-wa" onClick=${() => waTo(th.ap.patientId, `Hi {name}, can you confirm your visit today at ${fmt(th.ap.time)} with ${d.short}? Reply YES.`, `Confirmation request sent to ${pat(s, th.ap.patientId).name}`)}><${Icon} name="whatsapp" size=${16} />WhatsApp</button>` : html`<button type="button" className="lv-btn" onClick=${() => sh.open('checkin', { apptId: th.ap.id })}><${Icon} name="check" size=${15} />Check in</button>`}</div></div>`);
+      if (!w) return html`<div className="lv-next lv-empty">${then || html`<small>No one waiting</small>`}</div>`;
+      const first = !lt;
+      return html`<div className=${cx('lv-next', first && 'lv-first', lt && 'lv-delay')}><div className=${cx('lv-nx', drag === w.token && 'lv-dragging')} ...${dragProps(w.token)} title="Drag into Now in treatment to call in"><div className="row"><span className="lv-h"><${Icon} name="grip" size=${12} />Token ${tok(w.token)} <em>· ${fmt(apptTime(w))}</em></span><span className="grow"></span><span className=${cx('lv-chip', lt ? 'c-a' : 'c-g')}>${lt ? `Delayed ${D.fmtDur(lt.late)}` : 'Next patient'}</span></div>
+        <div className="row gap-sm"><span className="lv-tok">${tok(w.token)}</span><div className="grow left"><b>${pat(s, w.patientId).name}</b><small>${w.treatment}${lt ? ` · ~${fmt(s.now + Math.round(lt.late / 3) + 5)}` : ''}</small></div>
+          ${lt ? html`<button type="button" className="lv-btn lv-wa" onClick=${() => waTo(w.patientId, `Hi {name}, ${d.short} is running about ${D.fmtDur(lt.late)} late. Your new time is about ${fmt(s.now + Math.round(lt.late / 3) + 5)}. Sorry for the wait.`, `Delay message sent to ${pat(s, w.patientId).name} on WhatsApp`)}><${Icon} name="whatsapp" size=${16} />WhatsApp</button>`
+            : html`<button type="button" className="lv-btn lv-btn-g" onClick=${() => callIn(d, w)}><${Icon} name="walk" size=${15} />Call in</button>`}</div></div>${then && html`<div className="lv-sep"></div>${then}`}</div>`;
     };
     const rowsDocs = onDuty;
     /* ---------- another day: what happened, or what's booked ---------- */
@@ -265,14 +264,11 @@
           <div className="row"><span className="k2-spark">${[40, 55, 45, 70, 50, 100, 60, 42, 58].map((h, i) => html`<i key=${i} className=${cx(i === 5 && 'on')} style=${{ height: h + '%' }}></i>`)}</span><span className="grow"></span><button type="button" className="k2-btn" disabled=${!unconf.length} onClick=${() => sh.confirm({ kind: 'send', what: 'A WhatsApp reminder asking them to reply YES', to: unconf.map((a) => ({ patientId: a.patientId, sub: `${dayLabel(s, a.day)} ${fmt(a.time)} · ${doc(s, a.doctorId).short}` })), msg: 'Hi {name}, please reply YES to confirm your visit at {time} with {doctor}. – ' + s.clinic.name, onDone: (sel) => commit((n) => ops.remind(n, unconf.filter((a) => sel.some((x) => x.patientId === a.patientId)).map((a) => a.id)), `Reminders sent to ${sel.length} patients`) })}><${Icon} name="whatsapp" size=${15} />Send reminders</button></div></section>
       </div>
       <div className="ov2-main">
-        <section className="card lv" data-tour="live"><header className="row lv-head"><h3>Live appointments</h3><span className="lv-live"><i></i>Live</span><span className="grow"></span><button type="button" className="lv-all" onClick=${() => sh.go('appointments')}>View all<span><${Icon} name="arrowright" size=${16} /></span></button></header>
-          ${dl0 && html`<div className="lv-alert" role="alert"><span className="lv-alert-ic"><${Icon} name="clock" size=${17} /></span><div className="grow left"><b>${dl0.doctor.short} is running ${D.fmtDur(dl0.mins)} late</b><small>${dl0.reason === 'not arrived' ? 'Not in yet' : 'Running over'} · ${dl0.people.length} patient${dl0.people.length === 1 ? '' : 's'} still to see ${dl0.doctor.short.replace('Dr ', '')}. Let them know their new times?</small></div>
-            <button type="button" className="lv-alert-btn" onClick=${() => sh.confirm({ kind: 'inform', doctorId: dl0.doctor.id })}><${Icon} name="whatsapp" size=${16} />Inform ${dl0.people.length} patient${dl0.people.length === 1 ? '' : 's'}</button><button type="button" className="lv-alert-x" aria-label="Dismiss" title="Dismiss" onClick=${() => setHideDelay([...hideDelay, dl0.doctor.id])}><${Icon} name="x" size=${16} /></button></div>`}
-          <div className="lv-grid lv-cols"><span>Doctor</span><span>Now in treatment</span><span>Up next</span><span>After that</span></div>
-          <div className="lv-body">
-          ${rowsDocs.map((d) => { const w = D.waitingFor(s, d.id); return html`<div key=${d.id} className="lv-grid lv-row"><button type="button" className="lv-doc" onClick=${() => sh.go('doctors')}><${Avatar} name=${d.name} size=${44} /><span className="left"><b>${d.short}</b><small>${d.role.split(' · ')[0]}</small></span></button>${nowCell(d)}${patCell(d, w[0], 0)}${patCell(d, w[1], 1)}</div>`; })}
+        <section className="card lv" data-tour="live"><header className="row lv-head"><h3>Live appointments</h3><span className="lv-live"><i></i>Live</span>${dl0 && html`<button type="button" className="lv-latepill" title="Let the waiting patients know their new times" onClick=${() => sh.confirm({ kind: 'inform', doctorId: dl0.doctor.id })}><i></i>${dl0.doctor.short} ${D.fmtDur(dl0.mins)} late<span>Inform ${dl0.people.length}</span></button>`}<span className="grow"></span>${tip && !sh.tourOn && html`<span className="lv-hint"><${Icon} name="hand" size=${14} />Drag a patient to call in<button type="button" aria-label="Hide tip" onClick=${closeTip}><${Icon} name="x" size=${13} /></button></span>`}<button type="button" className="lv-all" onClick=${() => sh.go('appointments')}>View all<span><${Icon} name="arrowright" size=${16} /></span></button></header>
+          <div className="lv-grid lv-cols"><span>Doctor</span><span>Now in treatment</span><span>Up next</span></div>
+          <div className="lv-body" style=${{ gridTemplateRows: rowsDocs.map((d) => (hasThen(d) ? 'minmax(0, 1.75fr)' : 'minmax(0, 1fr)')).join(' ') || '1fr' }}>
+          ${rowsDocs.map((d) => html`<div key=${d.id} className="lv-grid lv-row"><button type="button" className="lv-doc" onClick=${() => sh.go('doctors')}><${Avatar} name=${d.name} size=${50} tone=${d.tone} /><span className="left"><b>${d.short}</b><small>${d.role.split(' · ')[0]}</small></span></button>${nowCell(d)}${nextCell(d)}</div>`)}
           ${!rowsDocs.length && html`<div className="lv-empty-all">No doctors on duty right now.</div>`}</div>
-          ${tip && !sh.tourOn && html`<${DragTip} onClose=${closeTip} />`}
         </section>
         <div className="ov2-side">
           <section className="card dt" data-tour="doctors"><header className="row"><h3 className="grow">Doctors today</h3><button type="button" className="lv-all lv-all-sm" onClick=${() => sh.go('doctors')}>Schedule<span><${Icon} name="arrowright" size=${15} /></span></button></header>
@@ -285,36 +281,52 @@
   const URGW = { pain: 3, urgent: 3, priority: 2, routine: 0 };
 
   /* ================= Live queue ================= */
-  function QueueCard({ q }) {
+  function QueueCard({ q, drag, setDrag }) {
     const { s, commit } = useStore(); const sh = useShell(); const p = pat(s, q.patientId); const est = D.estimates(s)[q.token]; const [menu, setMenu] = useState(false);
-    const busy = D.inChair(s, q.doctorId); const over = D.overBy(s, q); const avg = D.avgFor(s, q.treatment);
-    return html`<article className=${cx('qcard', q.urgency !== 'routine' && q.status === 'waiting' && 'qcard-urgent', q.status === 'in' && over >= s.settings.softDelay && 'qcard-late')}>
-      <div className="row gap-sm"><${Token}>${q.token}<//><div className="grow left"><b>${p.name}</b><small>${q.treatment}</small></div><${IconBtn} icon="more" title="More actions" onClick=${() => setMenu(!menu)} /></div>
-      ${menu && html`<div className="menu">${q.status === 'waiting' && s.doctors.filter((d) => d.id !== q.doctorId && hoursFor(s, d.id, 0)).map((d) => html`<button type="button" key=${d.id} onClick=${() => { setMenu(false); commit((n) => ops.moveTo(n, q.token, d.id), `${q.token} moved to ${d.short}`); }}>Move to ${d.short}</button>`)}
+    const busy = D.inChair(s, q.doctorId); const over = D.overBy(s, q); const avg = D.avgFor(s, q.treatment); const d = doc(s, q.doctorId);
+    const waited = Math.max(0, s.now - q.arrivedAt); const late = q.status === 'in' && over >= s.settings.softDelay;
+    const canDrag = q.status === 'waiting' || q.status === 'in';
+    const callIn = () => commit((n) => ops.callIn(n, q.token), `${p.name} called in to ${d.short}${busy ? ` · ${pat(s, busy.patientId).name.split(' ')[0]} moved to billing` : ''}`, { ms: 5000 });
+    return html`<article className=${cx('qc', q.urgency !== 'routine' && q.status === 'waiting' && 'qc-urgent', late && 'qc-late', drag === q.token && 'qc-dragging')} draggable=${canDrag}
+        onDragStart=${canDrag ? (e) => { e.dataTransfer.setData('text/plain', q.token); e.dataTransfer.effectAllowed = 'move'; setDrag(q.token); } : undefined} onDragEnd=${() => setDrag(null)}>
+      <div className="row gap-sm qc-top"><span className="qc-av"><${Avatar} name=${p.name} size=${42} /><i>${q.token.replace('T-', '')}</i></span><div className="grow left"><b>${p.name}</b><small>${q.treatment}</small></div><button type="button" className="qc-more" aria-label="More actions" onClick=${() => setMenu(!menu)}><${Icon} name="more" size=${18} /></button></div>
+      ${menu && html`<div className="menu">${q.status === 'waiting' && s.doctors.filter((x) => x.id !== q.doctorId && hoursFor(s, x.id, 0)).map((x) => html`<button type="button" key=${x.id} onClick=${() => { setMenu(false); commit((n) => ops.moveTo(n, q.token, x.id), `${q.token} moved to ${x.short}`); }}>Move to ${x.short}</button>`)}
         ${q.status === 'waiting' && html`<button type="button" onClick=${() => { setMenu(false); commit((n) => ops.undoCheckIn(n, q.token), `Check-in undone for ${p.name} · fee refunded`); }}>Undo check-in (wrong patient)</button>`}
         <button type="button" onClick=${() => { setMenu(false); sh.go('patients', p.id); }}>Open profile</button></div>`}
-      <div className="row gap-sm wrap"><span className="row gap-xs muted small"><${Icon} name="stethoscope" size=${14} />${doc(s, q.doctorId).short}</span>
-        ${q.urgency !== 'routine' && html`<${Chip} tone="err">${q.urgency === 'emergency' ? 'Emergency' : 'Pain'}<//>`}<${Chip} tone=${q.kind === 'walkin' ? 'neutral' : 'info'}>${q.kind === 'walkin' ? 'Walk-in' : 'Appointment'}<//></div>
-      ${q.status === 'in' && html`<${Progress} value=${(s.now - q.startedAt) / avg} tone=${over >= s.settings.softDelay ? 'err' : ''} />`}
-      <div className="row gap-sm"><small className=${cx('grow', q.status === 'in' && over >= s.settings.softDelay ? 'err' : 'muted')}>
-        ${q.status === 'waiting' ? `Waiting ${s.now - q.arrivedAt} min · in ~${fmt(est)}` : q.status === 'in' ? `${s.now - q.startedAt} of ${avg} min${over > 0 ? ` · +${over}` : ''}` : q.status === 'billing' ? `${money(D.balanceOf(q))} due · fee paid` : `Done ${fmt(q.doneAt)}`}</small>
-        ${q.status === 'waiting' && html`<${Btn} size="sm" v="primary" disabled=${!!busy} title=${busy ? doc(s, q.doctorId).short + ' is with ' + pat(s, busy.patientId).name : ''} onClick=${() => commit((n) => ops.callIn(n, q.token), `${q.token} called in to ${doc(s, q.doctorId).short}`)}>Call in</${Btn}>`}
-        ${q.status === 'in' && html`<${Btn} size="sm" onClick=${() => commit((n) => ops.markDone(n, q.token), `${p.name}'s treatment done · moved to billing`)}>Mark done</${Btn}>`}
-        ${q.status === 'billing' && html`<${Btn} size="sm" v="primary" icon="rupee" onClick=${() => sh.open('collect', { token: q.token })}>Collect</${Btn}>`}
-        ${q.status === 'done' && html`<${Btn} size="sm" v="soft" onClick=${() => sh.open('book', { patientId: q.patientId, doctorId: q.doctorId, source: 'Next visit' })}>Book next</${Btn}>`}</div></article>`;
+      <div className="row gap-xs wrap qc-tags"><span className="qc-doc"><${Avatar} name=${d.name} size=${20} />${d.short}</span>${q.urgency !== 'routine' && html`<span className="qc-tag t-r">${q.urgency === 'emergency' ? 'Emergency' : 'In pain'}</span>`}<span className="qc-tag">${q.kind === 'walkin' ? 'Walk-in' : 'Appointment'}</span></div>
+      ${q.status === 'waiting' && html`<div className="qc-meter"><div className="row"><small className="grow">Waited <b>${D.fmtDur(waited)}</b></small><small>Turn ~<b>${fmt(est)}</b></small></div><span className="qc-bar"><i style=${{ width: Math.min(100, waited / 45 * 100) + '%' }} className=${cx(waited > 40 && 'hot')}></i></span></div>`}
+      ${q.status === 'in' && html`<div className="qc-meter"><div className="row"><small className=${cx('grow', late && 'err')}>${late ? `Running ${D.fmtDur(over)} over` : `${s.now - q.startedAt} of ${avg} min`}</small><small>since ${fmt(q.startedAt)}</small></div><span className="qc-bar"><i style=${{ width: Math.min(100, (s.now - q.startedAt) / avg * 100) + '%' }} className=${cx(late && 'hot')}></i></span></div>`}
+      ${q.status === 'billing' && html`<div className="qc-line"><span className="grow">To collect</span><b>${money(D.balanceOf(q))}</b></div>`}
+      ${q.status === 'done' && html`<div className="qc-line"><span className="grow">Finished</span><b>${fmt(q.doneAt)}</b></div>`}
+      <div className="qc-act">
+        ${q.status === 'waiting' && html`<button type="button" className="lv-btn lv-btn-g" onClick=${callIn}><${Icon} name="walk" size=${15} />Call in</button>`}
+        ${q.status === 'in' && html`<button type="button" className="lv-btn lv-btn-g" onClick=${() => commit((n) => ops.markDone(n, q.token), `${p.name}'s treatment done · moved to billing`)}><${Icon} name="check" size=${15} />Mark done</button>`}
+        ${q.status === 'billing' && html`<button type="button" className="lv-btn lv-btn-g" onClick=${() => sh.open('collect', { token: q.token })}><${Icon} name="rupee" size=${15} />Collect</button>`}
+        ${q.status === 'done' && html`<button type="button" className="lv-btn" onClick=${() => sh.open('book', { patientId: q.patientId, doctorId: q.doctorId, source: 'Next visit' })}><${Icon} name="calendar" size=${15} />Book next</button>`}</div></article>`;
   }
   function LiveQueue({ mobile }) {
-    const { s } = useStore(); const sh = useShell(); const [docF, setDocF] = useState('all'); const [col, setCol] = useState('waiting');
+    const { s, commit } = useStore(); const sh = useShell(); const [docF, setDocF] = useState('all'); const [col, setCol] = useState('waiting'); const [drag, setDrag] = useState(null); const [over, setOver] = useState(null); const [hit, setHit] = useState(null);
+    useEffect(() => { if (!hit) return; const t = setTimeout(() => setHit(null), 900); return () => clearTimeout(t); }, [hit]);
     const f = (st) => { const list = st === 'waiting' ? D.waitingFor(s) : s.queue.filter((q) => q.status === st); return list.filter((q) => docF === 'all' || q.doctorId === docF).sort((a, b) => st === 'done' ? b.doneAt - a.doneAt : 0); };
-    const cols = [['waiting', 'Waiting', 'warn'], ['in', 'In treatment', 'ok'], ['billing', 'Treatment done · billing', 'lime'], ['done', 'Completed', 'neutral']];
-    return html`<div className="page">
-      ${!mobile && html`<${PageHead} title="Live queue" sub="One clinic token for all doctors. Updates live on every device."><${Btn} icon="users" onClick=${() => { const d = D.delays(s)[0]; sh.open('manage', { doctorId: d ? d.doctor.id : 'amritha' }); }}>Manage queue</${Btn}><${Btn} v="primary" icon="walk" onClick=${() => sh.open('walkin')}>Add walk-in</${Btn}><//>`}
-      <div className="row wrap gap-sm"><${Seg} items=${[{ value: 'all', label: 'All doctors' }, ...s.doctors.filter((d) => hoursFor(s, d.id, 0)).map((d) => ({ value: d.id, label: d.short }))]} value=${docF} onChange=${setDocF} size="sm" /><div className="grow"></div>${!mobile && html`<${Chip} tone="lime" dot>AI wait estimates on<//>`}</div>
-      <${DelayBanner} />
-      ${mobile ? html`<${Seg} items=${cols.map(([k, l]) => ({ value: k, label: `${l.split(' ·')[0].replace('Treatment done', 'Billing')} ${f(k).length}` }))} value=${col} onChange=${setCol} size="sm" className="seg-fill" />
-        <div className="stack">${f(col).length ? f(col).map((q) => html`<${QueueCard} key=${q.token} q=${q} />`) : html`<${Empty} title="Nobody here" />`}</div>`
-      : html`<div className="board">${cols.map(([k, l, t]) => html`<section key=${k} className="col"><header className="row gap-sm"><${Chip} tone=${t} dot>${l}<//><div className="grow"></div><b className="muted">${f(k).length}</b></header>
-          ${f(k).length ? f(k).map((q) => html`<${QueueCard} key=${q.token} q=${q} />`) : html`<p className="muted small pad-sm">Nobody here</p>`}</section>`)}</div>`}</div>`;
+    const cols = [['waiting', 'Waiting', 'clock', 'Drag to In treatment to call in'], ['in', 'In treatment', 'stethoscope', 'Drop here to call in'], ['billing', 'Billing', 'rupee', 'Drop here to mark done'], ['done', 'Completed', 'checkcircle', '']];
+    const dq = drag && s.queue.find((x) => x.token === drag);
+    const accepts = (k) => dq && ((k === 'in' && dq.status === 'waiting') || (k === 'billing' && dq.status === 'in'));
+    const drop = (k) => { if (!dq || !accepts(k)) return; const nm = pat(s, dq.patientId).name;
+      if (k === 'in') { const b = D.inChair(s, dq.doctorId); commit((n) => ops.callIn(n, dq.token), `${nm} called in to ${doc(s, dq.doctorId).short}${b ? ` · ${pat(s, b.patientId).name.split(' ')[0]} moved to billing` : ''}`, { ms: 5000 }); }
+      else commit((n) => ops.markDone(n, dq.token), `${nm}'s treatment done · moved to billing`, { ms: 5000 });
+      setHit(k); setDrag(null); setOver(null); };
+    const waitAvg = (() => { const w = f('waiting'); return w.length ? Math.round(w.reduce((a, q) => a + Math.max(0, s.now - q.arrivedAt), 0) / w.length) : 0; })();
+    return html`<div className="page page-scroll">
+      ${!mobile && html`<${PageHead} title="Live queue" sub="One clinic token for all doctors. Drag a card to the next stage, or use its button."><${Btn} icon="users" onClick=${() => { const d = D.delays(s)[0]; sh.open('manage', { doctorId: d ? d.doctor.id : 'amritha' }); }}>Manage queue</${Btn}><${Btn} v="primary" icon="walk" onClick=${() => sh.open('walkin')}>Add walk-in</${Btn}><//>`}
+      <div className="row wrap gap-sm"><${Seg} items=${[{ value: 'all', label: 'All doctors' }, ...s.doctors.filter((d) => hoursFor(s, d.id, 0)).map((d) => ({ value: d.id, label: d.short }))]} value=${docF} onChange=${setDocF} size="sm" /><div className="grow"></div>${!mobile && html`<span className="lq-avg"><${Icon} name="clock" size=${15} />Average wait <b>${D.fmtDur(waitAvg)}</b></span><${Chip} tone="lime" dot>AI wait estimates on<//>`}</div>
+      ${mobile ? html`<${Seg} items=${cols.map(([k, l]) => ({ value: k, label: `${l} ${f(k).length}` }))} value=${col} onChange=${setCol} size="sm" className="seg-fill" />
+        <div className="stack">${f(col).length ? f(col).map((q) => html`<${QueueCard} key=${q.token} q=${q} drag=${drag} setDrag=${setDrag} />`) : html`<${Empty} title="Nobody here" />`}</div>`
+      : html`<div className="lq">${cols.map(([k, l, ic, hint]) => html`<section key=${k} className=${cx('lq-col', 'lq-' + k, accepts(k) && 'lq-can', over === k && accepts(k) && 'lq-over', hit === k && 'lq-hit')}
+            onDragOver=${(e) => { if (accepts(k)) { e.preventDefault(); if (over !== k) setOver(k); } }} onDragLeave=${(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setOver(null); }} onDrop=${(e) => { e.preventDefault(); drop(k); }}>
+          <header className="row gap-sm lq-h"><span className="lq-ic"><${Icon} name=${ic} size=${16} /></span><b className="grow">${l}</b><span className="lq-n">${f(k).length}</span></header>
+          ${accepts(k) && html`<div className="lq-drop"><${Icon} name=${k === 'in' ? 'walk' : 'check'} size=${15} />${hint}</div>`}
+          ${f(k).map((q) => html`<${QueueCard} key=${q.token} q=${q} drag=${drag} setDrag=${setDrag} />`)}
+          ${!f(k).length && !accepts(k) && html`<p className="lq-empty">Nobody here</p>`}</section>`)}</div>`}</div>`;
   }
 
   /* ================= Appointments ================= */
@@ -348,7 +360,9 @@
         ${view === 'list' ? html`
         <div className="ap-chips">${[['all', 'All', all.length], ['confirmed', 'Confirmed', cnt('confirmed')], ['unconfirmed', 'Unconfirmed', cnt('unconfirmed')], ['checked', 'Checked in', cnt('checked')], ['done', 'Done', cnt('done')], ['cancelled', 'Cancelled', cnt('cancelled')]].filter(([k, , n]) => k === 'all' || n).map(([k, l, n]) => html`<button type="button" key=${k} className=${cx('ap-chip', stF === k && 'on')} onClick=${() => setStF(k)}>${l}<i>${n}</i></button>`)}</div>
         <div className="ap-table" role="table"><div className="ap-tr ap-th" role="row"><span>Time</span><span>Patient</span><span>Treatment</span><span>Doctor</span><span>Status</span><span></span></div>
-          ${rows.map((a) => { const p = pat(s, a.patientId); return html`<button type="button" key=${a.id} className=${cx('ap-tr', day === 0 && a.time + a.duration < s.now && 'past')} role="row" onClick=${() => sh.open('appt', { apptId: a.id })}><span className="ap-time"><b>${fmt(a.time)}</b><small>${a.duration} min</small></span><span className="row gap-sm"><${Avatar} name=${p.name} size=${34} /><span className="left"><b>${p.name}</b><small>${p.phone || p.id}</small></span></span><span>${a.treatment}</span><span className="row gap-sm"><${Avatar} name=${doc(s, a.doctorId).name} size=${26} /><span>${doc(s, a.doctorId).short}</span></span><span><${StatusChip} status=${a.status} /></span><span className="ap-go"><${Icon} name="chevronright" size=${17} /></span></button>`; })}
+          ${rows.map((a) => { const p = pat(s, a.patientId); const canIn = day === 0 && ['confirmed', 'unconfirmed'].includes(a.status); const go = () => sh.open('appt', { apptId: a.id });
+            return html`<div key=${a.id} className="ap-tr" role="row" tabIndex="0" onClick=${go} onKeyDown=${(e) => e.key === 'Enter' && go()}><span className="ap-time"><b>${fmt(a.time)}</b><small>${a.duration} min</small></span><span className="row gap-sm"><${Avatar} name=${p.name} size=${34} /><span className="left"><b>${p.name}</b><small>${p.phone || p.id}</small></span></span><span>${a.treatment}</span><span className="row gap-sm"><${Avatar} name=${doc(s, a.doctorId).name} size=${26} /><span>${doc(s, a.doctorId).short}</span></span><span><${StatusChip} status=${a.status} /></span>
+              <span className="ap-act">${canIn ? html`<button type="button" className="lv-btn lv-btn-g" onClick=${(e) => { e.stopPropagation(); sh.open('checkin', { apptId: a.id }); }}><${Icon} name="check" size=${15} />Check in</button>` : html`<span className="ap-go"><${Icon} name="chevronright" size=${17} /></span>`}</span></div>`; })}
           ${!rows.length && html`<${Empty} title=${qq ? 'No one matches that search' : 'No appointments on this day'} icon="calendar" />`}</div>`
         : html`<div className="row wrap gap-sm ap-legend">${[['Confirmed', 'info'], ['Unconfirmed', 'neutral'], ['Checked in', 'ok'], ['Cancelled', 'err'], ['Free · click to book', 'lime']].map(([l, t]) => html`<${Chip} key=${l} tone=${t} dot>${l}<//>`)}</div>
       <div className="cal card card-flush"><div className="cal-times"><div className="cal-head"></div>${Array.from({ length: (END - START) / 30 }, (_, i) => html`<div key=${i} className="cal-tick" style=${{ height: 30 * PX }}>${i % 2 === 0 ? fmt(START + i * 30).replace(':00', '') : ''}</div>`)}</div>
@@ -566,23 +580,38 @@
 
   /* ================= Settings ================= */
   function ClinicSettings({ mobile }) {
-    const { s, set, reset } = useStore();
+    const { s, set, commit, reset } = useStore(); const sh = useShell();
     const upd = (patch) => set((x) => ({ ...x, settings: { ...x.settings, ...patch } }));
-    return html`<div className="page">${!mobile && html`<${PageHead} title="Settings" sub="Set during onboarding by the doctor or manager." />`}
+    /* times and alerts change wait estimates for the whole clinic, so edits are held as a draft and saved only after a confirmation card */
+    const [dr, setDr] = useState({}); const [tt, setTt] = useState({});
+    const val = (k) => (k in dr ? dr[k] : s.settings[k]); const tv = (t) => (t.id in tt ? tt[t.id] : t.avg);
+    const changes = [
+      ...s.treatments.filter((t) => t.id in tt && tt[t.id] !== t.avg).map((t) => ({ k: 't' + t.id, label: `${t.name} time`, from: `${t.avg} min`, to: `${tt[t.id]} min` })),
+      ...[['softDelay', 'Soft alert'], ['hardDelay', 'Delay alert']].filter(([k]) => k in dr && dr[k] !== s.settings[k]).map(([k, l]) => ({ k, label: l, from: `${s.settings[k]} min over`, to: `${dr[k]} min over` })),
+      ...[['aiRefill', 'Suggest who fills cancelled slots'], ['aiDrafts', 'Draft reminders and replies'], ['aiWait', 'Re-estimate wait times']].filter(([k]) => k in dr && dr[k] !== s.settings[k]).map(([k, l]) => ({ k, label: l, from: s.settings[k] ? 'On' : 'Off', to: dr[k] ? 'On' : 'Off' })),
+    ];
+    const save = () => sh.confirm({ kind: 'settings', changes, onSave: () => {
+      const by = (s.user.name || 'Reception').split(' ')[0];
+      commit((n) => { n.treatments = n.treatments.map((t) => (t.id in tt ? { ...t, avg: tt[t.id] } : t)); n.settings = { ...n.settings, ...dr }; ops.team(n, `${by} changed clinic settings: ${changes.map((c) => `${c.label} ${c.from} → ${c.to}`).join(', ')}`, null, by); }, `${changes.length} setting${changes.length === 1 ? '' : 's'} saved · the team was notified`);
+      setDr({}); setTt({}); } });
+    const step = (v, d, min, max) => Math.max(min, Math.min(max, v + d));
+    const stepper = (id, v, on, min, max, by, unit) => html`<span className="st-step"><button type="button" aria-label="Less" onClick=${() => on(step(v, -by, min, max))}>–</button><input id=${id} type="number" min=${min} max=${max} step=${by} value=${v} onInput=${(e) => on(Math.max(min, Math.min(max, +e.target.value || min)))} /><button type="button" aria-label="More" onClick=${() => on(step(v, by, min, max))}>+</button><small>${unit}</small></span>`;
+    return html`<div className="page page-scroll">${!mobile && html`<${PageHead} title="Settings" sub="Changes to times and alerts affect the whole clinic, so you confirm them before they’re saved." />`}
       <div className="split">
         <section className="card"><header className="card-head"><h3>Average treatment time</h3><div className="grow"></div><${Chip} tone="neutral">Set by Dr Amritha · onboarding<//></header>
-          ${s.treatments.map((t, i) => html`<div key=${t.id} className="kv"><span>${t.name}</span><span className="row gap-sm"><input id=${'tt-' + t.id} className="num-in" type="number" min="5" max="180" step="5" value=${t.avg} onInput=${(e) => { const v = Math.max(5, +e.target.value || 5); set((x) => { const n = { ...x, treatments: x.treatments.map((y, j) => j === i ? { ...y, avg: v } : y) }; return n; }); }} /><small className="muted">min</small></span></div>`)}</section>
+          ${s.treatments.map((t) => html`<div key=${t.id} className=${cx('kv', tv(t) !== t.avg && 'kv-ch')}><span>${t.name}${tv(t) !== t.avg && html`<small className="st-was">was ${t.avg} min</small>`}</span>${stepper('tt-' + t.id, tv(t), (v) => setTt((x) => ({ ...x, [t.id]: v })), 5, 180, 5, 'min')}</div>`)}</section>
         <div className="stack">
           <section className="card"><header className="card-head"><h3>Delay alerts</h3></header>
-            <div className="kv"><span><b>Soft alert</b><small className="muted block">Receptionist only</small></span><span className="row gap-sm"><input id="st-soft" className="num-in" type="number" value=${s.settings.softDelay} onInput=${(e) => upd({ softDelay: Math.max(1, +e.target.value || 1) })} /><small className="muted">min over</small></span></div>
-            <div className="kv"><span><b>Delay alert</b><small className="muted block">Receptionist and doctor</small></span><span className="row gap-sm"><input id="st-hard" className="num-in" type="number" value=${s.settings.hardDelay} onInput=${(e) => upd({ hardDelay: Math.max(1, +e.target.value || 1) })} /><small className="muted">min over</small></span></div></section>
+            <div className=${cx('kv', val('softDelay') !== s.settings.softDelay && 'kv-ch')}><span><b>Soft alert</b><small className="muted block">Receptionist only</small></span>${stepper('st-soft', val('softDelay'), (v) => setDr((x) => ({ ...x, softDelay: v })), 1, 60, 1, 'min over')}</div>
+            <div className=${cx('kv', val('hardDelay') !== s.settings.hardDelay && 'kv-ch')}><span><b>Delay alert</b><small className="muted block">Receptionist and doctor</small></span>${stepper('st-hard', val('hardDelay'), (v) => setDr((x) => ({ ...x, hardDelay: v })), 1, 120, 1, 'min over')}</div></section>
           <section className="card"><header className="card-head"><span className="tile tile-lime"><${Icon} name="sparkles" size=${18} /></span><h3>Flow AI permissions</h3></header>
-            ${[['askFirst', 'Ask before every action', 'Messages, queue moves and bookings need approval', true], ['aiRefill', 'Suggest who fills cancelled slots', 'Shown as a suggestion card'], ['aiDrafts', 'Draft reminders and replies', 'Drafts wait in “Needs your OK”'], ['aiWait', 'Re-estimate wait times', 'Updates the live queue']].map(([k, a, b, lock]) => html`<div key=${k} className="kv"><span><b>${a}</b><small className="muted block">${b}</small></span><span className="row gap-sm">${lock && html`<${Icon} name="lock" size=${14} className="muted" />`}<${Toggle} id=${'ai-' + k} on=${s.settings[k]} label=${a} onChange=${(v) => !lock && upd({ [k]: v })} /></span></div>`)}</section>
+            ${[['askFirst', 'Ask before every action', 'Messages, queue moves and bookings need approval', true], ['aiRefill', 'Suggest who fills cancelled slots', 'Shown as a suggestion card'], ['aiDrafts', 'Draft reminders and replies', 'Drafts wait in “Needs your OK”'], ['aiWait', 'Re-estimate wait times', 'Updates the live queue']].map(([k, a, b, lock]) => html`<div key=${k} className=${cx('kv', !lock && val(k) !== s.settings[k] && 'kv-ch')}><span><b>${a}</b><small className="muted block">${b}</small></span><span className="row gap-sm">${lock && html`<${Icon} name="lock" size=${14} className="muted" />`}<${Toggle} id=${'ai-' + k} on=${val(k)} label=${a} onChange=${(v) => !lock && setDr((x) => ({ ...x, [k]: v }))} /></span></div>`)}</section>
           <section className="card"><header className="card-head"><h3>Demo controls</h3></header>
             <p className="muted small">This demo runs a clinic clock so delays and waits change. Data stays in this browser only.</p>
             <div className="kv"><span>Clinic clock</span><span className="row gap-sm"><b>${fmt(s.now)}</b><${Toggle} id="clk" on=${s.settings.clockRunning} label="Run clock" onChange=${(v) => upd({ clockRunning: v })} /></span></div>
             <div className="kv"><span>Speed</span><${Seg} size="sm" items=${[{ value: 60, label: 'Real time' }, { value: 4, label: 'Fast demo' }]} value=${s.settings.speed} onChange=${(v) => upd({ speed: v })} /></div>
-            <div className="row gap-sm wrap"><${Btn} size="sm" icon="clock" onClick=${() => set((x) => ({ ...x, now: Math.min(19 * 60, x.now + 15) }))}>Skip 15 min</${Btn}><${Btn} size="sm" v="danger" icon="refresh" onClick=${reset}>Reset demo data</${Btn}></div></section></div></div></div>`;
+            <div className="row gap-sm wrap"><${Btn} size="sm" icon="clock" onClick=${() => set((x) => ({ ...x, now: Math.min(19 * 60, x.now + 15) }))}>Skip 15 min</${Btn}><${Btn} size="sm" v="danger" icon="refresh" onClick=${reset}>Reset demo data</${Btn}></div></section></div></div>
+      ${changes.length > 0 && html`<div className="st-bar" role="status"><span className="st-dot"></span><b className="grow">${changes.length} unsaved change${changes.length === 1 ? '' : 's'}</b><button type="button" className="lv-btn" onClick=${() => { setDr({}); setTt({}); }}>Discard</button><button type="button" className="lv-btn lv-btn-g" onClick=${save}><${Icon} name="check" size=${15} />Review & save</button></div>`}</div>`;
   }
 
   window.DFP = { Overview, LiveQueue, Appointments, Patients, Doctors, Followups, Enquiries, Messages, Billing, Transactions, Notifications, ClinicSettings, notifications, scheduleRows, DelayBanner, AISummary, ClockChip, QueueCard };

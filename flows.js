@@ -9,7 +9,7 @@
     const sh = useShell();
     const close = onClose || sh.close;
     useEffect(() => { const k = (e) => { if (e.key === 'Escape') close(); }; window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k); }, [close]);
-    if (center && !sh.mobile) return html`<div className="overlay overlay-c" onMouseDown=${(e) => e.target === e.currentTarget && close()}><div className="cmodal" role="dialog" aria-modal="true" aria-label=${title}>
+    if (!modal && !sh.mobile) return html`<div className="overlay overlay-c" onMouseDown=${(e) => e.target === e.currentTarget && close()}><div className=${cx('cmodal', !wide && !center && 'cmodal-sm')} role="dialog" aria-modal="true" aria-label=${title}>
         <header className="drawer-head"><div className="grow"><h2>${title}</h2>${sub && html`<p>${sub}</p>`}</div><${IconBtn} icon="x" title="Close" onClick=${close} v="line" /></header>
         <div className="drawer-body">${children}</div>${footer && html`<footer className="drawer-foot">${footer}</footer>`}</div></div>`;
     if (modal) return html`<div className="overlay" onMouseDown=${(e) => e.target === e.currentTarget && close()}><div className="modal" role="dialog" aria-modal="true" aria-label=${title}>${children}</div></div>`;
@@ -412,10 +412,18 @@
       <div className="cf-lab">Message <small className="muted">· {name}, {late}, {time} fill in for each patient</small></div>
       <textarea className="cf-ta" rows="3" value=${text} onInput=${(e) => setText(e.target.value)}></textarea><//>`;
   }
+  /* settings: these change estimates for everyone, so show exactly what changes and ask first */
+  function SettingsCard({ changes, onSave, onClose }) {
+    const { s } = useStore(); const team = s.threads.length;
+    return html`<${Card} title="Save these changes?" icon="alert" tone="err" onClose=${onClose} foot=${html`<${Btn} icon="edit" onClick=${onClose}>Go back and edit</${Btn}><span className="grow"></span><${Btn} v="primary" icon="check" onClick=${() => { onSave(); onClose(); }}>Yes, save changes</${Btn}>`}>
+      <div className="cf-list">${changes.map((c) => html`<div key=${c.k} className="cf-row on cf-chg"><span className="grow left"><b>${c.label}</b></span><span className="cf-from">${c.from}</span><${Icon} name="arrowright" size=${14} /><span className="cf-to">${c.to}</span></div>`)}</div>
+      <div className="cf-what"><${Icon} name="info" size=${16} /><span><b>What this affects:</b> wait times, free slots and Flow AI suggestions are worked out again for every doctor straight away. Patients already told a time are not messaged.</span></div>
+      <p className="cf-note">The doctor and ${team} team member${team === 1 ? '' : 's'} get a notice saying you made this change.</p><//>`;
+  }
   function ConfirmHost() {
     const sh = useShell(); const c = sh.confirmBox; if (!c) return null;
     const close = () => sh.confirm(null);
-    return c.kind === 'inform' ? html`<${InformCard} key=${c.key} doctorId=${c.doctorId} onClose=${close} />` : html`<${ConfirmCard} key=${c.key} ...${c} onClose=${close} />`;
+    return c.kind === 'inform' ? html`<${InformCard} key=${c.key} doctorId=${c.doctorId} onClose=${close} />` : c.kind === 'settings' ? html`<${SettingsCard} key=${c.key} ...${c} onClose=${close} />` : html`<${ConfirmCard} key=${c.key} ...${c} onClose=${close} />`;
   }
   /* run a Flow AI action: confirm card first for calls, WhatsApp and sends */
   function useRunAction(onAsk) {

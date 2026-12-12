@@ -8,23 +8,37 @@
   const useLayoutEffect = D.React.useLayoutEffect;
 
   const css = `
-.ldr{display:flex;flex-direction:column;align-items:center;padding:10px 0}
-.ldr-scene{position:relative;width:400px;height:150px}
-.ldr-track{position:absolute;left:36px;right:36px;top:104px;height:3px;border-radius:2px;background:#DCE6D8;overflow:hidden}.ldr-track i{display:block;height:100%;background:linear-gradient(90deg,#8BD45E,#2D9F54);border-radius:2px}
-.ldr-st{position:absolute;top:90px;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:6px}
-.ldr-st small{font-size:11.5px;font-weight:600;color:var(--ob-mu);white-space:nowrap}
-.ldr-dot{position:relative;width:32px;height:32px;border-radius:50%;background:#fff;color:var(--ob-mu2);display:grid;place-items:center;box-shadow:0 6px 14px -10px rgba(20,60,20,.6);transition:background .25s,color .25s}
-.ldr-dot.on{background:var(--ob-gl);color:var(--ob-g)}
-.ldr-tooth{width:38px;height:38px;margin-top:-3px}.ldr-tooth.on{background:linear-gradient(135deg,#34AE5C,#1F8E45);color:#fff}
-.ldr-ok{position:absolute;right:-3px;top:-3px;width:16px;height:16px;border-radius:50%;background:var(--ob-lime);color:#121512;display:grid;place-items:center;border:2px solid #fff}
-.ldr-spark{position:absolute;left:-12px;top:-12px;color:#8BD45E;font-size:14px}
-.ldr-pt{position:absolute;top:32px;display:flex;flex-direction:column;align-items:center;gap:4px;width:80px}
-.ldr-av{width:44px;height:44px;border-radius:50%;background:url(img/pt-anjali.jpg) center/cover,#E6F6DC;border:3px solid #fff;box-shadow:0 10px 20px -12px rgba(20,60,20,.7)}
-.ldr-pt .ldr-orb{width:24px;height:24px;position:absolute;right:-2px;top:-6px}
-.ldr-tok{position:absolute;left:50%;margin-left:-30px;top:-28px;font-size:10.5px;font-weight:700;background:#121512;color:#fff;padding:3px 7px;border-radius:7px;white-space:nowrap}
-.ldr-t{font-size:24px;font-weight:600;letter-spacing:-.6px;margin-top:22px;text-align:center}
-.ldr-cap{font-size:14px;color:var(--ob-mu);margin-top:6px;text-align:center;animation:ldrcap .35s ease}
-@keyframes ldrcap{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+.al{display:flex;flex-direction:column;align-items:center;padding:6px 0}
+.al-stage{position:relative;width:440px;height:330px;display:grid;place-items:center}
+.al-aura{position:absolute;width:250px;height:250px;border-radius:50%;background:conic-gradient(from 0deg,#C6F07A,#7ED957,#2D9F54,#B8EC6E,#E4FA8A,#C6F07A);filter:blur(38px);opacity:.55;animation:alspin 6s linear infinite,albreath 2.4s ease-in-out infinite}
+@keyframes alspin{to{transform:rotate(360deg)}}@keyframes albreath{50%{opacity:.8;transform:scale(1.08) rotate(180deg)}}
+.al-scan{position:absolute;width:300px;height:300px;fill:none}
+.al-scan circle{stroke:#D3E7C6;stroke-width:1.2;stroke-dasharray:3 6}
+.al-scan .al-arc{stroke:#2D9F54;stroke-width:2.5;stroke-dasharray:90 714;stroke-linecap:round;stroke-opacity:.8;transform-origin:150px 150px;animation:alspin 1.8s cubic-bezier(.5,.1,.5,.9) infinite}
+.al-orb{position:relative;width:150px;height:150px;border-radius:50%;display:grid;place-items:center;background:radial-gradient(circle at 32% 28%,#FFF 0%,#EFFFD2 9%,#B8EC6E 30%,#5FC14B 58%,#23974A 82%,#14713A 100%);background-size:150% 150%;box-shadow:0 30px 60px -20px rgba(35,151,74,.65),inset -8px -12px 26px rgba(10,80,30,.35),inset 6px 8px 18px rgba(255,255,255,.5);animation:orbshift 4s ease-in-out infinite,alfloat 2.4s ease-in-out infinite}
+@keyframes alfloat{50%{transform:translateY(-6px)}}
+.al-shine{position:absolute;left:20%;top:12%;width:36%;height:20%;border-radius:50%;background:rgba(255,255,255,.7);filter:blur(3px);transform:rotate(-20deg)}
+.al-tooth{position:relative;width:64px;height:64px;filter:drop-shadow(0 4px 10px rgba(10,70,30,.35))}
+.al-line{fill:none;stroke:#fff;stroke-width:1.4;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:100;stroke-dashoffset:100;animation:aldraw 2.4s ease-in-out infinite}
+.al-fill{fill:#fff;opacity:0;animation:alfillin 2.4s ease-in-out infinite}
+@keyframes aldraw{0%{stroke-dashoffset:100}45%,100%{stroke-dashoffset:0}}
+@keyframes alfillin{0%,40%{opacity:0}60%,88%{opacity:.95}100%{opacity:0}}
+.al-spark{position:absolute;color:#fff;font-size:14px;opacity:0;text-shadow:0 0 8px rgba(255,255,255,.9);animation:altwinkle 2.4s ease-in-out infinite}
+.al-spark.s1{left:34px;top:40px;animation-delay:.2s}.al-spark.s2{right:30px;top:58px;font-size:18px;animation-delay:.45s}.al-spark.s3{right:44px;bottom:36px;font-size:11px;animation-delay:.7s}
+@keyframes altwinkle{0%,50%{opacity:0;transform:scale(.3) rotate(0)}65%{opacity:1;transform:scale(1.1) rotate(45deg)}85%,100%{opacity:0;transform:scale(.4) rotate(90deg)}}
+.al-fact{position:absolute;display:flex;align-items:center;gap:8px;height:38px;padding:0 14px 0 6px;border-radius:19px;background:rgba(255,255,255,.82);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);box-shadow:0 14px 30px -18px rgba(20,60,20,.55),inset 0 0 0 1px rgba(255,255,255,.9);font-size:12.5px;font-weight:700;white-space:nowrap;opacity:0;animation:alfact .6s cubic-bezier(.2,.9,.3,1.2) forwards,alfloat 3s ease-in-out infinite}
+.al-fact span{width:26px;height:26px;border-radius:50%;background:#E6F6DC;color:#2D9F54;display:grid;place-items:center}
+.al-fact.f0{left:-34px;top:40px;animation-delay:.25s,.85s}.al-fact.f1{right:-58px;top:132px;animation-delay:.7s,1.3s}.al-fact.f2{left:-20px;bottom:30px;animation-delay:1.15s,1.75s}
+@keyframes alfact{from{opacity:0;transform:translateY(10px) scale(.85)}to{opacity:1;transform:none}}
+.al-dot{position:absolute;width:6px;height:6px;border-radius:50%;background:#8BD45E;opacity:.0;animation:aldot 2.4s ease-in infinite}
+.al-dot.d0{left:70px;top:40px}.al-dot.d1{right:80px;top:30px;animation-delay:.4s}.al-dot.d2{right:40px;bottom:80px;animation-delay:.8s}.al-dot.d3{left:60px;bottom:30px;animation-delay:1.2s}.al-dot.d4{left:20px;top:170px;animation-delay:1.6s}.al-dot.d5{right:110px;bottom:20px;animation-delay:2s}
+@keyframes aldot{0%{opacity:0;transform:none}20%{opacity:.9}100%{opacity:0;transform:translate(var(--x,0),var(--y,0)) scale(.3)}}
+.al-dot.d0{--x:80px;--y:110px}.al-dot.d1{--x:-70px;--y:120px}.al-dot.d2{--x:-90px;--y:-40px}.al-dot.d3{--x:90px;--y:-100px}.al-dot.d4{--x:130px;--y:-10px}.al-dot.d5{--x:-20px;--y:-130px}
+.al-t{font-size:25px;font-weight:600;letter-spacing:-.6px;margin-top:8px;text-align:center;background:linear-gradient(90deg,#121512 0%,#121512 40%,#2D9F54 50%,#121512 60%,#121512 100%);background-size:200% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:alshim 2.4s linear infinite}
+@keyframes alshim{from{background-position:100% 0}to{background-position:-100% 0}}
+.al-sub{font-size:14px;color:var(--ob-mu);margin-top:6px;text-align:center;animation:fadeup .35s ease}
+@keyframes fadeup{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.al *{animation:none!important}.al-fact{opacity:1}.al-fill{opacity:.95}.al-line{stroke-dashoffset:0}}
 
 .ob{position:fixed;inset:0;background:#EDF2EC;font-family:Manrope,system-ui,sans-serif;color:#121512;overflow:hidden;
   --ob-soft:#F4F7F3;--ob-ln:#E3EAE2;--ob-tx:#2A302A;--ob-mu:#7A837A;--ob-mu2:#A3ACA3;--ob-g:#2D9F54;--ob-g2:#1F8E45;--ob-gl:#E6F6DC;--ob-lime:#C6F07A;--ob-limeb:#EAF8D6;--ob-red:#D64545}
@@ -246,6 +260,7 @@
     file: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h5"/>',
     link: '<path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/>',
     cal: '<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/>',
+    clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
     spark: '<path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5 18 18M6 18l2.5-2.5M15.5 8.5 18 6"/>',
     wa: '<path d="M3 21l1.6-4.7A8.5 8.5 0 1 1 8 19.7z"/><path d="M9 9.5c.5 2 2 3.6 4 4.4l1.2-1.1 2 .9c-.2 1.3-1.3 2-2.6 1.8-3-.5-5.6-3.1-6-6.1-.2-1.3.6-2.4 1.8-2.6l.9 2z"/>',
     tooth: '<path d="M7 3c-2.5 0-4 2-4 4.5 0 3 1.5 4.5 2 7S6 21 7.5 21s1.6-3 2.5-5 1-2 2-2 1.1 0 2 2 1 5 2.5 5 2-4 2.5-6.5 2-4 2-7C21 5 19.5 3 17 3c-2 0-3 1-5 1S9 3 7 3Z"/>',
@@ -701,38 +716,29 @@
     </div>`;
   }
 
-  /* app-open loader: a tiny clinic story. A patient walks in, Flow gives a token and a chair, the tooth gets fixed. Loops every 2.4 s. */
-  function useLoop(len) {
-    const [t, setT] = useState(0);
-    useEffect(() => { const reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches; if (reduce) { setT(len * 0.85); return; }
-      let raf; const t0 = performance.now(); const f = () => { setT(((performance.now() - t0) / 1000) % len); raf = requestAnimationFrame(f); }; raf = requestAnimationFrame(f); return () => cancelAnimationFrame(raf); }, []);
-    return t;
-  }
-  function Loader({ text = 'Opening your front desk' }) {
-    const L = 2.4; const t = useLoop(L); const p = t / L;
-    const ease = (x) => (x < 0.5 ? 2 * x * x : 1 - Math.pow(-2 * x + 2, 2) / 2);
-    const seg = (a, b) => ease(clamp(0, 1, (p - a) / (b - a)));
-    const X = [36, 200, 364];
-    const x = p < 0.1 ? X[0] - 40 + 40 * seg(0, 0.1) : p < 0.42 ? X[0] + (X[1] - X[0]) * seg(0.12, 0.42) : X[1] + (X[2] - X[1]) * seg(0.56, 0.8);
-    const fade = p > 0.92 ? 1 - (p - 0.92) / 0.08 : p < 0.06 ? p / 0.06 : 1;
-    const walk = (p > 0.12 && p < 0.42) || (p > 0.56 && p < 0.8) ? Math.abs(Math.sin(t * 14)) * 3 : 0;
-    const tok = seg(0.4, 0.48); const fixed = seg(0.8, 0.86); const line1 = seg(0.12, 0.42); const line2 = seg(0.56, 0.8);
-    const cap = p < 0.4 ? 'A patient walks in…' : p < 0.78 ? 'Flow gives a token and finds a free chair' : 'Treated, billed and reminded ✓';
-    const st = (i, label, icon, on) => html`<div className="ldr-st" style=${{ left: X[i] }}><span className=${cx('ldr-dot', on && 'on')}>${icon}</span><small>${label}</small></div>`;
+  /* app-open loader: Flow "reads" the clinic. The orb draws and polishes a tooth while what it finds about today floats in around it. */
+  function Loader({ text = 'Flow is getting your day ready' }) {
+    let facts = [['users', '12 patients booked today'], ['clock', 'Watching for late doctors'], ['spark', 'Looking for free slots']];
+    try { const st = D.useStore().s; const n = st.appts.filter((a) => a.day === 0 && a.status !== 'cancelled').length; const late = D.lateDocs(st)[0]; const w = st.queue.filter((q) => q.status === 'waiting').length;
+      facts = [['users', `${n} patients booked today`], ['clock', late ? `${late.doctor.short} is running late` : 'All doctors on time'], ['spark', `${w} in the queue · wait times set`]]; } catch (e) {}
+    const lines = ['Reading today’s appointments', 'Lining up the queue', 'Checking on the doctors'];
+    const [i, setI] = useState(0); useEffect(() => { const t = setInterval(() => setI((x) => (x + 1) % lines.length), 800); return () => clearInterval(t); }, []);
+    const tooth = 'M7 3c-2.5 0-4 2-4 4.5 0 3 1.5 4.5 2 7S6 21 7.5 21s1.6-3 2.5-5 1-2 2-2 1.1 0 2 2 1 5 2.5 5 2-4 2.5-6.5 2-4 2-7C21 5 19.5 3 17 3c-2 0-3 1-5 1S9 3 7 3Z';
     return html`<div className="ob" role="status" aria-label=${text + '…'}>
       <div className="ob-glow" style=${{ width: 700, height: 700, right: -220, top: -300, background: 'radial-gradient(circle,#DDF5C8,rgba(221,245,200,0) 70%)' }}></div>
-      <div className="ob-full"><${D.Logo} size=${28} /><${Fit} w=${480} on=${true}><div className="ldr">
-        <div className="ldr-scene">
-          <div className="ldr-track"><i style=${{ width: (line1 * 50 + line2 * 50) + '%' }}></i></div>
-          ${st(0, 'Walks in', ic('user', 15), p > 0.08)}${st(1, 'Token & chair', ic('cal', 15), tok > 0.5)}
-          <div className="ldr-st" style=${{ left: X[2] }}><span className=${cx('ldr-dot ldr-tooth', fixed > 0.5 && 'on')} style=${{ transform: `scale(${1 + 0.18 * Math.sin(fixed * Math.PI)})` }}>${ic('tooth', 17)}${fixed > 0.5 && html`<b className="ldr-ok">${ic('check', 9)}</b>`}${fixed > 0 && html`<span className="ldr-spark" style=${{ opacity: 1 - fixed * 0.6, transform: `scale(${0.6 + fixed})` }}>✦</span>`}</span><small>All done</small></div>
-          <div className="ldr-pt" style=${{ left: x, opacity: fade, transform: `translate(-50%, ${-walk}px)` }}>
-            <span className="ldr-orb ob-orb" style=${{ transform: `translateY(${Math.sin(t * 5) * 3}px)` }}></span>
-            ${tok > 0 && p < 0.9 && html`<span className="ldr-tok" style=${{ opacity: Math.min(1, tok * 1.5), transform: `translateY(${(1 - tok) * 6}px) scale(${0.8 + 0.2 * tok})` }}>Token 12</span>`}
-            <span className="ldr-av"></span></div>
+      <div className="ob-glow" style=${{ width: 620, height: 620, left: -160, bottom: -320, background: 'radial-gradient(circle,#E3F6D3,rgba(227,246,211,0) 70%)' }}></div>
+      <div className="ob-full"><${D.Logo} size=${28} /><${Fit} w=${560} on=${true}><div className="al">
+        <div className="al-stage">
+          <div className="al-aura"></div>
+          <svg className="al-scan" viewBox="0 0 300 300" aria-hidden="true"><circle cx="150" cy="150" r="128" /><circle className="al-arc" cx="150" cy="150" r="128" /></svg>
+          <div className="al-orb"><span className="al-shine"></span>
+            <svg className="al-tooth" viewBox="0 0 24 24" aria-hidden="true"><path className="al-fill" d=${tooth} /><path className="al-line" d=${tooth} pathLength="100" /></svg>
+            <span className="al-spark s1">✦</span><span className="al-spark s2">✦</span><span className="al-spark s3">✦</span></div>
+          ${facts.map(([k, t], j) => html`<div key=${j} className=${'al-fact f' + j}><span>${ic(k, 14)}</span>${t}</div>`)}
+          ${[0, 1, 2, 3, 4, 5].map((j) => html`<i key=${j} className=${'al-dot d' + j}></i>`)}
         </div>
-        <div className="ldr-t">${text}</div>
-        <div className="ldr-cap" key=${cap}>${cap}</div>
+        <div className="al-t">${text}</div>
+        <div className="al-sub" key=${i}>${lines[i]}…</div>
       </div></${Fit}></div></div>`;
   }
 
