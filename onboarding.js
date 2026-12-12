@@ -235,13 +235,39 @@
 .ob.m .ob-main{left:0;position:relative;min-height:100%}
 .ob.m .ob-tb{height:64px;padding:0 16px}.ob.m .ob-pill{display:none}
 .ob.m .ob-stage{padding:0 16px 24px;display:block;overflow:visible}
-.ob.m .ob-wrap{width:100%!important}
+.ob.m .ob-stage>.ob-wrap{width:100%!important}
 .ob.m h1{font-size:28px;letter-spacing:-1px}
 .ob.m .ob-card{padding:20px;border-radius:24px}
 .ob.m .ob-g2,.ob.m .ob-opts{grid-template-columns:1fr}
 .ob.m .ob-docs{grid-template-columns:1fr 1fr!important}.ob.m .ob-slots{grid-template-columns:repeat(3,1fr)!important}
 .ob.m .ob-drop,.ob.m .ob-scan,.ob.m .ob-foot{flex-wrap:wrap}
-.ob.m .ob-mflow{margin-top:20px}.ob.m .ob-mflow .ob-flow{max-height:520px}
+/* phone: Flow lives in the top bar and opens as a bottom sheet */
+.ob-mflo{margin-left:12px;display:flex;align-items:center;gap:7px;height:40px;padding:0 12px 0 5px;border-radius:20px;border:0;background:#fff;box-shadow:0 8px 20px -14px rgba(20,60,20,.5);font:inherit;font-size:13.5px;font-weight:700;color:#121512;position:relative;flex:none}
+.ob-mflo i{position:absolute;top:-3px;right:-3px;min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:#2D9F54;color:#fff;font-size:11px;font-style:normal;display:grid;place-items:center;box-shadow:0 0 0 2px #EDF2EC;animation:obpop .35s cubic-bezier(.2,1.6,.4,1)}
+.ob-peek{position:fixed;left:12px;right:12px;top:70px;z-index:40;display:flex;align-items:flex-start;gap:10px;padding:12px 14px;border-radius:18px;border:0;background:rgba(255,255,255,.96);backdrop-filter:blur(14px);box-shadow:0 18px 40px -18px rgba(20,60,20,.45);text-align:left;font:inherit;font-size:13.5px;line-height:1.4;color:#121512;animation:obpeek .35s cubic-bezier(.2,.9,.3,1.1)}
+.ob-peek .t{flex:1;min-width:0}
+.ob-sheet-bg{position:fixed;inset:0;z-index:50;background:rgba(18,21,18,.35);animation:obfade .2s both}
+.ob-sheet{position:fixed;left:0;right:0;bottom:0;z-index:51;height:min(82vh,680px);background:#F4F8F2;border-radius:26px 26px 0 0;padding:18px 12px calc(12px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;animation:obsheet .32s cubic-bezier(.2,.9,.3,1)}
+.ob-sheet .ob-flow{flex:1;min-height:0;max-height:none;margin:0;box-shadow:none}
+.ob-grab{width:42px;height:5px;border-radius:3px;background:#CBD5C7;margin:-8px auto 10px}
+.ob-sheet-x{position:absolute;right:16px;top:16px;z-index:2;width:34px;height:34px;border-radius:50%;border:0;background:#fff;display:grid;place-items:center;color:#121512;box-shadow:0 4px 12px -6px rgba(0,0,0,.25)}
+@keyframes obsheet{from{transform:translateY(100%)}}@keyframes obfade{from{opacity:0}}@keyframes obpeek{from{opacity:0;transform:translateY(-12px)}}@keyframes obpop{from{transform:scale(0)}}
+/* phone: sticky action bar, stacked upload boxes */
+.ob.m .ob-foot{position:sticky;bottom:0;z-index:6;margin:18px -16px -24px;padding:12px 16px calc(14px + env(safe-area-inset-bottom,0px));background:linear-gradient(180deg,rgba(237,242,236,0),rgba(237,242,236,.98) 22%);flex-wrap:nowrap;gap:10px}
+.ob.m .ob-foot>div[style]{display:none}
+.ob.m .ob-foot .ob-wht{padding:0 16px;flex:none}.ob.m .ob-foot .ob-skip{flex:none;font-size:13px;padding:0 4px}
+.ob.m .ob-foot .ob-blk{flex:1;justify-content:space-between;min-width:0}
+.ob.m .ob-drop,.ob.m .ob-scan{flex-direction:column;align-items:stretch;gap:12px;text-align:left}
+.ob.m .ob-drop>div,.ob.m .ob-scan>div{width:100%}
+.ob.m .ob-drop .ob-btn,.ob.m .ob-drop>button,.ob.m .ob-drop form button,.ob.m .ob-scan>button,.ob.m .ob-scan .ob-mini{width:100%;justify-content:center}
+.ob.m .ob-stage{padding-bottom:24px}
+.ob.m .ob-tb .t{display:none}.ob.m .ob-tb{gap:10px}.ob.m .ob-tb .ob-prog{flex:1;max-width:120px;margin-left:auto}.ob.m .ob-tb .ob-prog i{flex:1}
+.ob-mflo i{animation:obpop .35s cubic-bezier(.2,1.6,.4,1),obring 1.8s ease-in-out .4s 3}@keyframes obring{50%{box-shadow:0 0 0 2px #EDF2EC,0 0 0 6px rgba(45,159,84,.25)}}
+/* phone loader */
+.al-m .al-stage{width:330px;height:300px}
+.al-m .al-fact{font-size:12px;height:34px}
+.al-m .al-fact.f0{left:-8px;top:-40px}.al-m .al-fact.f1{right:-12px;top:6px}.al-m .al-fact.f2{left:50%;bottom:0;margin-left:-110px}
+.al-m .al-t{font-size:22px}
 .ob.m .ob-full>.df-logo{left:16px;top:20px}
 .ob.m .ob-big{inset:8px}.ob.m .ob-big-b{grid-template-columns:1fr;overflow:auto}
 `;
@@ -452,7 +478,7 @@
     const [imp, setImp] = useState({ method: 'app', file: null, n: 0, done: false, skipped: false, queued: false });
     const [link, setLink] = useState(''); const [linkErr, setLinkErr] = useState(''); const [over, setOver] = useState(false); const [cam, setCam] = useState(false);
     const [demo, setDemo] = useState({ doc: 'amr', time: 630 }); const [booked, setBooked] = useState(false);
-    const [big, setBig] = useState(false);
+    const [big, setBig] = useState(false); const [sheet, setSheet] = useState(false); const [peek, setPeek] = useState(null); const seen = useRef(0);
     const fileRef = useRef(); const scanRef = useRef(); const photoRef = useRef(); const fileObj = useRef(); const askRef = useRef(); const alive = useRef(true);
     useEffect(() => { try { localStorage.removeItem(GKEY); } catch (e) {} return () => { alive.current = false; }; }, []);
 
@@ -569,9 +595,12 @@
     const at = STEP_OF[scr];
     const chips = CHIPS[scr] || [];
     const flow = html`<${FlowCard} msgs=${msgs} typing=${typing} chips=${chips} onAsk=${ask} askRef=${askRef} onExpand=${mobile ? null : () => setBig(true)} />`;
+    const flowMsgs = msgs.filter((m) => !m.me); const unread = sheet ? 0 : Math.max(0, flowMsgs.length - seen.current);
+    useEffect(() => { if (!mobile) return; if (sheet) { seen.current = flowMsgs.length; return; } }, [flowMsgs.length, sheet, mobile]);
     const top = html`<div className="ob-tb">${mobile && html`<${D.Logo} size=${22} />`}${at < 3 && html`<div className="ob-prog" style=${mobile ? { marginLeft: 'auto' } : null}>${[0, 1, 2].map((i) => html`<i key=${i} className=${cx(i <= at && 'f')}></i>`)}</div><span className="t">Step ${at + 1} of 3</span>`}
-      <button type="button" className="ob-pill" onClick=${help}>${ic('help', 16)}Need help?</button></div>`;
-    const page = (w, body) => html`<div className="ob-main">${top}<div className="ob-stage"><${Fit} key=${scr} w=${w} on=${!mobile}>${body}</${Fit}>${mobile && html`<div className="ob-mflow">${flow}</div>`}</div></div>`;
+      <button type="button" className="ob-pill" onClick=${help}>${ic('help', 16)}Need help?</button>
+      ${mobile && html`<button type="button" className="ob-mflo" onClick=${() => { setSheet(true); setPeek(null); }} aria-label="Open Flow AI"><span className="ob-orb" style=${{ width: 30, height: 30 }}></span><b>Flow</b>${unread > 0 && html`<i>${unread}</i>`}</button>`}</div>`;
+    const page = (w, body) => html`<div className="ob-main">${top}<div className="ob-stage"><${Fit} key=${scr} w=${w} on=${!mobile}>${body}</${Fit}></div></div>`;
     const err = (k) => tried && errs[k];
     const foot = (onBack, cta, ok, onGo, onSkip) => html`<div className="ob-foot"><button type="button" className="ob-btn ob-wht" onClick=${onBack}>${ic('back', 15)}Back</button>
       ${onSkip && html`<button type="button" className="ob-skip" onClick=${onSkip}>Skip for now</button>`}<div style=${{ flex: 1 }}></div>
@@ -686,7 +715,7 @@
       const pts = imp.done && !imp.queued ? `${imp.n} patients` : 'Patients';
       const chipsO = [[0, html`<${Avatar} name=${v.name || s.user.name} photo=${v.photo} size=${28} />`, v.name.trim() || 'You', true], [60, ic('users', 14, '#2D9F54'), pts], [120, html`<${Avatar} name="Dr Amritha KV" size=${28} />`, 'Dr Amritha', true], [180, ic('cal', 14, '#2D9F54'), 'Calendar'], [240, ic('wa', 14, '#2D9F54'), 'WhatsApp'], [300, ic('tooth', 14, '#2D9F54'), short]];
       const items = [['Your profile', 0, 1.2], [pts, 1.2, 2.4], ['Doctors’ calendars', 2.4, 3.6], ['WhatsApp reminders', 3.6, 4.6]];
-      body = html`<div className="ob-full" role="status" aria-label="Setting up your front desk"><${D.Logo} size=${mobile ? 22 : 28} /><${Fit} w=${640} on=${true}><div style=${{ display: 'flex', flexDirection: 'column', alignItems: 'center', padding: '20px 0' }}>
+      body = html`<div className="ob-full" role="status" aria-label="Setting up your front desk"><${D.Logo} size=${mobile ? 22 : 28} /><${Fit} w=${mobile ? 470 : 640} on=${true}><div style=${{ display: 'flex', flexDirection: 'column', alignItems: 'center', padding: '20px 0' }}>
         <div style=${{ position: 'relative', width: 440, height: 440, display: 'grid', placeItems: 'center', flex: 'none' }}>
           ${[0, 1, 2].map((i) => { const ph = (t * 0.6 + i / 3) % 1; return html`<div key=${i} style=${{ position: 'absolute', width: 150 + ph * 290, height: 150 + ph * 290, borderRadius: '50%', border: `1.5px solid rgba(45,159,84,${0.35 * (1 - ph)})` }}></div>`; })}
           <div style=${{ position: 'absolute', width: 340, height: 340, borderRadius: '50%', border: '1.5px dashed #C5E0B6', transform: `rotate(${rot}deg)` }}></div>
@@ -722,6 +751,7 @@
       ${scr !== 'setup' && !mobile && html`<aside className="ob-side"><${D.Logo} size=${28} /><${Stepper} at=${at} />${!big && flow}<div className="ob-sfoot">${ic('lock', 13)}Your clinic’s data is encrypted and stored securely.</div></aside>`}
       ${body}
       ${big && scr !== 'setup' && html`<${FlowBig} msgs=${msgs} typing=${typing} chips=${chips} onAsk=${ask} onMin=${() => setBig(false)} onFiles=${shareFiles} onNote=${shareNote} step=${at} />`}
+      ${mobile && sheet && scr !== 'setup' && html`<div className="ob-sheet-bg" onClick=${() => setSheet(false)}></div><div className="ob-sheet" role="dialog" aria-label="Flow AI"><div className="ob-grab"></div><button type="button" className="ob-sheet-x" onClick=${() => setSheet(false)} aria-label="Close Flow AI">${ic('x', 16)}</button>${flow}</div>`}
       ${cam && html`<${CamScan} onDone=${onScanned} onClose=${() => setCam(false)} onUpload=${() => { setCam(false); setTimeout(() => scanRef.current && scanRef.current.click(), 50); }} />`}
     </div>`;
   }
@@ -731,13 +761,14 @@
     let facts = [['users', '12 patients booked today'], ['clock', 'Watching for late doctors'], ['spark', 'Looking for free slots']];
     try { const st = D.useStore().s; const n = st.appts.filter((a) => a.day === 0 && a.status !== 'cancelled').length; const late = D.lateDocs(st)[0]; const w = st.queue.filter((q) => q.status === 'waiting').length;
       facts = [['users', `${n} patients booked today`], ['clock', late ? `${late.doctor.short} is running late` : 'All doctors on time'], ['spark', `${w} in the queue · wait times set`]]; } catch (e) {}
+    const narrow = window.innerWidth < 600;
     const lines = ['Reading today’s appointments', 'Lining up the queue', 'Checking on the doctors'];
     const [i, setI] = useState(0); useEffect(() => { const t = setInterval(() => setI((x) => (x + 1) % lines.length), 800); return () => clearInterval(t); }, []);
     const tooth = 'M7 3c-2.5 0-4 2-4 4.5 0 3 1.5 4.5 2 7S6 21 7.5 21s1.6-3 2.5-5 1-2 2-2 1.1 0 2 2 1 5 2.5 5 2-4 2.5-6.5 2-4 2-7C21 5 19.5 3 17 3c-2 0-3 1-5 1S9 3 7 3Z';
     return html`<div className="ob" role="status" aria-label=${text + '…'}>
       <div className="ob-glow" style=${{ width: 700, height: 700, right: -220, top: -300, background: 'radial-gradient(circle,#DDF5C8,rgba(221,245,200,0) 70%)' }}></div>
       <div className="ob-glow" style=${{ width: 620, height: 620, left: -160, bottom: -320, background: 'radial-gradient(circle,#E3F6D3,rgba(227,246,211,0) 70%)' }}></div>
-      <div className="ob-full"><${D.Logo} size=${28} /><${Fit} w=${560} on=${true}><div className="al">
+      <div className=${cx('ob-full', narrow && 'al-m')}><${D.Logo} size=${narrow ? 22 : 28} /><${Fit} w=${narrow ? 360 : 560} on=${true}><div className="al">
         <div className="al-stage">
           <div className="al-aura"></div>
           <svg className="al-scan" viewBox="0 0 300 300" aria-hidden="true"><circle cx="150" cy="150" r="128" /><circle className="al-arc" cx="150" cy="150" r="128" /></svg>
