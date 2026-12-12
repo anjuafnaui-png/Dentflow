@@ -204,7 +204,10 @@
   const DB = window.DFDB && window.DFDB.enabled ? window.DFDB : null;
   const readOnboard = () => { if (location.hash === '#onboarding') return true; try { return !localStorage.getItem('dentflow-onboarded-v3'); } catch (e) { return true; } };
   const HAS = 'dentflow-has-account'; const hasAcct = () => { try { return localStorage.getItem(HAS) === '1'; } catch (e) { return false; } };
-  const readOut = () => { try { return localStorage.getItem('dentflow-signed-out') === '1'; } catch (e) { return false; } };
+  const LOCAL = 'dentflow-local-session'; const hasLocal = () => { try { return localStorage.getItem(LOCAL) === '1'; } catch (e) { return false; } };
+  const lsSet = (k, v) => { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) {} };
+  /* signed out = has an account here but no session. A brand-new visitor is not "signed out": they get onboarding. */
+  const readOut = () => { try { return localStorage.getItem('dentflow-signed-out') === '1' || (hasAcct() && !hasLocal()); } catch (e) { return false; } };
   function Root() {
     const [route, go] = useRoute();
     const [overlay, setOverlay] = useState(null); const [menu, setMenu] = useState(false);
@@ -212,20 +215,25 @@
     const [intro, setIntro] = useState(true); const introT = useRef();
     const playIntro = useCallback(() => { setIntro(true); clearTimeout(introT.current); introT.current = setTimeout(() => setIntro(false), 2400); }, []);
     useEffect(() => { playIntro(); return () => clearTimeout(introT.current); }, []);
-    const [onboard, setOnboard] = useState(() => (readOut() && hasAcct() && location.hash !== '#onboarding') ? false : readOnboard()); const [out, setOut] = useState(DB ? false : readOut); const [checking, setChecking] = useState(!!DB); const [wide, setWide] = useState(window.innerWidth >= 900);
+    const [onboard, setOnboard] = useState(() => (readOut() && hasAcct() && location.hash !== '#onboarding') ? false : readOnboard()); const [out, setOut] = useState(DB ? false : readOut); const [real, setReal] = useState(false); const [checking, setChecking] = useState(!!DB); const [wide, setWide] = useState(window.innerWidth >= 900);
     const st = useStore();
     /* Supabase: restore the session, load the profile, decide login / onboarding / app */
     const lastUid = useRef(null);
     const hydrate = useCallback(async (session) => {
-      if (!session) { lastUid.current = null; setOut(true); setOnboard(location.hash === '#onboarding' || !hasAcct()); setChecking(false); return; }
-      if (lastUid.current === session.user.id) return; lastUid.current = session.user.id;
+      if (!session) { lastUid.current = null; setReal(false);
+        const inv = location.hash === '#onboarding';
+        if (!inv && hasAcct() && hasLocal()) { setOut(false); setOnboard(false); }   /* account set up and still signed in on this device → dashboard */
+        else if (!inv && hasAcct()) { setOut(true); setOnboard(false); }             /* account exists, not signed in → login */
+        else { setOut(true); setOnboard(true); }                                     /* first time here → onboarding */
+        setChecking(false); return; }
+      if (lastUid.current === session.user.id) return; lastUid.current = session.user.id; setReal(true);
       try {
         const p = await DB.loadProfile();
         const md = (session.user && session.user.user_metadata) || {};
         if (p) st.set((x) => ({ ...x, user: { ...x.user, id: p.id, name: p.full_name || md.full_name || md.name || p.email.split('@')[0], email: p.email, role: p.role, phone: p.phone || '', photo: p.avatar_url || md.avatar_url || md.picture || null }, clinic: p.clinic ? { ...x.clinic, id: p.clinic.id, name: p.clinic.name } : x.clinic }));
         /* already set up = this is a login: straight to the dashboard, never onboarding again */
         const done = !!(p && p.onboarded_at); let fromOb = false;
-        try { fromOb = localStorage.getItem('dentflow-ob-google') === '1'; localStorage.removeItem('dentflow-ob-google'); if (done) { localStorage.setItem('dentflow-onboarded-v3', '1'); localStorage.setItem(HAS, '1'); localStorage.removeItem('dentflow-signed-out'); } } catch (e) {}
+        try { fromOb = localStorage.getItem('dentflow-ob-google') === '1'; localStorage.removeItem('dentflow-ob-google'); if (done) { localStorage.setItem('dentflow-onboarded-v3', '1'); localStorage.setItem(HAS, '1'); localStorage.setItem(LOCAL, '1'); localStorage.removeItem('dentflow-signed-out'); } } catch (e) {}
         if (done && location.hash === '#onboarding') history.replaceState(null, '', location.pathname + location.search);
         if (done && fromOb) st.toast(`Welcome back, ${String((p && p.full_name) || md.full_name || md.name || '').split(' ')[0] || 'there'} 👋 You’re already set up.`);
         setOnboard(!done); setOut(false);
@@ -235,10 +243,10 @@
     useEffect(() => {
       if (!DB) return;
       DB.auth.session().then(hydrate);
-      const sub = DB.auth.onChange((ev, session) => { if (ev === 'SIGNED_IN') hydrate(session); if (ev === 'SIGNED_OUT') { lastUid.current = null; setOut(true); setOnboard(!hasAcct()); setChecking(false); } });
+      const sub = DB.auth.onChange((ev, session) => { if (ev === 'SIGNED_IN') hydrate(session); if (ev === 'SIGNED_OUT') { lastUid.current = null; setReal(false); setOut(true); setOnboard(!hasAcct()); setChecking(false); } });
       return () => sub.unsubscribe();
     }, [hydrate]);
-    const wasOut = useRef(out); useEffect(() => { if (wasOut.current && !out) playIntro(); wasOut.current = out; }, [out]);
+    const wasOut = useRef(out); const noIntro = useRef(false); useEffect(() => { if (wasOut.current && !out && !noIntro.current) playIntro(); noIntro.current = false; wasOut.current = out; }, [out]);
     useEffect(() => { const f = () => setWide(window.innerWidth >= 900); window.addEventListener('resize', f); return () => window.removeEventListener('resize', f); }, []);
     /* desktop or mobile layout follows the screen width */
     const mobile = !wide;
@@ -250,13 +258,14 @@
     const dialog = useCallback((k) => { setOverlay(null); setMenu(false); setDlg(k); }, []);
     const startTour = useCallback(() => { setOverlay(null); setMenu(false); setAskTour(null); setTour(0); }, []);
     /* receptionist flow: no login screen. Loading → onboarding → dashboard. Without a signed-in account it runs on sample data (nothing is saved to the database). */
-    const finish = useCallback((name) => { if (DB && !out) DB.finishOnboarding().catch((e) => st.toast(DB.friendly(e))); try { localStorage.setItem('dentflow-onboarded-v3', '1'); localStorage.setItem(HAS, '1'); } catch (e) {} if (location.hash === '#onboarding') history.replaceState(null, '', location.pathname + location.search); setOnboard(false); go('overview'); setAskTour({ name: name || '' }); }, [go, st.toast, out]);
-    const logout = useCallback(() => { setOverlay(null); setMenu(false); setTour(null); if (DB) DB.auth.signOut(); try { localStorage.setItem('dentflow-signed-out', '1'); localStorage.removeItem('dentflow-onboarded-v3'); } catch (e) {} setOut(true); setOnboard(!hasAcct()); }, []);
-    const shell = useMemo(() => ({ mobile, route, go: (p, id) => { setOverlay(null); go(p, id); }, open, close, overlay, toast: st.toast, setMenu, replay, logout, dialog, tour: startTour, signedIn: !!DB && !out, confirm, confirmBox, tourOn: tour !== null || !!askTour }), [mobile, route, go, open, close, overlay, st.toast, replay, logout, out, dialog, startTour, confirm, confirmBox, tour, askTour]);
-    const signIn = useCallback(() => { try { localStorage.removeItem('dentflow-signed-out'); localStorage.setItem('dentflow-onboarded-v3', '1'); } catch (e) {} setOut(false); setOnboard(false); go('overview'); }, [go]);
+    const finish = useCallback((name) => { if (DB && real) DB.finishOnboarding().catch((e) => st.toast(DB.friendly(e))); lsSet('dentflow-onboarded-v3', '1'); lsSet(HAS, '1'); lsSet(LOCAL, '1'); lsSet('dentflow-signed-out', null); noIntro.current = true; setOut(false); if (location.hash === '#onboarding') history.replaceState(null, '', location.pathname + location.search); setOnboard(false); go('overview'); setAskTour({ name: name || '' }); }, [go, st.toast, real]);
+    const doLogout = useCallback(() => { setOverlay(null); setMenu(false); setTour(null); setAskTour(null); if (DB) DB.auth.signOut().catch(() => {}); lsSet('dentflow-signed-out', '1'); lsSet(LOCAL, null); lsSet(HAS, '1'); setOut(true); setOnboard(false); }, []);
+    const logout = useCallback(() => { setOverlay(null); setMenu(false); confirm({ kind: 'logout', name: st.s.user.name, onYes: doLogout }); }, [confirm, doLogout, st.s.user.name]);
+    const shell = useMemo(() => ({ mobile, route, go: (p, id) => { setOverlay(null); go(p, id); }, open, close, overlay, toast: st.toast, setMenu, replay, logout, dialog, tour: startTour, signedIn: !!DB && real, confirm, confirmBox, tourOn: tour !== null || !!askTour }), [mobile, route, go, open, close, overlay, st.toast, replay, logout, out, dialog, startTour, confirm, confirmBox, tour, askTour]);
+    const signIn = useCallback(() => { lsSet('dentflow-signed-out', null); lsSet('dentflow-onboarded-v3', '1'); lsSet(LOCAL, '1'); setOut(false); setOnboard(false); go('overview'); }, [go]);
     const join = useCallback(() => { setOnboard(true); }, []);
     const showLogin = !(checking || intro) && out && !onboard && window.DFA;
-    const app = showLogin ? html`<${window.DFA.Login} mobile=${mobile} onSignIn=${signIn} onJoin=${join} />` : (checking || intro) ? (window.DFO && window.DFO.Loader ? html`<${window.DFO.Loader} />` : html`<div className="boot">Loading your clinic…</div>`) : onboard && window.DFO ? html`<${window.DFO.Onboarding} mobile=${mobile} preview=${!DB || out} onDone=${finish} />` : mobile ? html`<${MobileApp} route=${route} go=${shell.go} open=${open} menu=${menu} setMenu=${setMenu} />` : html`<${DesktopApp} route=${route} go=${shell.go} open=${open} />`;
+    const app = showLogin ? html`<${window.DFA.Login} mobile=${mobile} onSignIn=${signIn} onJoin=${join} />` : (checking || intro) ? (window.DFO && window.DFO.Loader ? html`<${window.DFO.Loader} />` : html`<div className="boot">Loading your clinic…</div>`) : onboard && window.DFO ? html`<${window.DFO.Onboarding} mobile=${mobile} preview=${!DB || !real} onDone=${finish} />` : mobile ? html`<${MobileApp} route=${route} go=${shell.go} open=${open} menu=${menu} setMenu=${setMenu} />` : html`<${DesktopApp} route=${route} go=${shell.go} open=${open} />`;
     const inApp = !(checking || intro) && !onboard && !showLogin;
     const extras = html`${dlg === 'email' && html`<${EmailChange} onClose=${() => setDlg(null)} />`}${dlg === 'privacy' && html`<${Privacy} onClose=${() => setDlg(null)} />`}
       ${inApp && askTour && html`<${TourAsk} name=${askTour.name} onYes=${startTour} onNo=${() => { setAskTour(null); st.toast('You can start the tour any time from your profile menu.', { ms: 5000 }); }} />`}

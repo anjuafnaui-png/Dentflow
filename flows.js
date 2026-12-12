@@ -420,10 +420,16 @@
       <div className="cf-what"><${Icon} name="info" size=${16} /><span><b>What this affects:</b> wait times, free slots and Flow AI suggestions are worked out again for every doctor straight away. Patients already told a time are not messaged.</span></div>
       <p className="cf-note">The doctor and ${team} team member${team === 1 ? '' : 's'} get a notice saying you made this change.</p><//>`;
   }
+  function LogoutCard({ name, onYes, onClose }) {
+    const { s } = useStore(); const waiting = s.queue.filter((q) => q.status === 'waiting').length;
+    return html`<${Card} title="Log out of DentFlow?" icon="logout" tone="err" onClose=${onClose} foot=${html`<${Btn} onClick=${onClose}>Stay signed in</${Btn}><span className="grow"></span><${Btn} v="danger" icon="logout" onClick=${() => { onClose(); onYes(); }}>Yes, log out</${Btn}>`}>
+      <p className="cf-note" style=${{ marginTop: 0 }}>${name ? `${name.split(' ')[0]}, you’ll` : 'You’ll'} need your email and password, or Google, to sign back in.</p>
+      <div className="cf-what"><${Icon} name="info" size=${16} /><span><b>The front desk keeps running.</b> ${waiting} patient${waiting === 1 ? ' is' : 's are'} in the queue. Nothing is lost, but you won’t see live updates or Flow AI alerts on this device until you sign in again.</span></div><//>`;
+  }
   function ConfirmHost() {
     const sh = useShell(); const c = sh.confirmBox; if (!c) return null;
     const close = () => sh.confirm(null);
-    return c.kind === 'inform' ? html`<${InformCard} key=${c.key} doctorId=${c.doctorId} onClose=${close} />` : c.kind === 'settings' ? html`<${SettingsCard} key=${c.key} ...${c} onClose=${close} />` : html`<${ConfirmCard} key=${c.key} ...${c} onClose=${close} />`;
+    return c.kind === 'inform' ? html`<${InformCard} key=${c.key} doctorId=${c.doctorId} onClose=${close} />` : c.kind === 'settings' ? html`<${SettingsCard} key=${c.key} ...${c} onClose=${close} />` : c.kind === 'logout' ? html`<${LogoutCard} key=${c.key} ...${c} onClose=${close} />` : html`<${ConfirmCard} key=${c.key} ...${c} onClose=${close} />`;
   }
   /* run a Flow AI action: confirm card first for calls, WhatsApp and sends */
   function useRunAction(onAsk) {
