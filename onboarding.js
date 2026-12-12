@@ -8,6 +8,24 @@
   const useLayoutEffect = D.React.useLayoutEffect;
 
   const css = `
+.ldr{display:flex;flex-direction:column;align-items:center;padding:10px 0}
+.ldr-scene{position:relative;width:400px;height:150px}
+.ldr-track{position:absolute;left:36px;right:36px;top:104px;height:3px;border-radius:2px;background:#DCE6D8;overflow:hidden}.ldr-track i{display:block;height:100%;background:linear-gradient(90deg,#8BD45E,#2D9F54);border-radius:2px}
+.ldr-st{position:absolute;top:90px;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:6px}
+.ldr-st small{font-size:11.5px;font-weight:600;color:var(--ob-mu);white-space:nowrap}
+.ldr-dot{position:relative;width:32px;height:32px;border-radius:50%;background:#fff;color:var(--ob-mu2);display:grid;place-items:center;box-shadow:0 6px 14px -10px rgba(20,60,20,.6);transition:background .25s,color .25s}
+.ldr-dot.on{background:var(--ob-gl);color:var(--ob-g)}
+.ldr-tooth{width:38px;height:38px;margin-top:-3px}.ldr-tooth.on{background:linear-gradient(135deg,#34AE5C,#1F8E45);color:#fff}
+.ldr-ok{position:absolute;right:-3px;top:-3px;width:16px;height:16px;border-radius:50%;background:var(--ob-lime);color:#121512;display:grid;place-items:center;border:2px solid #fff}
+.ldr-spark{position:absolute;left:-12px;top:-12px;color:#8BD45E;font-size:14px}
+.ldr-pt{position:absolute;top:32px;display:flex;flex-direction:column;align-items:center;gap:4px;width:80px}
+.ldr-av{width:44px;height:44px;border-radius:50%;background:url(img/pt-anjali.jpg) center/cover,#E6F6DC;border:3px solid #fff;box-shadow:0 10px 20px -12px rgba(20,60,20,.7)}
+.ldr-pt .ldr-orb{width:24px;height:24px;position:absolute;right:-2px;top:-6px}
+.ldr-tok{position:absolute;left:50%;margin-left:-30px;top:-28px;font-size:10.5px;font-weight:700;background:#121512;color:#fff;padding:3px 7px;border-radius:7px;white-space:nowrap}
+.ldr-t{font-size:24px;font-weight:600;letter-spacing:-.6px;margin-top:22px;text-align:center}
+.ldr-cap{font-size:14px;color:var(--ob-mu);margin-top:6px;text-align:center;animation:ldrcap .35s ease}
+@keyframes ldrcap{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+
 .ob{position:fixed;inset:0;background:#EDF2EC;font-family:Manrope,system-ui,sans-serif;color:#121512;overflow:hidden;
   --ob-soft:#F4F7F3;--ob-ln:#E3EAE2;--ob-tx:#2A302A;--ob-mu:#7A837A;--ob-mu2:#A3ACA3;--ob-g:#2D9F54;--ob-g2:#1F8E45;--ob-gl:#E6F6DC;--ob-lime:#C6F07A;--ob-limeb:#EAF8D6;--ob-red:#D64545}
 .ob *{box-sizing:border-box}
@@ -683,25 +701,38 @@
     </div>`;
   }
 
-  /* green loading screen for app open (replaces the old Flo loader) */
-  function Loader({ text = 'Getting your front desk ready…', sub = 'Loading today’s patients, doctors and queue.' }) {
-    const t = useClock(true, 600);
-    const rot = t * 18; const pulse = 1 + 0.06 * Math.sin(t * 3);
-    const chipsO = [[20, ic('users', 14, '#2D9F54'), 'Patients'], [110, ic('cal', 14, '#2D9F54'), 'Appointments'], [200, ic('wa', 14, '#2D9F54'), 'WhatsApp'], [290, ic('tooth', 14, '#2D9F54'), 'Doctors']];
-    return html`<div className="ob" role="status" aria-label=${text}>
+  /* app-open loader: a tiny clinic story. A patient walks in, Flow gives a token and a chair, the tooth gets fixed. Loops every 2.4 s. */
+  function useLoop(len) {
+    const [t, setT] = useState(0);
+    useEffect(() => { const reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches; if (reduce) { setT(len * 0.85); return; }
+      let raf; const t0 = performance.now(); const f = () => { setT(((performance.now() - t0) / 1000) % len); raf = requestAnimationFrame(f); }; raf = requestAnimationFrame(f); return () => cancelAnimationFrame(raf); }, []);
+    return t;
+  }
+  function Loader({ text = 'Opening your front desk' }) {
+    const L = 2.4; const t = useLoop(L); const p = t / L;
+    const ease = (x) => (x < 0.5 ? 2 * x * x : 1 - Math.pow(-2 * x + 2, 2) / 2);
+    const seg = (a, b) => ease(clamp(0, 1, (p - a) / (b - a)));
+    const X = [36, 200, 364];
+    const x = p < 0.1 ? X[0] - 40 + 40 * seg(0, 0.1) : p < 0.42 ? X[0] + (X[1] - X[0]) * seg(0.12, 0.42) : X[1] + (X[2] - X[1]) * seg(0.56, 0.8);
+    const fade = p > 0.92 ? 1 - (p - 0.92) / 0.08 : p < 0.06 ? p / 0.06 : 1;
+    const walk = (p > 0.12 && p < 0.42) || (p > 0.56 && p < 0.8) ? Math.abs(Math.sin(t * 14)) * 3 : 0;
+    const tok = seg(0.4, 0.48); const fixed = seg(0.8, 0.86); const line1 = seg(0.12, 0.42); const line2 = seg(0.56, 0.8);
+    const cap = p < 0.4 ? 'A patient walks in…' : p < 0.78 ? 'Flow gives a token and finds a free chair' : 'Treated, billed and reminded ✓';
+    const st = (i, label, icon, on) => html`<div className="ldr-st" style=${{ left: X[i] }}><span className=${cx('ldr-dot', on && 'on')}>${icon}</span><small>${label}</small></div>`;
+    return html`<div className="ob" role="status" aria-label=${text + '…'}>
       <div className="ob-glow" style=${{ width: 700, height: 700, right: -220, top: -300, background: 'radial-gradient(circle,#DDF5C8,rgba(221,245,200,0) 70%)' }}></div>
-      <div className="ob-full"><${D.Logo} size=${28} /><${Fit} w=${560} on=${true}><div style=${{ display: 'flex', flexDirection: 'column', alignItems: 'center', padding: '10px 0' }}>
-        <div style=${{ position: 'relative', width: 380, height: 380, display: 'grid', placeItems: 'center' }}>
-          ${[0, 1, 2].map((i) => { const ph = (t * 0.6 + i / 3) % 1; return html`<div key=${i} style=${{ position: 'absolute', width: 130 + ph * 250, height: 130 + ph * 250, borderRadius: '50%', border: `1.5px solid rgba(45,159,84,${0.35 * (1 - ph)})` }}></div>`; })}
-          <div style=${{ position: 'absolute', width: 290, height: 290, borderRadius: '50%', border: '1.5px dashed #C5E0B6', transform: `rotate(${rot}deg)` }}></div>
-          <div style=${{ position: 'absolute', width: 180, height: 180, borderRadius: '50%', background: 'radial-gradient(circle,rgba(168,231,109,.5),rgba(168,231,109,0) 70%)', transform: `scale(${pulse * 1.3})` }}></div>
-          <div className="ob-orb" style=${{ width: 108, height: 108, transform: `scale(${pulse}) translateY(${Math.sin(t * 2) * 4}px)` }}></div>
-          ${chipsO.map(([a, icon, label], i) => { const ang = ((a + rot) * Math.PI) / 180, x = Math.cos(ang) * 145, y = Math.sin(ang) * 145, o = clamp(i * 0.2, i * 0.2 + 0.4, t);
-            return html`<div key=${i} style=${{ position: 'absolute', left: '50%', top: '50%', transform: `translate(calc(-50% + ${x}px),calc(-50% + ${y}px))`, opacity: o, background: '#fff', borderRadius: 18, height: 34, padding: '0 12px 0 10px', display: 'flex', alignItems: 'center', gap: 7, fontSize: 12.5, fontWeight: 700, whiteSpace: 'nowrap', boxShadow: '0 12px 24px -16px rgba(20,60,20,.6)' }}>${icon}${label}</div>`; })}
+      <div className="ob-full"><${D.Logo} size=${28} /><${Fit} w=${480} on=${true}><div className="ldr">
+        <div className="ldr-scene">
+          <div className="ldr-track"><i style=${{ width: (line1 * 50 + line2 * 50) + '%' }}></i></div>
+          ${st(0, 'Walks in', ic('user', 15), p > 0.08)}${st(1, 'Token & chair', ic('cal', 15), tok > 0.5)}
+          <div className="ldr-st" style=${{ left: X[2] }}><span className=${cx('ldr-dot ldr-tooth', fixed > 0.5 && 'on')} style=${{ transform: `scale(${1 + 0.18 * Math.sin(fixed * Math.PI)})` }}>${ic('tooth', 17)}${fixed > 0.5 && html`<b className="ldr-ok">${ic('check', 9)}</b>`}${fixed > 0 && html`<span className="ldr-spark" style=${{ opacity: 1 - fixed * 0.6, transform: `scale(${0.6 + fixed})` }}>✦</span>`}</span><small>All done</small></div>
+          <div className="ldr-pt" style=${{ left: x, opacity: fade, transform: `translate(-50%, ${-walk}px)` }}>
+            <span className="ldr-orb ob-orb" style=${{ transform: `translateY(${Math.sin(t * 5) * 3}px)` }}></span>
+            ${tok > 0 && p < 0.9 && html`<span className="ldr-tok" style=${{ opacity: Math.min(1, tok * 1.5), transform: `translateY(${(1 - tok) * 6}px) scale(${0.8 + 0.2 * tok})` }}>Token 12</span>`}
+            <span className="ldr-av"></span></div>
         </div>
-        <div style=${{ fontSize: 26, fontWeight: 600, letterSpacing: -0.8, marginTop: 12, textAlign: 'center' }}>${text}</div>
-        <div className="ob-sub" style=${{ marginTop: 6, textAlign: 'center' }}>${sub}</div>
-        <div className="ob-bar" style=${{ width: 300, marginTop: 20 }}><i style=${{ width: Math.min(100, Math.round((t / 1.7) * 100)) + '%', transition: 'width .2s' }}></i></div>
+        <div className="ldr-t">${text}</div>
+        <div className="ldr-cap" key=${cap}>${cap}</div>
       </div></${Fit}></div></div>`;
   }
 

@@ -209,7 +209,7 @@
     const [overlay, setOverlay] = useState(null); const [menu, setMenu] = useState(false);
     /* Flo loading screen: plays when the app opens and again right after sign-in, so the order is loading → onboarding → dashboard */
     const [intro, setIntro] = useState(true); const introT = useRef();
-    const playIntro = useCallback(() => { setIntro(true); clearTimeout(introT.current); introT.current = setTimeout(() => setIntro(false), 1800); }, []);
+    const playIntro = useCallback(() => { setIntro(true); clearTimeout(introT.current); introT.current = setTimeout(() => setIntro(false), 2400); }, []);
     useEffect(() => { playIntro(); return () => clearTimeout(introT.current); }, []);
     const [onboard, setOnboard] = useState(readOnboard); const [out, setOut] = useState(DB ? false : readOut); const [checking, setChecking] = useState(!!DB); const [wide, setWide] = useState(window.innerWidth >= 900);
     const st = useStore();
@@ -222,7 +222,8 @@
         const p = await DB.loadProfile();
         const md = (session.user && session.user.user_metadata) || {};
         if (p) st.set((x) => ({ ...x, user: { ...x.user, id: p.id, name: p.full_name || md.full_name || md.name || p.email.split('@')[0], email: p.email, role: p.role, phone: p.phone || '', photo: p.avatar_url || md.avatar_url || md.picture || null }, clinic: p.clinic ? { ...x.clinic, id: p.clinic.id, name: p.clinic.name } : x.clinic }));
-        setOnboard(location.hash === '#onboarding' || !(p && p.onboarded_at)); setOut(false);
+        let fromOb = false; try { fromOb = localStorage.getItem('dentflow-ob-google') === '1'; } catch (e) {}
+        setOnboard(fromOb || location.hash === '#onboarding' || !(p && p.onboarded_at)); setOut(false);
       } catch (e) { st.toast(DB.friendly(e)); setOut(true); }
       setChecking(false);
     }, [st.set, st.toast]);
