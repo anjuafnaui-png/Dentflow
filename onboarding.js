@@ -27,6 +27,7 @@
 .al-spark.s1{left:34px;top:40px;animation-delay:.2s}.al-spark.s2{right:30px;top:58px;font-size:18px;animation-delay:.45s}.al-spark.s3{right:44px;bottom:36px;font-size:11px;animation-delay:.7s}
 @keyframes altwinkle{0%,50%{opacity:0;transform:scale(.3) rotate(0)}65%{opacity:1;transform:scale(1.1) rotate(45deg)}85%,100%{opacity:0;transform:scale(.4) rotate(90deg)}}
 .al-fact{position:absolute;display:flex;align-items:center;gap:8px;height:38px;padding:0 14px 0 6px;border-radius:19px;background:rgba(255,255,255,.82);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);box-shadow:0 14px 30px -18px rgba(20,60,20,.55),inset 0 0 0 1px rgba(255,255,255,.9);font-size:12.5px;font-weight:700;white-space:nowrap;opacity:0;animation:alfact .6s cubic-bezier(.2,.9,.3,1.2) forwards,alfloat 3s ease-in-out infinite}
+.ob-have{margin-top:14px;font-size:13.5px;color:inherit}.ob-have .ob-link{font-weight:700}
 .al-fact span{width:26px;height:26px;border-radius:50%;background:#E6F6DC;color:#2D9F54;display:grid;place-items:center}
 .al-fact.f0{left:-34px;top:40px;animation-delay:.25s,.85s}.al-fact.f1{right:-58px;top:132px;animation-delay:.7s,1.3s}.al-fact.f2{left:-20px;bottom:30px;animation-delay:1.15s,1.75s}
 @keyframes alfact{from{opacity:0;transform:translateY(10px) scale(.85)}to{opacity:1;transform:none}}
@@ -603,6 +604,7 @@
         <div className="ob-or">or</div>
         <button type="button" className="ob-btn ob-wht" onClick=${google} disabled=${busy}>${busy ? html`<span className="ob-spin"></span>Opening Google…` : html`${G(19)}Continue with Google`}</button>
       </form>
+      <div className="ob-fine ob-have">Already joined? <button type="button" className="ob-link" onClick=${google} disabled=${busy}>Sign in</button></div>
       <div className="ob-fine">Invite valid for 7 days · By continuing you agree to the Terms and Privacy Policy.</div>`);
 
     else if (scr === 'phone') body = page(560, html`

@@ -222,8 +222,12 @@
         const p = await DB.loadProfile();
         const md = (session.user && session.user.user_metadata) || {};
         if (p) st.set((x) => ({ ...x, user: { ...x.user, id: p.id, name: p.full_name || md.full_name || md.name || p.email.split('@')[0], email: p.email, role: p.role, phone: p.phone || '', photo: p.avatar_url || md.avatar_url || md.picture || null }, clinic: p.clinic ? { ...x.clinic, id: p.clinic.id, name: p.clinic.name } : x.clinic }));
-        let fromOb = false; try { fromOb = localStorage.getItem('dentflow-ob-google') === '1'; } catch (e) {}
-        setOnboard(fromOb || location.hash === '#onboarding' || !(p && p.onboarded_at)); setOut(false);
+        /* already set up = this is a login: straight to the dashboard, never onboarding again */
+        const done = !!(p && p.onboarded_at); let fromOb = false;
+        try { fromOb = localStorage.getItem('dentflow-ob-google') === '1'; localStorage.removeItem('dentflow-ob-google'); if (done) { localStorage.setItem('dentflow-onboarded-v3', '1'); localStorage.removeItem('dentflow-signed-out'); } } catch (e) {}
+        if (done && location.hash === '#onboarding') history.replaceState(null, '', location.pathname + location.search);
+        if (done && fromOb) st.toast(`Welcome back, ${String((p && p.full_name) || md.full_name || md.name || '').split(' ')[0] || 'there'} 👋 You’re already set up.`);
+        setOnboard(!done); setOut(false);
       } catch (e) { st.toast(DB.friendly(e)); setOut(true); }
       setChecking(false);
     }, [st.set, st.toast]);
