@@ -49,37 +49,68 @@
 `;
   const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
 
-  /* ---------- sign-in (shown after Log out) ---------- */
-  function Login({ mobile, onSignIn }) {
+  /* ---------- sign-in (shown after Log out, for people who already finished setup) ---------- */
+  const lgcss = `
+.lg{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:16px;padding:16px;overflow:auto}
+.lg-card{background:#fff;border-radius:28px;display:flex;flex-direction:column;padding:36px clamp(28px,5vw,72px)}
+.lg-form{width:100%;max-width:420px;margin:auto;display:flex;flex-direction:column;animation:lgin .5s cubic-bezier(.2,.8,.2,1) both}
+.lg-form h1{font-size:36px;line-height:1.1;font-weight:800;letter-spacing:-.03em;margin:22px 0 8px}.lg-form h1 em{font-style:normal;color:#2D9F54}
+.lg-sub{color:var(--ob-mu);font-size:15px;margin-bottom:28px}
+.lg-form label{display:block;margin-bottom:16px}
+.lg-row{display:flex;justify-content:space-between;align-items:center;font-size:13px;margin:-4px 0 20px;color:var(--ob-mu)}
+.lg-row .ob-link{font-weight:700}
+.lg-err{color:#C2362F;font-size:13px;font-weight:600;margin:-6px 0 14px;animation:lgshake .35s}
+.lg-info{color:#1F8E45;font-size:13px;font-weight:600;margin:-6px 0 14px}
+.lg-new{margin-top:22px;text-align:center;font-size:13.5px;color:var(--ob-mu)}.lg-new .ob-link{font-weight:700}
+.lg-art{position:relative;overflow:hidden;border-radius:28px;display:grid;place-items:center;background:radial-gradient(55% 50% at 70% 25%,rgba(214,245,170,.9) 0%,transparent 70%),radial-gradient(50% 50% at 20% 85%,rgba(198,240,122,.35) 0%,transparent 70%),linear-gradient(160deg,#F7FBF3 0%,#E7F1E2 100%)}
+.lg-mid{position:relative;display:grid;place-items:center;text-align:center}
+.lg-orbw{position:relative;width:150px;height:150px}.lg-orbw .al-aura{left:-50px;top:-50px;z-index:0}.lg-orbw .ob-orb{position:relative;z-index:1;width:150px;height:150px;display:block}.lg-mid h2,.lg-mid p{position:relative;z-index:1}
+.lg-mid h2{margin-top:34px;font-size:28px;font-weight:800;letter-spacing:-.02em}.lg-mid p{color:var(--ob-mu);margin-top:6px;font-size:15px}
+.lg-chip{position:absolute;display:flex;align-items:center;gap:10px;padding:10px 16px 10px 10px;border-radius:18px;background:rgba(255,255,255,.85);backdrop-filter:blur(10px);box-shadow:0 18px 40px -24px rgba(20,60,20,.5);animation:alfloat 4s ease-in-out infinite}
+.lg-chip i{width:34px;height:34px;border-radius:11px;display:grid;place-items:center;background:#E6F6DC;color:#1F8E45}
+.lg-chip b{display:block;font-size:13.5px}.lg-chip small{display:block;color:var(--ob-mu);font-size:12px}
+.ob.lg .ob-btn{width:100%}
+@keyframes lgin{from{opacity:0;transform:translateY(10px)}}
+@keyframes lgshake{25%{transform:translateX(-4px)}75%{transform:translateX(4px)}}
+.lg.m{grid-template-columns:1fr;padding:0}.lg.m .lg-card{border-radius:0;padding:28px 20px}
+`;
+  { const el = document.createElement('style'); el.textContent = lgcss; document.head.appendChild(el); }
+  const GG = (z = 19) => html`<svg width=${z} height=${z} viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>`;
+
+  function Login({ mobile, onSignIn, onJoin }) {
     const { s } = useStore();
-    const [email, setEmail] = useState(window.DFDB && window.DFDB.enabled ? '' : s.user.email); const [pw, setPw] = useState(''); const [err, setErr] = useState(''); const [busy, setBusy] = useState(false);
     const DB = window.DFDB && window.DFDB.enabled ? window.DFDB : null;
-    const [up, setUp] = useState(false); const [info, setInfo] = useState('');
-    const fail = (e) => { setBusy(false); setErr(DB.friendly(e)); };
+    const [email, setEmail] = useState(s.user.email || ''); const [pw, setPw] = useState(''); const [show, setShow] = useState(false);
+    const [err, setErr] = useState(''); const [info, setInfo] = useState(''); const [busy, setBusy] = useState(''); const [ek, setEk] = useState(0);
+    const bad = (m) => { setErr(m); setEk((k) => k + 1); setBusy(''); };
     const go = (e) => { e && e.preventDefault(); setInfo('');
-      if (!/^\S+@\S+\.\S+$/.test(email)) { setErr('Enter a valid email address.'); return; }
-      if (pw.length < (DB ? 6 : 4)) { setErr(DB ? 'Use a password with at least 6 characters.' : 'Enter your password (any 4+ characters works in this demo).'); return; }
-      setErr(''); setBusy(true);
-      if (!DB) { setTimeout(onSignIn, 500); return; }
-      (up ? DB.auth.signUp(email, pw) : DB.auth.signIn(email, pw)).then((d) => { setBusy(false); if (up && !d.session) setInfo('Check your inbox: we sent a confirmation link to ' + email + '.'); }).catch(fail); };
-    const forgot = () => { if (!DB) { setErr('A reset link would be sent to ' + email + ' in the full product.'); return; } if (!/^\S+@\S+\.\S+$/.test(email)) { setErr('Enter your email first.'); return; } DB.auth.reset(email).then(() => { setErr(''); setInfo('Password reset link sent to ' + email + '.'); }).catch(fail); };
-    return html`<div className=${cx('auth', mobile && 'm')}>
-      <form className="auth-card" onSubmit=${go}>
-        <div className="auth-logo"><i><${Icon} name="tooth" size=${20} /></i><span>Dent<em>flow</em></span></div>
-        <span className="auth-orb"><${Icon} name="sparkles" size=${22} /></span>
-        <h1>${up ? html`Create your <em>account</em>` : html`Welcome <em>back</em>`}</h1><p>${up ? 'Create an account to try DentFlow.' : DB ? 'Sign in to your front desk.' : `Sign in to your front desk. ${s.clinic.name}.`}</p>
-        
-        <label>Work email<input id="auth-email" type="email" autoComplete="email" value=${email} onInput=${(e) => setEmail(e.target.value)} /></label>
-        <label>Password<input id="auth-pw" type="password" autoComplete=${up ? 'new-password' : 'current-password'} value=${pw} onInput=${(e) => setPw(e.target.value)} placeholder="Your password" /></label>
-        ${err && html`<span className="auth-err" role="alert">${err}</span>`}${info && html`<span className="auth-info" role="status" style=${{ color: 'var(--ok, #17663A)', fontSize: 13, fontWeight: 600 }}>${info}</span>`}
-        <div className="auth-row"><span>${DB ? (up ? 'Already have an account?' : 'New to DentFlow?') : 'Demo: any password with 4+ characters'}${DB && html` <button type="button" onClick=${() => { setUp(!up); setErr(''); setInfo(''); }}>${up ? 'Sign in' : 'Create account'}</button>`}</span>${!up && html`<button type="button" onClick=${forgot}>Forgot password?</button>`}</div>
-        <button type="submit" className="auth-go" disabled=${busy}>${busy ? (up ? 'Creating account…' : 'Signing in…') : up ? 'Create account' : 'Sign in'}<${Icon} name="arrowright" size=${18} /></button>
-      </form>
-      ${!mobile && html`<div className="auth-art" aria-hidden="true">
-        <div className="auth-float" style=${{ top: '16%', left: '12%' }}><i style=${{ background: '#E6F6DC', color: '#1F8E45' }}><${Icon} name="users" size=${16} /></i><span><b>3 patients waiting</b><small>Avg wait 12 min</small></span></div>
-        <div className="auth-float" style=${{ top: '22%', right: '10%', animationDelay: '1.2s' }}><i style=${{ background: '#DFF3E6', color: '#17663A' }}><${Icon} name="rupee" size=${16} /></i><span><b>₹4,800 collected</b><small>Today so far</small></span></div>
-        <div className="auth-float" style=${{ bottom: '20%', left: '14%', animationDelay: '.6s' }}><i style=${{ background: '#141519', color: '#D4EE5E' }}><${Icon} name="sparkles" size=${16} /></i><span><b>“Fill the 12:30 gap?”</b><small>Flow AI · needs your OK</small></span></div>
-        <div style=${{ display: 'grid', placeItems: 'center' }}><span className="big-orb"><${Icon} name="sparkles" size=${52} /></span><h2>Your front desk, calmer.</h2><p>Queue, bookings and billing in one place.</p></div></div>`}
+      if (!/^\S+@\S+\.\S+$/.test(email.trim())) return bad('Enter your work email.');
+      if (pw.length < (DB ? 6 : 4)) return bad(DB ? 'Enter your password.' : 'Enter your password (any 4+ characters works in this demo).');
+      setErr(''); setBusy('pw');
+      if (!DB) { setTimeout(onSignIn, 600); return; }
+      DB.auth.signIn(email, pw).catch((x) => bad(DB.friendly(x))); };
+    const google = () => { setErr(''); setBusy('g'); if (!DB) { setTimeout(onSignIn, 600); return; } DB.auth.google().catch((x) => bad(DB.friendly(x))); };
+    const forgot = () => { if (!/^\S+@\S+\.\S+$/.test(email.trim())) return bad('Enter your email first, then tap Forgot password.'); if (!DB) { setErr(''); setInfo('A reset link would go to ' + email + '.'); return; } DB.auth.reset(email).then(() => { setErr(''); setInfo('Reset link sent to ' + email + '.'); }).catch((x) => bad(DB.friendly(x))); };
+    const ic = (n, z = 16) => html`<${Icon} name=${n} size=${z} />`;
+    return html`<div className=${cx('ob lg', mobile && 'm')}>
+      <div className="lg-card"><${D.Logo} size=${28} />
+        <form className="lg-form" onSubmit=${go} noValidate>
+          <h1>Welcome <em>back</em>${s.user.name ? `, ${s.user.name.split(' ')[0]}` : ''}</h1>
+          <div className="lg-sub">Sign in to your front desk at ${s.clinic.name}.</div>
+          <button type="button" className="ob-btn ob-wht" onClick=${google} disabled=${!!busy}>${busy === 'g' ? html`<span className="ob-spin"></span>Opening Google…` : html`${GG(19)}Continue with Google`}</button>
+          <div className="ob-or">or</div>
+          <label><div className="ob-lab">Work email</div><div className="ob-inp"><input id="lg-email" type="email" autoComplete="email" value=${email} onInput=${(e) => setEmail(e.target.value)} placeholder="you@clinic.com" /></div></label>
+          <label><div className="ob-lab">Password</div><div className="ob-inp"><input id="lg-pw" type=${show ? 'text' : 'password'} autoComplete="current-password" value=${pw} onInput=${(e) => setPw(e.target.value)} placeholder="Your password" /><button type="button" className="eye" aria-label=${show ? 'Hide password' : 'Show password'} onClick=${() => setShow(!show)}>${ic(show ? 'eyeoff' : 'eye', 17)}</button></div></label>
+          <div className="lg-row"><span></span><button type="button" className="ob-link" onClick=${forgot}>Forgot password?</button></div>
+          ${err && html`<div key=${ek} className="lg-err" role="alert">${err}</div>`}${info && html`<div className="lg-info" role="status">${info}</div>`}
+          <button type="submit" className="ob-btn ob-blk" disabled=${!!busy}>${busy === 'pw' ? html`<span className="ob-spin"></span>Signing in…` : html`Sign in<span className="arr">${ic('arrowright', 14)}</span>`}</button>
+          <div className="lg-new">New to the clinic? <button type="button" className="ob-link" onClick=${onJoin}>Join with your invite</button></div>
+        </form></div>
+      ${!mobile && html`<div className="lg-art" aria-hidden="true">
+        <div className="lg-chip" style=${{ top: '17%', left: '10%' }}><i>${ic('users')}</i><span><b>Today’s queue is ready</b><small>Flow lined it up overnight</small></span></div>
+        <div className="lg-chip" style=${{ top: '30%', right: '8%', animationDelay: '1.2s' }}><i>${ic('clock')}</i><span><b>Wait times set</b><small>From each doctor’s pace</small></span></div>
+        <div className="lg-chip" style=${{ bottom: '18%', left: '14%', animationDelay: '.6s' }}><i>${ic('sparkles')}</i><span><b>“Fill the 12:30 gap?”</b><small>Flow AI · needs your OK</small></span></div>
+        <div className="lg-mid"><span className="lg-orbw"><span className="al-aura"></span><span className="ob-orb"></span></span><h2>Your front desk, calmer.</h2><p>Queue, bookings and billing, with Flow AI beside you.</p></div></div>`}
     </div>`;
   }
 

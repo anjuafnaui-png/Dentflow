@@ -527,7 +527,8 @@
       setV((x) => ({ ...x, google: true, name: x.name || s.user.name || '' })); setTried(false); setScr('phone');
     };
     const leaveGoogle = () => { if (DB) DB.auth.signOut().catch(() => {}); setV((x) => ({ ...x, google: false, name: '', photo: null })); setTried(false); setScr('join'); };
-    const savePhone = (e) => { e.preventDefault(); setTried(true); if (errs.name || errs.phone) { flowSay(errs.name ? 'Add your **full name** first.' : `${errs.phone}.`); return; } saveUser(); setTried(false); setScr('import'); };
+    const savePhone = (e) => { e.preventDefault(); setTried(true); if (errs.name || errs.phone || errs.pw || errs.pw2) { flowSay(errs.name ? 'Add your **full name** first.' : errs.phone ? `${errs.phone}.` : errs.pw ? 'Set a password with at least **8 characters**, so you can also sign in with your email.' : 'The two passwords **don’t match** yet.'); return; }
+      saveUser(); if (DB) DB.auth.newPassword(v.pw).catch((er) => flowSay(`I couldn’t save your password: ${DB.friendly(er)}`)); setTried(false); setScr('import'); };
 
     /* import */
     const method = METHODS.find((m) => m.id === imp.method);
@@ -607,7 +608,7 @@
       <div className="ob-fine ob-have">Already joined? <button type="button" className="ob-link" onClick=${google} disabled=${busy}>Sign in</button></div>
       <div className="ob-fine">Invite valid for 7 days · By continuing you agree to the Terms and Privacy Policy.</div>`);
 
-    else if (scr === 'phone') body = page(560, html`
+    else if (scr === 'phone') body = page(620, html`
       <button type="button" className="ob-backlink" onClick=${leaveGoogle}>${ic('back', 15)}Back</button><br />
       <span className="ob-badge"><span className="gd">${G(12)}</span>Signed in with Google</span>
       <h1>How can the clinic <em>reach you?</em></h1><div className="ob-sub">Add your mobile number for shift updates and WhatsApp alerts.</div>
@@ -617,6 +618,11 @@
         <div className="ob-lf" style=${{ marginTop: 12 }} aria-disabled="true" title="Email and role are set by your clinic manager">${G(14)}<span>${s.user.email} · ${s.user.role || 'Receptionist'}</span>${ic('lock', 14)}</div>
         <label><div className="ob-lab" style=${{ marginTop: 20 }}>Mobile number${phoneOk(v.phone) && html`<span className="ok">${ic('check', 12)}Looks good</span>`}</div>${phoneInput(!mobile)}</label>
         <button type="button" className=${cx('ob-check', v.wa && 'on')} aria-pressed=${v.wa} onClick=${() => setV((x) => ({ ...x, wa: !x.wa }))}><span>${v.wa && ic('check', 12)}</span>This number is on WhatsApp</button>
+        <div className="ob-lab" style=${{ marginTop: 20, marginBottom: 0 }}>Set a password<span>For signing in with your email too</span></div>
+        <div className="ob-g2" style=${{ marginTop: 8 }}>
+          ${pwField('pw', 'Password', 'At least 8 characters', show1, () => setShow1(!show1), v.pw && html`<span className=${v.pw.length >= 8 ? 'ok' : ''}>${v.pw.length >= 8 ? ic('check', 12) : `${v.pw.length}/8`}</span>`)}
+          ${pwField('pw2', 'Confirm password', 'Type it again', show2, () => setShow2(!show2), v.pw2 && (v.pw2 === v.pw ? html`<span className="ok">${ic('check', 12)}Matches</span>` : html`<span className="bad">Doesn’t match</span>`))}
+        </div>
         <button type="submit" className="ob-btn ob-blk" style=${{ marginTop: 22 }}>Save and continue<span className="arr">${ic('arrow', 14)}</span></button>
       </form>
       <div className="ob-fine">Not you? <button type="button" className="ob-link" onClick=${google}>Use another Google account</button> · <button type="button" className="ob-link" onClick=${leaveGoogle}>Use a password instead</button></div>`);

@@ -1298,6 +1298,24 @@ form.fa-ask { height: 52px; }
 .desk .sidebar .me::before { content: ""; position: absolute; left: 4px; right: 4px; top: -10px; height: 1px; background: var(--line); }
 .desk .sidebar .me:hover { background: #EEF8E5; border-color: #CFE6BF; }
 .drawer-body > * { flex-shrink: 0; }
+
+/* live appointments: queue browser, cleaner chips, empty state */
+.lv-chip.c-w { background: #FFF3DA; color: #A06400; }
+.lv-pager { display: inline-flex; align-items: center; gap: 2px; margin-left: 6px; padding: 2px; border-radius: 10px; background: var(--surface-2, #F1F4F0); font-size: 11.5px; color: var(--muted); flex: none; }
+.lv-pager { height: 22px; padding: 1px; line-height: 1; white-space: nowrap; margin-top: -2px; margin-bottom: -2px; }
+.lv-pg-n { min-width: 24px; text-align: center; display: inline-block; white-space: nowrap; } .lv-pg-n b { display: inline !important; font-size: inherit !important; color: var(--text); font-weight: 700; }
+.lv-pager button { width: 20px; height: 20px; border-radius: 8px; border: 0; background: #fff; color: var(--text-2); display: grid; place-items: center; padding: 0; cursor: pointer; box-shadow: 0 1px 2px rgba(20,40,20,.08); transition: background .15s, transform .12s, opacity .15s; }
+.lv-pager button:hover:not(:disabled) { background: #EEF8E5; color: #1F8E45; } .lv-pager button:active:not(:disabled) { transform: scale(.88); } .lv-pager button:disabled { opacity: .35; cursor: default; box-shadow: none; background: transparent; }
+.lv-swap { animation: lvswap .28s cubic-bezier(.2,.8,.2,1); } @keyframes lvswap { from { opacity: 0; transform: translateX(8px); } }
+.lv-first { box-shadow: inset 0 0 0 1.5px #A9D98F, 0 10px 22px -18px rgba(31,142,69,.6) !important; background: #fff !important; }
+.lv-next.lv-none { display: grid; place-items: center; background: transparent; box-shadow: none; border: 1.5px dashed #DCE5D8; border-radius: 16px; color: var(--muted); }
+.lv-ibtn { width: 34px; height: 34px; flex: none; border-radius: 50%; border: 1px solid var(--line); background: #fff; color: #1F8E45; display: grid; place-items: center; padding: 0; cursor: pointer; transition: background .15s, transform .12s, border-color .15s; }
+.lv-ibtn:hover { background: #EEF8E5; border-color: #CFE6BF; } .lv-ibtn:active { transform: scale(.9); }
+/* micro-interactions: press feedback + done pop */
+.lv-btn, .k2-btn, .lv-all, .btn, .ob-btn, .lv-mini, .qc button { transition: transform .12s ease, background .18s, color .18s, box-shadow .18s; }
+.lv-btn:active:not(:disabled), .k2-btn:active:not(:disabled), .lv-all:active, .btn:active:not(:disabled), .ob-btn:active:not(:disabled), .lv-mini:active { transform: scale(.96); }
+.lv-landtag svg { animation: lvpop .45s cubic-bezier(.2,1.6,.4,1) both .05s; } @keyframes lvpop { from { transform: scale(0) rotate(-30deg); } }
+.toast .ic, .toast svg:first-child { animation: lvpop .45s cubic-bezier(.2,1.6,.4,1) both; }
 </style>
 </head>
 <body>
