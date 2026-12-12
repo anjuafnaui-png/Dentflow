@@ -10,7 +10,7 @@
     { id: 'rahul', name: 'Dr Rahul John', short: 'Dr Rahul', role: 'Orthodontist · visiting', tone: 'lime', chair: 'Chair 3',
       days: { 2: [H(10), H(14)], 4: [H(10), H(14)], 6: [H(10), H(14)] } },
     { id: 'priya', name: 'Dr Priya Mohan', short: 'Dr Priya', role: 'Kids dentist', tone: 'warm', chair: 'Chair 4',
-      days: { 1: [H(13), H(18)], 2: [H(10, 25), H(18)], 3: [H(13), H(18)], 5: [H(13), H(18)] } },
+      days: { 1: [H(13), H(18)], 2: [H(10, 5), H(18)], 3: [H(13), H(18)], 5: [H(13), H(18)] } },
     { id: 'meera', name: 'Dr Meera Nair', short: 'Dr Meera Nair', role: 'Periodontist · visiting', tone: 'blue', chair: 'Chair 5',
       days: { 2: [H(14), H(19)], 4: [H(14), H(19)] } },
     { id: 'sanjay', name: 'Dr Sanjay Kumar', short: 'Dr Sanjay Kumar', role: 'Prosthodontist · visiting', tone: 'green', chair: 'Chair 6',
@@ -31,6 +31,18 @@
     { id: 'implant', name: 'Implant review', avg: 30 },
     { id: 'pain', name: 'Pain & swelling', avg: 30 },
     { id: 'whitening', name: 'Teeth whitening', avg: 60 },
+    { id: 'cleaning', name: 'Cleaning', avg: 30 },
+    { id: 'kids', name: 'Kids check-up', avg: 20 },
+    { id: 'fluoride', name: 'Fluoride varnish', avg: 15 },
+    { id: 'gum', name: 'Gum treatment', avg: 40 },
+    { id: 'wisdom', name: 'Wisdom tooth removal', avg: 60 },
+    { id: 'bracesfit', name: 'Braces fitting', avg: 60 },
+    { id: 'denture', name: 'Dentures', avg: 45 },
+    { id: 'bridge', name: 'Bridge fitting', avg: 45 },
+    { id: 'veneer', name: 'Veneers', avg: 60 },
+    { id: 'xray', name: 'X-ray', avg: 10 },
+    { id: 'guard', name: 'Night guard', avg: 20 },
+    { id: 'filling-r', name: 'Filling review', avg: 20 },
   ];
 
   const priceList = [
@@ -76,6 +88,36 @@
     P('P10052', 'Arjun Krishna', '97440 33190', 28, 'Male', { timeline: [] }),
     P('P10053', 'Vinod Kumar', '98950 44112', 45, 'Male', { timeline: [] }),
     P('P10054', 'Fathima Rasheed', '96560 21187', 39, 'Female', { timeline: [{ day: -180, t: 'Cleaning', doc: 'priya', paid: 800 }] }),
+    P('P10055', 'Neha Pillai', '98471 20115', 26, 'Female', { timeline: [] }),
+    P('P10056', 'Rahul Varma', '94472 66310', 34, 'Male', { timeline: [] }),
+    P('P10057', 'Deepa Nair', '98953 11024', 41, 'Female', { timeline: [] }),
+    P('P10058', 'Sreejith Menon', '97445 90213', 38, 'Male', { timeline: [] }),
+    P('P10059', 'Anitha George', '98462 40871', 47, 'Female', { timeline: [] }),
+    P('P10060', 'Abdul Salam', '96561 33092', 55, 'Male', { timeline: [] }),
+    P('P10061', 'Gopika Das', '90374 58126', 19, 'Female', { tags: ['Braces'], plan: { name: 'Braces', step: 2, of: 18 }, timeline: [{ day: -28, t: 'Braces fitting', doc: 'rahul', paid: 35000 }] }),
+    P('P10062', 'Thomas Kurian', '98470 81530', 62, 'Male', { timeline: [] }),
+    P('P10063', 'Shalini Raj', '94951 27764', 33, 'Female', { timeline: [] }),
+    P('P10064', 'Vishnu Prasad', '97452 14408', 27, 'Male', { tags: ['Aligners'], plan: { name: 'Clear aligners', step: 5, of: 14 }, timeline: [{ day: -30, t: 'Aligner check', doc: 'rahul', paid: 300 }] }),
+    P('P10065', 'Mariam Basheer', '96562 70931', 31, 'Female', { timeline: [] }),
+    P('P10066', 'Hari Shankar', '98954 61207', 44, 'Male', { timeline: [] }),
+    P('P10067', 'Revathi Iyer', '94473 52018', 50, 'Female', { tags: ['Gum care'], timeline: [{ day: -35, t: 'Gum treatment · stage 1', doc: 'meera', paid: 2500 }] }),
+    P('P10068', 'Jithin Paul', '98463 39920', 30, 'Male', { timeline: [] }),
+    P('P10069', 'Asha Kumari', '90375 22841', 36, 'Female', { timeline: [] }),
+    P('P10070', 'Suresh Babu', '98955 70316', 58, 'Male', { tags: ['Crown'], balance: 2000, timeline: [{ day: -12, t: 'Crown preparation', doc: 'sanjay', paid: 4000 }] }),
+    P('P10071', 'Nandana S', '98471 20116', 12, 'Female', { family: 'Neha Pillai (mother)', timeline: [{ day: -90, t: 'Kids check-up', doc: 'priya', paid: 300 }] }),
+    P('P10072', 'Ajay Mohan', '97446 81135', 23, 'Male', { timeline: [] }),
+    P('P10073', 'Bindu Joseph', '94474 16290', 45, 'Female', { timeline: [] }),
+    P('P10074', 'Kiran Thomas', '98464 55021', 40, 'Male', { timeline: [] }),
+    P('P10075', 'Swathi Menon', '96563 49817', 28, 'Female', { timeline: [] }),
+    P('P10076', 'Manoj Pillai', '98956 31470', 49, 'Male', { timeline: [] }),
+    P('P10077', 'Divya Krishnan', '94952 88106', 35, 'Female', { timeline: [] }),
+    P('P10078', 'Adarsh R', '97453 60294', 17, 'Male', { timeline: [] }),
+    P('P10079', 'Sneha Varghese', '98472 93518', 24, 'Female', { timeline: [] }),
+    P('P10080', 'Rajan Nair', '94475 10632', 66, 'Male', { tags: ['Dentures'], timeline: [{ day: -14, t: 'Denture impressions', doc: 'sanjay', paid: 1500 }] }),
+    P('P10081', 'Lekha Suresh', '90376 47751', 43, 'Female', { timeline: [] }),
+    P('P10082', 'Akhil Dev', '98465 22389', 32, 'Male', { timeline: [] }),
+    P('P10083', 'Shabna Ali', '96564 81020', 29, 'Female', { timeline: [] }),
+    P('P10084', 'Pradeep Kumar', '98957 64413', 52, 'Male', { timeline: [] }),
   ];
 
   // day 0 = today (Tue 1 Dec 2026). time in minutes after midnight.
@@ -102,6 +144,30 @@
     A('P10054', 'priya', 0, H(10, 30), 'Cleaning', 'checked', 'call'),
     A('P10053', 'priya', 0, H(15), 'Check-up', 'confirmed', 'desk'),
     A('P10046', 'arun', 0, H(15, 30), 'Filling', 'unconfirmed', 'call'),
+    A('P10071', 'priya', 0, H(10, 15), 'Kids check-up', 'checked', 'call'),
+    A('P10078', 'priya', 0, H(10, 45), 'Fluoride varnish', 'checked', 'desk'),
+    A('P10075', 'priya', 0, H(11, 30), 'Cleaning', 'confirmed', 'call'),
+    A('P10077', 'priya', 0, H(13), 'Filling', 'unconfirmed', 'lead'),
+    A('P10063', 'priya', 0, H(16), 'Kids check-up', 'confirmed', 'next'),
+    A('P10079', 'priya', 0, H(17), 'Cleaning', 'unconfirmed', 'call'),
+    A('P10055', 'amritha', 0, H(12, 30), 'Check-up', 'confirmed', 'call'),
+    A('P10057', 'amritha', 0, H(15), 'Filling', 'confirmed', 'next'),
+    A('P10069', 'amritha', 0, H(16), 'Scaling', 'unconfirmed', 'call'),
+    A('P10081', 'amritha', 0, H(17), 'Consultation', 'confirmed', 'lead'),
+    A('P10056', 'arun', 0, H(11, 30), 'Extraction', 'confirmed', 'call'),
+    A('P10060', 'arun', 0, H(13, 30), 'Wisdom tooth removal', 'confirmed', 'next'),
+    A('P10074', 'arun', 0, H(16, 15), 'Implant review', 'unconfirmed', 'call'),
+    A('P10061', 'rahul', 0, H(12, 30), 'Braces review', 'confirmed', 'next'),
+    A('P10064', 'rahul', 0, H(13, 30), 'Aligner check', 'confirmed', 'next'),
+    A('P10067', 'meera', 0, H(14), 'Gum treatment', 'confirmed', 'next'),
+    A('P10062', 'meera', 0, H(14, 45), 'Scaling', 'confirmed', 'call'),
+    A('P10059', 'meera', 0, H(15, 30), 'Gum treatment', 'unconfirmed', 'call'),
+    A('P10083', 'meera', 0, H(16, 30), 'Consultation', 'confirmed', 'lead'),
+    A('P10073', 'meera', 0, H(17, 30), 'Scaling', 'unconfirmed', 'desk'),
+    A('P10080', 'sanjay', 0, H(16, 30), 'Dentures', 'confirmed', 'next'),
+    A('P10070', 'sanjay', 0, H(17, 15), 'Crown fitting', 'confirmed', 'next'),
+    A('P10084', 'sanjay', 0, H(18), 'Bridge fitting', 'unconfirmed', 'call'),
+    A('P10066', 'sanjay', 0, H(19), 'Consultation', 'confirmed', 'call'),
     // tomorrow – mostly unconfirmed
     A('P10044', 'arun', 1, H(9, 30), 'Implant review', 'unconfirmed', 'call'),
     A('P10043', 'amritha', 1, H(11, 30), 'Crown fitting', 'unconfirmed', 'next'),
@@ -110,11 +176,42 @@
     A('P10053', 'arun', 1, H(14), 'Extraction', 'unconfirmed', 'call'),
     A('P10046', 'priya', 1, H(15), 'Check-up', 'unconfirmed', 'desk'),
     A('P10052', 'arun', 1, H(16), 'Scaling', 'unconfirmed', 'call'),
+    A('P10058', 'amritha', 1, H(9, 30), 'Root canal', 'confirmed', 'next'),
+    A('P10065', 'amritha', 1, H(14, 30), 'Cleaning', 'unconfirmed', 'call'),
+    A('P10068', 'arun', 1, H(11), 'Extraction', 'confirmed', 'call'),
+    A('P10072', 'priya', 1, H(13, 30), 'Check-up', 'unconfirmed', 'lead'),
+    A('P10076', 'amritha', 1, H(16, 30), 'Crown fitting', 'confirmed', 'next'),
+    A('P10082', 'arun', 1, H(10, 30), 'Scaling', 'unconfirmed', 'desk'),
+    A('P10079', 'priya', 3, H(14), 'Cleaning', 'confirmed', 'call'),
+    A('P10062', 'meera', 2, H(15), 'Gum treatment', 'confirmed', 'next'),
+    A('P10070', 'sanjay', 3, H(17), 'Crown fitting', 'confirmed', 'next'),
+    A('P10057', 'amritha', 5, H(11), 'Filling review', 'confirmed', 'next'),
+    A('P10064', 'rahul', 6, H(11, 30), 'Aligner check', 'confirmed', 'next'),
     // later this week
     A('P10042', 'rahul', 2, H(10, 30), 'Braces review', 'confirmed', 'next'),
     A('P10043', 'amritha', 3, H(10), 'Crown fitting', 'confirmed', 'next'),
     A('P10035', 'rahul', 4, H(11), 'Aligner check', 'confirmed', 'next'),
   ];
+  /* fill the next two weeks so every doctor has a believable diary (same result on every load) */
+  (() => {
+    const hash = (k) => { let h = 2166136261; for (const c of k) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); } return ((h >>> 0) % 1000) / 1000; };
+    const byDoc = { amritha: ['Check-up', 'Filling', 'Root canal review', 'Crown fitting', 'Consultation', 'Cleaning'], arun: ['Extraction', 'Implant review', 'Wisdom tooth removal', 'Consultation', 'Check-up'], rahul: ['Aligner check', 'Braces adjustment', 'Braces fitting', 'Consultation'], priya: ['Kids check-up', 'Fluoride varnish', 'Filling', 'Cleaning'], meera: ['Scaling', 'Gum treatment', 'Cleaning', 'Check-up'], sanjay: ['Veneers', 'Teeth whitening', 'Consultation', 'Bridge fitting'] };
+    const t0 = new Date(2026, 11, 1);
+    for (let day = 1; day <= 13; day++) {
+      const wd = new Date(2026, 11, 1 + day).getDay(); const fill = day <= 3 ? 0.55 : day <= 7 ? 0.4 : 0.25;
+      for (const d of doctors) {
+        const h = (d.days || {})[wd]; if (!h) continue;
+        for (let t = h[0]; t + 30 <= h[1]; t += 30) {
+          if (t >= H(13) && t < H(14) && d.id !== 'meera') continue; // lunch
+          if (appts.some((x) => x.doctorId === d.id && x.day === day && x.time === t)) continue;
+          const r = hash(`${day}-${d.id}-${t}`); if (r > fill) continue;
+          const pt = patients[Math.floor(hash(`p${day}${d.id}${t}`) * patients.length)];
+          const list = byDoc[d.id] || ['Consultation'];
+          appts.push(A(pt.id, d.id, day, t, list[Math.floor(hash(`t${t}${day}`) * list.length)], day <= 2 && r < fill * 0.45 ? 'unconfirmed' : day <= 6 ? (r < fill * 0.25 ? 'unconfirmed' : 'confirmed') : 'confirmed', ['call', 'next', 'desk', 'lead'][Math.floor(r * 40) % 4]));
+        }
+      }
+    }
+  })();
 
   // queue tokens for today
   const queue = [
@@ -132,6 +229,8 @@
     { token: 'T-15', patientId: 'P10054', doctorId: 'priya', treatment: 'Cleaning', kind: 'appointment', urgency: 'routine', status: 'waiting', arrivedAt: H(10, 20), charges: [], consultPaid: true },
     { token: 'T-16', patientId: 'P10050', doctorId: 'arun', treatment: 'Consultation', kind: 'walkin', urgency: 'routine', status: 'waiting', arrivedAt: H(10, 31), charges: [], consultPaid: true },
     { token: 'T-17', patientId: 'P10045', doctorId: 'rahul', treatment: 'Scaling', kind: 'walkin', urgency: 'routine', status: 'waiting', arrivedAt: H(10, 33), charges: [], consultPaid: true },
+    { token: 'T-19', patientId: 'P10071', doctorId: 'priya', treatment: 'Kids check-up', kind: 'appointment', urgency: 'routine', status: 'waiting', arrivedAt: H(10, 9), charges: [], consultPaid: true },
+    { token: 'T-20', patientId: 'P10078', doctorId: 'priya', treatment: 'Fluoride varnish', kind: 'appointment', urgency: 'routine', status: 'waiting', arrivedAt: H(10, 34), charges: [], consultPaid: true },
     { token: 'T-18', patientId: 'P10052', doctorId: 'amritha', treatment: 'Check-up', kind: 'walkin', urgency: 'routine', status: 'waiting', arrivedAt: H(10, 36), charges: [], consultPaid: true },
   ];
   // doctors busy with a procedure that isn't a queue token (surgery, ortho work), and doctors who haven't arrived yet
@@ -183,7 +282,7 @@
       { from: 'them', text: 'Send Surya in after Arun V. She has swelling, so she goes first.', time: H(10, 28) } ] },
     { id: 'assist', name: 'Priya · Dental assistant', role: 'Sterilisation and chairs', unread: 0, messages: [
       { from: 'them', text: 'Chair 4 is sterilised and ready for Dr Priya at 1 PM.', time: H(10, 5) } ] },
-    { id: 'manager', name: 'Sanjay · Clinic manager', role: 'Operations', unread: 0, messages: [
+    { id: 'manager', name: 'Nisha · Clinic manager', role: 'Operations', unread: 0, messages: [
       { from: 'them', text: 'Please close cash by 7:30 today.', time: H(9, 2) } ] },
   ];
 
@@ -203,7 +302,8 @@
     notified: [],
     dismissed: [],
     log: [],
-    nextToken: 19, nextPatient: 10054, nextReceipt: 1187, nextAppt: a,
-    settings: { softDelay: 5, hardDelay: 15, managerAlert: 30, askFirst: true, aiRefill: true, aiDrafts: true, aiWait: true, clockRunning: true, speed: 4 },
+    nextToken: 21, nextPatient: 10085, nextReceipt: 1187, nextAppt: a,
+    settings: { softDelay: 5, hardDelay: 15, managerAlert: 30, askFirst: true, aiRefill: true, aiDrafts: true, aiWait: true, clockRunning: true, speed: 60, chairs: 6 },
+    teamNotices: [],
   };
 })();

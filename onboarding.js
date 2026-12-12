@@ -19,7 +19,7 @@
 .ob-glow{position:absolute;border-radius:50%;pointer-events:none}
 .ob-side{position:absolute;left:16px;top:16px;bottom:16px;width:340px;background:#fff;border-radius:30px;padding:30px 22px 20px;display:flex;flex-direction:column;box-shadow:0 20px 50px -40px rgba(20,40,20,.4);z-index:3}
 .ob-side .df-logo{padding-left:8px}
-.ob-steps{position:relative;display:flex;flex-direction:column;gap:6px;margin-top:36px;flex:none}
+.ob-steps{position:relative;display:flex;flex-direction:column;gap:6px;margin-top:36px;margin-bottom:28px;flex:none}
 .ob-line{position:absolute;left:26px;top:26px;width:2px;background:#E3EAE2;border-radius:1px}
 .ob-line i{position:absolute;left:0;top:0;width:100%;background:linear-gradient(180deg,#8BD45E,#2D9F54);border-radius:1px;transition:height .7s cubic-bezier(.4,0,.2,1)}
 .ob-st{position:relative;display:flex;align-items:center;gap:12px;min-height:52px;padding:8px 12px;border-radius:18px;font-size:15px;font-weight:600;color:var(--ob-mu);transition:background .35s,color .35s,box-shadow .35s}
@@ -335,15 +335,16 @@
     const box = useRef();
     useEffect(() => { if (box.current) box.current.scrollTo({ top: box.current.scrollHeight, behavior: 'smooth' }); }, [msgs, typing]);
     const last = msgs[msgs.length - 1];
-    return html`<div className="ob-msgs" ref=${box} aria-live="polite">${msgs.map((m) => html`<div key=${m.id} className=${cx('ob-bub', m.me && 'me')}>${m.me ? m.text : rich(m.text)}</div>`)}
+    return html`<div className="ob-msgs" ref=${box} aria-live="polite">${msgs.map((m) => html`<div key=${m.id} className=${cx('ob-bub', m.me && 'me')}>${m.me ? m.text.replace(/\n\[Attached: (.*)\]$/, ' 📎 $1') : rich(m.text)}</div>`)}
       ${typing && html`<div className="ob-bub ob-typing" aria-label="Flow AI is typing"><i></i><i></i><i></i></div>`}
       ${!typing && last && !last.me && chips.length > 0 && html`<div className="ob-chips">${chips.map((c) => html`<button type="button" key=${c} onClick=${() => onAsk(c)}>${c}</button>`)}</div>`}</div>`;
   }
   function AskForm({ onAsk, askRef, big, placeholder = 'Ask Flow anything…' }) {
-    const [q, setQ] = useState('');
-    const send = (e) => { e.preventDefault(); if (q.trim()) { onAsk(q.trim()); setQ(''); } };
-    return html`<form className=${big ? 'ob-big-ask' : 'ob-ask'} onSubmit=${send}>${big && html`<div className="ob-orb" style=${{ width: 32, height: 32 }}></div>`}<input ref=${askRef} value=${q} onInput=${(e) => setQ(e.target.value)} placeholder=${placeholder} aria-label="Ask Flow AI" autoComplete="off" />
-      <button type="submit" className="ob-send" disabled=${!q.trim()} aria-label="Send" style=${big ? { width: 42, height: 42 } : null}>${ic('send', big ? 16 : 14)}</button></form>`;
+    const [q, setQ] = useState(''); const tools = D.useChatTools(setQ);
+    const ok = q.trim() || tools.files.length;
+    const send = (e) => { e.preventDefault(); if (!ok) return; tools.stop(); const f = tools.files; onAsk((q.trim() || (f.length === 1 ? `Sent ${f[0].type === 'audio' ? 'a voice note' : f[0].name}` : `Sent ${f.length} files`)) + D.filesNote(f)); setQ(''); tools.clear(); };
+    return html`<div className="ob-askw">${tools.tray}<form className=${big ? 'ob-big-ask' : 'ob-ask'} onSubmit=${send}>${big && html`<div className="ob-orb" style=${{ width: 32, height: 32 }}></div>`}<input ref=${askRef} value=${q} onInput=${(e) => setQ(e.target.value)} placeholder=${tools.rec ? 'Listening…' : placeholder} aria-label="Ask Flow AI" autoComplete="off" />${tools.clip}${tools.mic}
+      <button type="submit" className="ob-send" disabled=${!ok} aria-label="Send" style=${big ? { width: 42, height: 42 } : null}>${ic('send', big ? 16 : 14)}</button></form></div>`;
   }
   function FlowCard({ msgs, typing, chips, onAsk, askRef, onExpand }) {
     return html`<section className="ob-flow" aria-label="Flow AI, optional help">
@@ -668,8 +669,8 @@
         <div className="ob-row" style=${{ gap: 18 }}><div style=${{ position: 'relative' }}><${Avatar} name=${v.name || s.user.name} photo=${v.photo} size=${64} /><span style=${{ position: 'absolute', right: -4, bottom: -2, width: 24, height: 24, borderRadius: '50%', background: 'var(--ob-lime)', border: '3px solid #fff', display: 'grid', placeItems: 'center' }}>${ic('check', 11)}</span></div>
           <div><h1 style=${{ marginTop: 0 }}>You’re all set${fn ? html`, <em>${fn}</em>` : ''}</h1><div className="ob-sub" style=${{ marginTop: 2 }}>Here’s what you set up. Change anything now or later.</div></div></div>
         <div className="ob-card" style=${{ padding: '10px 30px' }}>${rows.map(([k, t, d, tg, go]) => html`<div key=${t} className="ob-rv"><span className="ri">${ic(k, 19)}</span><div style=${{ flex: 1, minWidth: 0 }}><div style=${{ fontSize: 15, fontWeight: 700 }}>${t}</div><div className="ob-sm" style=${{ fontSize: 12.5, marginTop: 2 }}>${d}</div><div className="ob-row" style=${{ gap: 6, marginTop: 8, flexWrap: 'wrap' }}>${tg}</div></div><button type="button" className="ob-edit" onClick=${go} aria-label=${'Edit ' + t}>${ic('edit', 13)}Edit</button></div>`)}</div>
-        <div className="ob-row" style=${{ marginTop: 20, gap: 12, flexWrap: mobile ? 'wrap' : 'nowrap' }}><button type="button" className="ob-btn ob-blk" style=${{ flex: 1, padding: '0 9px 0 24px', justifyContent: 'space-between' }} onClick=${() => onDone(fn)}>Open my dashboard<span className="arr">${ic('arrow', 14)}</span></button>
-          <button type="button" className="ob-btn ob-wht" style=${{ width: mobile ? '100%' : 'auto', padding: '0 24px' }} onClick=${() => setScr('demo')}>Go back and edit</button></div>`);
+        <div className="ob-row" style=${{ marginTop: 20, gap: 12, flexWrap: mobile ? 'wrap' : 'nowrap' }}><button type="button" className="ob-btn ob-wht" style=${{ width: mobile ? '100%' : 'auto', padding: '0 24px' }} onClick=${() => setScr('demo')}>Go back and edit</button>
+          <button type="button" className="ob-btn ob-blk" style=${{ flex: 1, padding: '0 9px 0 24px', justifyContent: 'space-between' }} onClick=${() => onDone(fn)}>Open my dashboard<span className="arr">${ic('arrow', 14)}</span></button></div>`);
     }
 
     return html`<div className=${cx('ob', mobile && 'm')}>

@@ -5,10 +5,13 @@
   const { ops } = L;
 
   /* container */
-  function Panel({ title, sub, children, footer, onClose, wide, modal, back }) {
+  function Panel({ title, sub, children, footer, onClose, wide, modal, back, center }) {
     const sh = useShell();
     const close = onClose || sh.close;
     useEffect(() => { const k = (e) => { if (e.key === 'Escape') close(); }; window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k); }, [close]);
+    if (center && !sh.mobile) return html`<div className="overlay overlay-c" onMouseDown=${(e) => e.target === e.currentTarget && close()}><div className="cmodal" role="dialog" aria-modal="true" aria-label=${title}>
+        <header className="drawer-head"><div className="grow"><h2>${title}</h2>${sub && html`<p>${sub}</p>`}</div><${IconBtn} icon="x" title="Close" onClick=${close} v="line" /></header>
+        <div className="drawer-body">${children}</div>${footer && html`<footer className="drawer-foot">${footer}</footer>`}</div></div>`;
     if (modal) return html`<div className="overlay" onMouseDown=${(e) => e.target === e.currentTarget && close()}><div className="modal" role="dialog" aria-modal="true" aria-label=${title}>${children}</div></div>`;
     return html`<div className=${cx('overlay', sh.mobile && 'overlay-m')} onMouseDown=${(e) => e.target === e.currentTarget && close()}>
       <div className=${cx('drawer', wide && 'drawer-wide', sh.mobile && 'sheet')} role="dialog" aria-modal="true" aria-label=${title}>
@@ -99,48 +102,59 @@
     const [patientId, setPatientId] = useState(props.patientId || null);
     const [q, setQ] = useState(''); const [isNew, setIsNew] = useState(!!(props.newName || props.newPhone));
     const [np, setNp] = useState({ name: props.newName || '', phone: props.newPhone || '', age: '', gender: 'Female', family: false, useExisting: null });
-    const [treatment, setTreatment] = useState(props.treatment || 'Consultation');
-    const [doctorId, setDoctorId] = useState(props.doctorId || 'amritha');
+    const known = (t) => s.treatments.some((x) => x.name === t);
+    const [treatment, setTreatment] = useState(props.treatment && !known(props.treatment) ? 'Other' : props.treatment || 'Consultation');
+    const [other, setOther] = useState(props.treatment && !known(props.treatment) ? props.treatment : '');
+    const [day, setDay] = useState(props.day ?? 0);
+    const onDay = (d) => s.doctors.filter((x) => hoursFor(s, x.id, d));
+    const [doctorId, setDoctorId] = useState(props.doctorId || (onDay(props.day ?? 0).find((x) => freeSlots(s, x.id, props.day ?? 0).length) || {}).id || null);
     const [source, setSource] = useState(props.source || 'Phone call');
-    const best = useMemo(() => patientId || isNew ? L.bestSlot(s, patientId || '__new', doctorId, props.day ?? 0) : null, [s.now, patientId, doctorId, isNew]);
-    const [day, setDay] = useState(props.day ?? (best ? best.day : 0)); const [time, setTime] = useState(props.time ?? null);
+    const [time, setTime] = useState(props.time ?? null);
     const [wa, setWa] = useState(true);
-    useEffect(() => { if (props.day == null && best) { setDay(best.day); setTime(null); } }, [doctorId]);
-    const slots = freeSlots(s, doctorId, day);
+    const tName = treatment === 'Other' ? other.trim() : treatment;
+    const best = useMemo(() => (doctorId && (patientId || isNew) ? L.bestSlot(s, patientId || '__new', doctorId, day) : null), [s.now, patientId, doctorId, isNew, day]);
+    const slots = doctorId ? freeSlots(s, doctorId, day) : [];
     const p = patientId ? pat(s, patientId) : null;
     const results = searchPatients(s, q).slice(0, 6);
     const canNext1 = patientId || (isNew && npValid(s, np));
+    const canNext2 = doctorId && hoursFor(s, doctorId, day) && tName.length > 1;
+    const pickDay = (d) => { setDay(d); setTime(null); if (!doctorId || !hoursFor(s, doctorId, d)) setDoctorId((onDay(d).find((x) => freeSlots(s, x.id, d).length) || {}).id || null); };
     const confirm = () => {
       const src = { 'Phone call': 'call', 'Front desk': 'desk', 'Next visit': 'next', 'WhatsApp lead': 'lead' }[source];
-      let name = p ? p.name : np.name;
-      commit((n) => { let pid = patientId; if (!pid) pid = np.useExisting || ops.createPatient(n, np); ops.book(n, { patientId: pid, doctorId, day, time, treatment, source: src }); if (props.enquiryId) ops.enquiry(n, props.enquiryId, { status: 'booked' }); },
+      const name = p ? p.name : np.name;
+      if (treatment === 'Other' && !known(tName)) commit((n) => { n.treatments.push({ id: 'c' + D.uid(), name: tName, avg: 30 }); }, null);
+      commit((n) => { let pid = patientId; if (!pid) pid = np.useExisting || ops.createPatient(n, np); ops.book(n, { patientId: pid, doctorId, day, time, treatment: tName, source: src }); if (props.enquiryId) ops.enquiry(n, props.enquiryId, { status: 'booked' }); },
         `Booked ${name} · ${dayLabel(s, day)} ${fmt(time)} with ${doc(s, doctorId).short}${wa ? ' · WhatsApp confirmation sent' : ''}`);
       sh.close();
     };
     const footer = step === 1 ? html`<span className="grow"></span><${Btn} v="primary" disabled=${!canNext1} iconRight="arrowright" onClick=${() => { if (isNew && np.useExisting) setPatientId(np.useExisting); setStep(2); }}>Next</${Btn}>`
-      : step === 2 ? html`<${Btn} onClick=${() => setStep(1)}>Back</${Btn}><span className="grow"></span><${Btn} v="primary" iconRight="arrowright" onClick=${() => setStep(3)}>Pick date & time</${Btn}>`
-      : html`<div className="grow left"><b>${time != null ? `${dayLabel(s, day, true)} · ${fmt(time)}` : 'Pick a slot'}</b><small className="muted">${doc(s, doctorId).short} · ${treatment}</small></div><${Btn} onClick=${() => setStep(2)}>Back</${Btn}><${Btn} v="primary" icon="check" disabled=${time == null} onClick=${confirm}>Confirm booking</${Btn}>`;
-    return html`<${Panel} title="Book appointment" sub="3 quick steps. The patient gets a WhatsApp confirmation." footer=${footer} wide=${step === 3}>
-      <ol className="steps">${['Patient', 'Treatment & doctor', 'Date & time'].map((l, i) => html`<li key=${l} className=${cx(step > i + 1 && 'done', step === i + 1 && 'on')}><i>${step > i + 1 ? html`<${Icon} name="check" size=${12} />` : i + 1}</i>${l}</li>`)}</ol>
+      : step === 2 ? html`<${Btn} icon="chevronleft" onClick=${() => setStep(1)}>Back</${Btn}><span className="grow muted small">${doctorId ? `${doc(s, doctorId).short} · ${dayLabel(s, day, true)}` : 'Pick a doctor'}</span><${Btn} v="primary" disabled=${!canNext2} iconRight="arrowright" onClick=${() => setStep(3)}>Pick a time</${Btn}>`
+      : html`<div className="grow left"><b>${time != null ? `${dayLabel(s, day, true)} · ${fmt(time)}` : 'Pick a slot'}</b><small className="muted">${doc(s, doctorId).short} · ${tName}</small></div><${Btn} icon="chevronleft" onClick=${() => setStep(2)}>Back</${Btn}><${Btn} v="primary" icon="check" disabled=${time == null} onClick=${confirm}>Confirm booking</${Btn}>`;
+    return html`<${Panel} center title="Book appointment" sub="Patient, then date and doctor, then a time. The patient gets a WhatsApp confirmation." footer=${footer} wide>
+      <ol className="steps">${['Patient', 'Date, doctor & treatment', 'Time'].map((l, i) => html`<li key=${l} className=${cx(step > i + 1 && 'done', step === i + 1 && 'on')}><i>${step > i + 1 ? html`<${Icon} name="check" size=${12} />` : i + 1}</i>${l}</li>`)}</ol>
       ${step === 1 && html`<div className="stack">
         <${Seg} items=${['Existing patient', 'New patient']} value=${isNew ? 'New patient' : 'Existing patient'} onChange=${(x) => { setIsNew(x === 'New patient'); setPatientId(null); }} />
-        ${!isNew ? html`<div className="stack-sm"><div className="search-big"><${Icon} name="search" size=${18} /><input id="bk-q" value=${q} onInput=${(e) => setQ(e.target.value)} placeholder="Search name, phone or ID" /></div>
-          ${(q ? results : s.patients.slice(0, 5)).map((x) => html`<${PatientRow} key=${x.id} p=${x} active=${patientId === x.id} onClick=${() => setPatientId(x.id)} right=${patientId === x.id ? html`<${Icon} name="checkcircle" size=${20} className="blue" />` : null} />`)}
+        ${!isNew ? html`<div className="stack-sm"><div className="search-big"><${Icon} name="search" size=${18} /><input id="bk-q" value=${q} onInput=${(e) => setQ(e.target.value)} placeholder="Search name, phone or ID" autoFocus /></div>
+          <div className="bk-pts">${(q ? results : s.patients.slice(0, 6)).map((x) => html`<${PatientRow} key=${x.id} p=${x} active=${patientId === x.id} onClick=${() => setPatientId(x.id)} right=${patientId === x.id ? html`<${Icon} name="checkcircle" size=${20} className="ok" />` : null} />`)}</div>
           ${q && !results.length && html`<div className="note note-warn"><${Icon} name="phone" size=${18} /><div className="grow"><b>No match. Booked under another number?</b><small>Search a family member’s number, or switch to New patient.</small></div><${Btn} size="sm" onClick=${() => { setIsNew(true); setNp({ ...np, phone: /\d/.test(q) ? q : '', name: /\d/.test(q) ? '' : q }); }}>New patient</${Btn}></div>`}</div>`
         : html`<${NewPatientFields} v=${np} set=${setNp} compact />`}</div>`}
       ${step === 2 && html`<div className="stack">
-        ${p && html`<div className="pcard"><${Avatar} name=${p.name} size=${44} tone="lime" /><span className="grow left"><b>${p.name}</b><small>${p.id} · ${p.phone}</small></span>${(p.tags || []).map((t) => html`<${Chip} key=${t} tone="info">${t}<//>`)}</div>`}
-        ${!p && html`<div className="pcard"><${Avatar} name=${np.name || 'New'} size=${44} tone="lime" /><span className="grow left"><b>${np.name}</b><small>New patient · ${np.phone}</small></span></div>`}
-        <${Field} label="Booked via" id="bk-src"><${Seg} items=${['Phone call', 'Front desk', 'Next visit', 'WhatsApp lead']} value=${source} onChange=${setSource} size="sm" /><//>
-        <div className="grid2"><${Field} label="Treatment" id="bk-tr"><select id="bk-tr" value=${treatment} onChange=${(e) => setTreatment(e.target.value)}>${s.treatments.map((t) => html`<option key=${t.id}>${t.name}</option>`)}</select><//>
-          <${Field} label="Doctor" id="bk-doc"><select id="bk-doc" value=${doctorId} onChange=${(e) => setDoctorId(e.target.value)}>${s.doctors.map((d) => html`<option key=${d.id} value=${d.id}>${d.name} · ${d.role}</option>`)}</select><//></div>
-        <p className="muted small">${doc(s, doctorId).short} usually takes ${D.avgFor(s, treatment)} min for ${treatment.toLowerCase()}.</p></div>`}
+        <div className="pcard"><${Avatar} name=${p ? p.name : np.name || 'New'} size=${44} /><span className="grow left"><b>${p ? p.name : np.name}</b><small>${p ? `${p.id} · ${p.phone}` : `New patient · ${np.phone}`}</small></span>${p && (p.tags || []).map((t) => html`<${Chip} key=${t} tone="info">${t}<//>`)}</div>
+        <div><p className="bk-lab">1. Date</p><div className="daystrip bk-days">${Array.from({ length: 14 }, (_, i) => { const d = D.dayDate(s, i); const n = onDay(i).length;
+          return html`<button type="button" key=${i} className=${cx('daychip', i === day && 'on', n && 'avail')} disabled=${!n} onClick=${() => pickDay(i)}><small>${['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][d.getDay()]}</small><b>${d.getDate()}</b><i>${n ? `${n} doctor${n > 1 ? 's' : ''}` : 'Closed'}</i></button>`; })}</div></div>
+        <div><p className="bk-lab">2. Doctors available on ${dayLabel(s, day, true)}</p>
+          <div className="bk-docs">${onDay(day).map((d) => { const h = hoursFor(s, d.id, day); const f = freeSlots(s, d.id, day).length;
+            return html`<button type="button" key=${d.id} className=${cx('bk-doc', doctorId === d.id && 'on')} disabled=${!f} onClick=${() => { setDoctorId(d.id); setTime(null); }}><${Avatar} name=${d.name} size=${44} /><span className="grow left"><b>${d.short}</b><small>${d.role.split(' · ')[0]}</small><em>${fmt(h[0])} – ${fmt(h[1])}</em></span><span className=${cx('bk-free', !f && 'full')}>${f ? `${f} free` : 'Full'}</span></button>`; })}
+            ${!onDay(day).length && html`<p className="muted">No doctor works on this day. Pick another date.</p>`}</div></div>
+        <div className="grid2"><div><p className="bk-lab">3. Treatment</p><select id="bk-tr" value=${treatment} onChange=${(e) => setTreatment(e.target.value)}>${s.treatments.map((t) => html`<option key=${t.id}>${t.name}</option>`)}<option value="Other">Other (type it)</option></select>
+            ${treatment === 'Other' && html`<input className="bk-other" value=${other} onInput=${(e) => setOther(e.target.value)} placeholder="Type the treatment, e.g. Tooth jewellery" autoFocus />`}</div>
+          <div><p className="bk-lab">Booked via</p><${Seg} items=${['Phone call', 'Front desk', 'Next visit', 'WhatsApp lead']} value=${source} onChange=${setSource} size="sm" /></div></div>
+        ${doctorId && treatment !== 'Other' && html`<p className="muted small">${doc(s, doctorId).short} usually takes ${D.avgFor(s, treatment)} min for ${treatment.toLowerCase()}.</p>`}</div>`}
       ${step === 3 && html`<div className="stack">
-        <div className="row between"><b>${doc(s, doctorId).name}’s days</b><span className="legend"><i className="lg-avail"></i>In clinic<i className="lg-off"></i>Off</span></div>
-        <${DayStrip} s=${s} doctorId=${doctorId} day=${day} setDay=${(d) => { setDay(d); setTime(null); }} />
-        <b>Free slots · ${dayLabel(s, day, true)}</b>
-        ${slots.length ? html`<div className="slots">${slots.map((t) => html`<button type="button" key=${t} className=${cx('slot', time === t && 'on', best && best.day === day && best.time === t && 'best')} onClick=${() => setTime(t)}>${best && best.day === day && best.time === t && html`<${Icon} name="sparkles" size=${14} />`}${fmt(t)}</button>`)}</div>` : html`<p className="muted">No free slots this day. Pick another date.</p>`}
-        ${best && html`<div className="ai-card"><div className="row gap-sm"><${AIBadge} /><b>Best slot: ${dayLabel(s, best.day, true)}, ${fmt(best.time)}</b></div><p>${best.why}</p><div className="row gap-sm"><${Btn} v="primary" size="sm" icon="check" onClick=${() => { setDay(best.day); setTime(best.time); }}>Use this slot</${Btn}></div></div>`}
+        <div className="pcard"><${Avatar} name=${doc(s, doctorId).name} size=${44} /><span className="grow left"><b>${doc(s, doctorId).name}</b><small>${dayLabel(s, day, true)} · ${tName}</small></span><${Btn} size="sm" v="ghost" onClick=${() => setStep(2)}>Change</${Btn}></div>
+        <b>Free times</b>
+        ${slots.length ? html`<div className="slots">${slots.map((t) => html`<button type="button" key=${t} className=${cx('slot', time === t && 'on', best && best.day === day && best.time === t && 'best')} onClick=${() => setTime(t)}>${best && best.day === day && best.time === t && html`<${Icon} name="sparkles" size=${14} />`}${fmt(t)}</button>`)}</div>` : html`<p className="muted">No free slots this day. Go back and pick another date or doctor.</p>`}
+        ${best && best.day === day && html`<div className="ai-card"><div className="row gap-sm"><${AIBadge} /><b>Best time: ${fmt(best.time)}</b></div><p>${best.why}</p><div className="row gap-sm"><${Btn} v="primary" size="sm" icon="check" onClick=${() => setTime(best.time)}>Use this time</${Btn}></div></div>`}
         <div className="pcard"><span className="tile tile-ok"><${Icon} name="whatsapp" size=${18} /></span><span className="grow left"><b>Send WhatsApp confirmation</b><small>Reminder goes 1 day before and asks the patient to reply YES</small></span><${Toggle} id="bk-wa" on=${wa} onChange=${setWa} label="WhatsApp confirmation" /></div></div>`}
     </${Panel}>`;
   }
@@ -336,6 +350,86 @@
     </${Panel}>`;
   }
 
+
+  /* ---------- Confirm cards: nothing is called, sent or changed until the receptionist checks it ---------- */
+  const waLink = (phone, text) => `https://wa.me/91${digits(phone).slice(-10)}?text=${encodeURIComponent(text || '')}`;
+  const fill = (s, msg, r) => { const p = pat(s, r.patientId); const a = s.appts.find((x) => x.patientId === r.patientId && x.day >= 0 && ['confirmed', 'unconfirmed'].includes(x.status));
+    return (msg || '').replace(/\{name\}/g, (p.name || r.name || '').split(' ')[0]).replace(/\{time\}/g, r.time || (a ? fmt(a.time) : '')).replace(/\{doctor\}/g, a ? doc(s, a.doctorId).short : 'the doctor').replace(/\{code\}/g, (r.patientId || '').slice(-4)); };
+  function Card({ title, icon, tone, children, foot, onClose }) {
+    useEffect(() => { const k = (e) => e.key === 'Escape' && onClose(); document.addEventListener('keydown', k); return () => document.removeEventListener('keydown', k); }, []);
+    return html`<div className="cf-back" onMouseDown=${(e) => e.target === e.currentTarget && onClose()}><div className="cf" role="dialog" aria-modal="true" aria-label=${title}>
+      <div className="row gap-sm cf-h"><span className=${cx('cf-ic', tone && 'cf-' + tone)}><${Icon} name=${icon} size=${21} /></span><h2 className="grow">${title}</h2><button type="button" className="cf-x" aria-label="Close" onClick=${onClose}><${Icon} name="x" size=${18} /></button></div>
+      ${children}<div className="cf-foot">${foot}</div></div></div>`;
+  }
+  function ConfirmCard({ kind, to = [], msg, what, why, title, onDone, onClose, doneLabel }) {
+    const { s, toast } = useStore(); const people = to.map((r) => ({ ...r, p: r.patientId ? pat(s, r.patientId) : { name: r.name, phone: r.phone } }));
+    const [text, setText] = useState(msg || ''); const [sel, setSel] = useState(people.map((_, i) => i)); const [edit, setEdit] = useState(false);
+    const one = people[0] || { p: { name: '', phone: '' } };
+    const copy = (t) => { try { navigator.clipboard.writeText(t).catch(() => {}); } catch (e) {} toast('Number copied'); };
+    if (kind === 'call') return html`<${Card} title=${title || `Call ${one.p.name}?`} icon="phone" onClose=${onClose} foot=${html`<${Btn} onClick=${onClose}>Not now</${Btn}><span className="grow"></span><a className="btn btn-primary btn-md" href=${'tel:+91' + digits(one.p.phone).slice(-10)} onClick=${() => { onDone && onDone(); onClose(); }}><${Icon} name="phone" size=${18} /><span>Call now</span></a>`}>
+      <div className="cf-who"><${Avatar} name=${one.p.name} size=${52} /><div className="grow left"><b>${one.p.name}</b><small>${why || one.sub || (one.p.id || '')}</small></div></div>
+      <div className="cf-num"><span>Phone number</span><b>+91 ${one.p.phone}</b><button type="button" className="cf-copy" onClick=${() => copy('+91 ' + one.p.phone)}><${Icon} name="copy" size=${15} />Copy</button></div>
+      <p className="cf-note">Your phone app opens with this number. The call is logged on ${one.p.name.split(' ')[0]}’s record.</p><//>`;
+    if (kind === 'whatsapp') { const body = fill(s, text, one);
+      return html`<${Card} title=${title || `Message ${one.p.name} on WhatsApp?`} icon="whatsapp" tone="wa" onClose=${onClose} foot=${html`<${Btn} onClick=${onClose}>Not now</${Btn}><span className="grow"></span><a className="btn btn-primary btn-md" href=${waLink(one.p.phone, body)} target="_blank" rel="noopener" onClick=${() => { onDone && onDone(); onClose(); }}><${Icon} name="whatsapp" size=${18} /><span>Open in WhatsApp</span></a>`}>
+        <div className="cf-who"><${Avatar} name=${one.p.name} size=${52} /><div className="grow left"><b>${one.p.name}</b><small>WhatsApp · +91 ${one.p.phone}</small></div><button type="button" className="cf-copy" onClick=${() => copy('+91 ' + one.p.phone)}><${Icon} name="copy" size=${15} />Copy</button></div>
+        <div className="cf-lab row"><span className="grow">Message</span><button type="button" className="cf-link" onClick=${() => setEdit(!edit)}><${Icon} name="edit" size=${14} />${edit ? 'Done' : 'Edit'}</button></div>
+        ${edit ? html`<textarea className="cf-ta" rows="4" value=${text} onInput=${(e) => setText(e.target.value)}></textarea>` : html`<div className="cf-msg">${body}</div>`}
+        <p className="cf-note">WhatsApp opens in a new tab with this message ready. You press send there.</p><//>`; }
+    const n = sel.length;
+    return html`<${Card} title=${title || `Send to ${people.length} patient${people.length === 1 ? '' : 's'}?`} icon="send" onClose=${onClose} foot=${html`<${Btn} onClick=${onClose}>Cancel</${Btn}><span className="grow muted small">${n} of ${people.length} selected</span><${Btn} v="primary" icon="check" disabled=${!n} onClick=${() => { onDone && onDone(sel.map((i) => people[i]), fill(s, text, people[sel[0]] || one)); onClose(); }}>${doneLabel || `Verify & send to ${n}`}</${Btn}>`}>
+      ${what && html`<div className="cf-what"><${Icon} name="info" size=${16} /><span><b>What:</b> ${what}</span></div>`}
+      <div className="cf-lab row"><span className="grow">To (${people.length})</span><button type="button" className="cf-link" onClick=${() => setSel(n === people.length ? [] : people.map((_, i) => i))}>${n === people.length ? 'Clear all' : 'Select all'}</button></div>
+      <div className="cf-list">${people.map((r, i) => html`<label key=${i} className=${cx('cf-row', sel.includes(i) && 'on')}><input type="checkbox" checked=${sel.includes(i)} onChange=${() => setSel(sel.includes(i) ? sel.filter((x) => x !== i) : [...sel, i])} /><${Avatar} name=${r.p.name} size=${34} /><span className="grow left"><b>${r.p.name}</b><small>${r.sub || '+91 ' + r.p.phone}</small></span></label>`)}</div>
+      ${msg != null && html`<div className="cf-lab row"><span className="grow">Message</span><button type="button" className="cf-link" onClick=${() => setEdit(!edit)}><${Icon} name="edit" size=${14} />${edit ? 'Done' : 'Edit'}</button></div>
+        ${edit ? html`<textarea className="cf-ta" rows="4" value=${text} onInput=${(e) => setText(e.target.value)}></textarea><small className="muted">{name}, {time} and {doctor} fill in for each patient.</small>` : html`<div className="cf-msg">${fill(s, text, people[sel[0] ?? 0] || one)}</div>`}`}<//>`;
+  }
+  /* delay notice: set how late, choose who to tell, check, then send. The doctor and the team get a notice too. */
+  function InformCard({ doctorId, onClose }) {
+    const { s, commit } = useStore(); const d = doc(s, doctorId); const dl = L.bigDelays(s).find((x) => x.doctor.id === doctorId);
+    const base = dl ? dl.mins : (s.delaySet || {})[doctorId] || 30;
+    const [mins, setMins] = useState(Math.ceil(base / 5) * 5); const people = dl ? dl.people : [];
+    const [sel, setSel] = useState(people.map((x) => x.id)); const [step, setStep] = useState(1);
+    const [text, setText] = useState(`Hi {name}, ${d.short} is running about {late} late today. Your new time is about {time}. Sorry for the wait. – ${s.clinic.name}`);
+    const team = s.threads.filter((t) => t.id !== doctorId).length;
+    const nt = (x) => fmt(x.when + (mins - base));
+    const body = (x) => text.replace('{name}', pat(s, x.patientId).name.split(' ')[0]).replace('{late}', D.fmtDur(mins)).replace('{time}', nt(x));
+    const chosen = people.filter((x) => sel.includes(x.id)); const first = chosen[0] || people[0];
+    const send = () => { commit((n) => ops.notifyDelay(n, doctorId, { minutes: mins, count: chosen.length, by: (s.user.name || 'Reception').split(' ')[0] }), `${chosen.length} patient${chosen.length === 1 ? '' : 's'} told ${d.short} is ${D.fmtDur(mins)} late · ${d.short} and the team notified`, { ms: 6000 }); onClose(); };
+    if (step === 2) return html`<${Card} title="Is this right?" icon="checkcircle" onClose=${onClose} foot=${html`<${Btn} icon="edit" onClick=${() => setStep(1)}>Go back and edit</${Btn}><span className="grow"></span><${Btn} v="primary" icon="send" onClick=${send}>Verify & send</${Btn}>`}>
+      <div className="cf-sum"><div><small>Delay you set</small><b>${d.short} · ${D.fmtDur(mins)} late</b></div><div><small>WhatsApp goes to</small><b>${chosen.length} patient${chosen.length === 1 ? '' : 's'}</b><em>${chosen.map((x) => pat(s, x.patientId).name.split(' ')[0]).join(', ')}</em></div>
+        <div><small>Team notice goes to</small><b>${d.short} + ${team} team members</b><em>“${(s.user.name || 'Reception').split(' ')[0]} set ${d.short}’s delay to ${mins} min”</em></div></div>
+      ${first && html`<div className="cf-lab">Example message</div><div className="cf-msg">${body(first)}</div>`}<//>`;
+    return html`<${Card} title=${`${d.short} is running late`} icon="clock" tone="err" onClose=${onClose} foot=${html`<${Btn} onClick=${onClose}>Cancel</${Btn}><span className="grow muted small">${chosen.length} of ${people.length} selected</span><${Btn} v="primary" iconRight="arrowright" disabled=${!chosen.length} onClick=${() => setStep(2)}>Review</${Btn}>`}>
+      <div className="cf-lab">How late?</div>
+      <div className="row gap-sm cf-delay"><button type="button" className="cf-step" aria-label="5 minutes less" onClick=${() => setMins(Math.max(5, mins - 5))}>–</button>
+        <label className="cf-mins"><input type="number" min="5" max="240" step="5" value=${mins} onInput=${(e) => setMins(Math.max(5, Math.min(240, +e.target.value || 5)))} aria-label="Delay in minutes" /><span>min</span></label>
+        <button type="button" className="cf-step" aria-label="5 minutes more" onClick=${() => setMins(Math.min(240, mins + 5))}>+</button>
+        <span className="grow"></span>${[15, 30, 45, 60].map((m) => html`<button type="button" key=${m} className=${cx('cf-pre', mins === m && 'on')} onClick=${() => setMins(m)}>${m}m</button>`)}</div>
+      <div className="cf-lab row"><span className="grow">Patients still to see ${d.short} (${people.length})</span><button type="button" className="cf-link" onClick=${() => setSel(sel.length === people.length ? [] : people.map((x) => x.id))}>${sel.length === people.length ? 'Clear all' : 'Select all'}</button></div>
+      <div className="cf-list">${people.map((x) => html`<label key=${x.id} className=${cx('cf-row', sel.includes(x.id) && 'on')}><input type="checkbox" checked=${sel.includes(x.id)} onChange=${() => setSel(sel.includes(x.id) ? sel.filter((y) => y !== x.id) : [...sel, x.id])} /><${Avatar} name=${pat(s, x.patientId).name} size=${34} /><span className="grow left"><b>${pat(s, x.patientId).name}</b><small>${x.what}</small></span><span className="cf-new">New ~${nt(x)}</span></label>`)}
+        ${!people.length && html`<p className="muted small">Nobody is waiting for ${d.short}.</p>`}</div>
+      <div className="cf-lab">Message <small className="muted">· {name}, {late}, {time} fill in for each patient</small></div>
+      <textarea className="cf-ta" rows="3" value=${text} onInput=${(e) => setText(e.target.value)}></textarea><//>`;
+  }
+  function ConfirmHost() {
+    const sh = useShell(); const c = sh.confirmBox; if (!c) return null;
+    const close = () => sh.confirm(null);
+    return c.kind === 'inform' ? html`<${InformCard} key=${c.key} doctorId=${c.doctorId} onClose=${close} />` : html`<${ConfirmCard} key=${c.key} ...${c} onClose=${close} />`;
+  }
+  /* run a Flow AI action: confirm card first for calls, WhatsApp and sends */
+  function useRunAction(onAsk) {
+    const { commit } = useStore(); const sh = useShell();
+    const doIt = (a) => { if (a.run) a.run(commit); else if (a.log) commit(() => {}, a.log, { ai: true }); };
+    return (a) => {
+      if (a.delay) return sh.confirm({ kind: 'inform', doctorId: a.delay });
+      if (a.confirm) return sh.confirm({ ...a.confirm, onDone: () => doIt(a) });
+      if (a.ask && onAsk) return onAsk(a.ask);
+      if (a.run || a.log) return doIt(a);
+      if (a.go) { sh.close(); sh.go(a.go, a.goId); } else if (a.open) sh.open(a.open.flow, a.open);
+    };
+  }
+
   /* ---------- Flow AI panel: two calm tabs instead of one long scroll ---------- */
   const PROMPTS = ['Who is waiting longest?', 'Which doctor is late?', 'Free slots today', 'Today’s collection', 'Unconfirmed for tomorrow'];
   /* light markdown for Flow AI replies: **bold**, bullet lines, paragraphs */
@@ -344,43 +438,49 @@
     const inline = (x) => x.split(/(\*\*[^*]+\*\*)/g).map((y, k) => (/^\*\*/.test(y) ? html`<b key=${k}>${y.slice(2, -2)}</b>` : y));
     return bullets ? html`<ul key=${i}>${lines.map((l, k) => html`<li key=${k}>${inline(l.replace(/^\s*([-*•]|\d+\.)\s+/, ''))}</li>`)}</ul>` : html`<p key=${i}>${lines.map((l, k) => html`${k > 0 && html`<br />`}${inline(l)}`)}</p>`;
   });
-  const KIND = { followup: 'Follow-up', consent: 'Consent', lead: 'Enquiry', delay: 'Delay', fill: 'Free slot', remind: 'Reminder', calls: 'Care calls', bill: 'Billing' };
+  const KIND = { gap: 'Free slot', followup: 'Follow-up', consent: 'Consent', lead: 'Enquiry', delay: 'Delay', fill: 'Free slot', remind: 'Reminder', calls: 'Care calls', bill: 'Billing' };
   const CHIP = (x) => (x.kind === 'followup' ? `Call ${x.title}` : x.kind === 'consent' ? 'Send consent links' : x.kind === 'lead' ? 'Reply to enquiry' : x.action);
-  function AIPanel({ q: firstQ }) {
-    const { s, commit, undo } = useStore(); const sh = useShell(); const sugg = L.suggestions(s);
+  function AIPanel({ q: firstQ, files: firstFiles }) {
+    const { s, commit, undo, toast } = useStore(); const sh = useShell(); const sugg = L.suggestions(s);
     const first = (s.user.name || '').split(' ')[0];
-    const hello = { me: false, text: sugg.length ? `Hi ${first}! **${sugg.length} suggestion${sugg.length > 1 ? 's' : ''}** need your OK.` : `Hi ${first}! Nothing needs your OK right now. Ask me anything about today, a patient, or the clinic.`, chips: true };
-    const [chat, setChat] = useState([hello]); const [q, setQ] = useState(''); const [busy, setBusy] = useState(false); const [tab, setTab] = useState('chat');
+    const [chat, setChat] = useState([]); const [q, setQ] = useState(''); const [busy, setBusy] = useState(false); const [tab, setTab] = useState('chat');
     const box = useRef(); const inp = useRef(); const alive = useRef(true);
+    const tools = D.useChatTools(setQ, (t) => toast(t));
     useEffect(() => () => { alive.current = false; }, []);
     useEffect(() => { if (box.current) box.current.scrollTo({ top: box.current.scrollHeight, behavior: 'smooth' }); }, [chat.length, busy]);
-    useEffect(() => { if (firstQ) ask(firstQ); else if (inp.current && !sh.mobile) inp.current.focus(); }, []);
-    const ask = (text) => {
-      text = (text || '').trim(); if (!text || busy) return; setQ(''); setTab('chat');
-      const hist = [...chat.filter((m) => !m.chips && !m.sys), { me: true, text }];
-      setChat((c) => [...c, { me: true, text }]); setBusy(true);
+    useEffect(() => { if (firstQ || (firstFiles || []).length) ask(firstQ, firstFiles); else if (inp.current && !sh.mobile) inp.current.focus(); }, []);
+    const ask = (text, files) => {
+      text = (text || '').trim(); files = files || [];
+      if ((!text && !files.length) || busy) return; tools.stop(); setQ(''); tools.clear(); setTab('chat');
+      const shown = text || (files.length === 1 ? `Sent ${files[0].type === 'audio' ? 'a voice note' : files[0].name}` : `Sent ${files.length} files`);
+      const hist = [...chat, { me: true, text: shown + D.filesNote(files) }];
+      setChat((c) => [...c, { me: true, text: shown, files }]); setBusy(true);
       const messages = hist.slice(-12).map((m) => ({ role: m.me ? 'user' : 'assistant', content: m.text }));
-      D.askFlow(messages, L.context(s)).then((t) => ({ text: t }), () => L.answer(s, text)).then((a) => { if (!alive.current) return; setBusy(false); setChat((c) => [...c, { me: false, ...a }]); });
+      D.askFlow(messages, L.context(s)).then((t) => ({ text: t }), () => (files.length && !text ? { text: `Got ${files.length === 1 ? '**' + files[0].name + '**' : files.length + ' files'}. ${files.some((f) => f.type === 'audio') ? 'I saved your voice note. ' : ''}Tell me who it’s for and I’ll add it to their record, or ask me to read the details.` } : L.answer(s, text)))
+        .then((a) => { if (!alive.current) return; setBusy(false); setChat((c) => [...c, { me: false, ...a }]); });
     };
-    const runAction = (a) => { if (a.run) a.run(commit); else if (a.log) commit(() => {}, a.log, { ai: true }); else if (a.go) { sh.close(); sh.go(a.go, a.goId); } else if (a.open) sh.open(a.open.flow, a.open); };
-    const approve = (x) => { setChat((c) => [...c, { me: true, text: CHIP(x) }, { me: false, sys: true, text: x.go ? `Opening **${KIND[x.kind] || 'it'}**…` : `Done: **${x.title}**. ${x.kind === 'consent' ? 'Each patient gets a WhatsApp link to sign.' : x.kind === 'followup' ? 'I marked the call as made.' : ''}` }]); setTimeout(() => runAction(x), x.go ? 350 : 0); };
-    const review = (x) => { if (x.open) sh.open(x.open.flow, x.open); else if (x.go) { sh.close(); sh.go(x.go, x.goId); } else setChat((c) => [...c, { me: false, sys: true, text: x.body }]); };
+    const runAction = useRunAction((t) => ask(t));
+    const approve = (x) => runAction(x.delay ? { delay: x.delay } : x);
+    const review = (x) => { if (x.delay) return sh.confirm({ kind: 'inform', doctorId: x.delay }); if (x.open) sh.open(x.open.flow, x.open); else if (x.go) { sh.close(); sh.go(x.go, x.goId); } else setChat((c) => [...c, { me: false, text: x.body }]); };
     const skip = (x) => commit((n) => n.dismissed.push(x.id), null);
     const last = s.log.find((l) => l.ai);
+    const STARTERS = [['sparkles', 'Fill today’s free slots', 'Match gaps with waiting-list patients'], ['clipboard', 'Summarise my day', 'Queue, delays, money and calls'], ['phone', 'Who should I call today?', 'Follow-ups in order'], ['clock', 'Which doctor is late?', 'And who to tell']];
     const chatPane = html`<section className="fx-chat"><h3>Chat with Flow</h3>
-      <div className="fx-msgs" ref=${box} aria-live="polite">${chat.map((m, i) => m.me ? html`<div key=${i} className="fx-b me">${m.text}</div>`
+      <div className="fx-msgs" ref=${box} aria-live="polite">
+        ${!chat.length && html`<div className="fx-hello"><span className="fa-orb fx-hello-orb"></span><h4>Hi ${first || 'there'}, how can I help?</h4><p>Ask about patients, the queue or today’s schedule. You can type, talk, or attach a photo or PDF.</p>
+          <div className="fx-start">${STARTERS.map(([ic, t, sub]) => html`<button type="button" key=${t} onClick=${() => ask(t)}><${Icon} name=${ic} size=${18} /><span className="left"><b>${t}</b><small>${sub}</small></span></button>`)}</div></div>`}
+        ${chat.map((m, i) => m.me ? html`<div key=${i} className="fx-b me">${m.text}<${D.Attachments} files=${m.files} /></div>`
         : html`<div key=${i} className="fx-row"><span className="fa-orb fx-av"></span><div className="grow left"><div className="fx-b">${md(m.text)}</div>
-          ${m.chips && sugg.length > 0 && html`<div className="fx-chips">${sugg.slice(0, 3).map((x) => html`<button type="button" key=${x.id} onClick=${() => approve(x)}>${CHIP(x)}</button>`)}</div>`}
-          ${m.chips && html`<div className="fx-chips fx-chips-q">${['What is Flow AI?', 'Who is waiting longest?', 'Free slots today'].map((x) => html`<button type="button" key=${x} onClick=${() => ask(x)}>${x}</button>`)}</div>`}
           ${m.actions && m.actions.length > 0 && html`<div className="fx-chips">${m.actions.map((a) => html`<button type="button" key=${a.label} onClick=${() => runAction(a)}>${a.label}</button>`)}</div>`}</div></div>`)}
         ${busy && html`<div className="fx-row"><span className="fa-orb fx-av"></span><div className="fx-b fx-typing"><i></i><i></i><i></i></div></div>`}</div>
-      <form className="fx-ask" onSubmit=${(e) => { e.preventDefault(); ask(q); }}><span className="fa-orb sm"></span><input ref=${inp} value=${q} onInput=${(e) => setQ(e.target.value)} placeholder="Ask Flow anything…" aria-label="Ask Flow AI" /><button type="submit" className="fx-send" disabled=${!q.trim() || busy} aria-label="Send"><${Icon} name="send" size=${18} /></button></form></section>`;
+      ${tools.tray}
+      <form className="fx-ask" onSubmit=${(e) => { e.preventDefault(); ask(q, tools.files); }}><span className="fa-orb sm"></span><input ref=${inp} value=${q} onInput=${(e) => setQ(e.target.value)} placeholder=${tools.rec ? 'Listening…' : 'Ask Flow anything…'} aria-label="Ask Flow AI" />${tools.clip}${tools.mic}<button type="submit" className="fx-send" disabled=${(!q.trim() && !tools.files.length) || busy} aria-label="Send"><${Icon} name="send" size=${18} /></button></form></section>`;
     const okPane = html`<section className="fx-ok"><div className="row"><h3 className="grow">Needs your OK</h3>${sugg.length > 0 && html`<span className="fx-count">${sugg.length}</span>`}</div>
       <div className="fx-list">${sugg.map((x) => html`<article key=${x.id} className="fx-card"><div className="row gap-sm" style=${{ alignItems: 'flex-start' }}><span className="fx-ic"><${Icon} name=${x.icon || 'sparkles'} size=${22} /></span><div className="grow left"><small className="fx-kind">${KIND[x.kind] || 'Suggestion'}</small><b>${x.title}</b><span className="fx-sub">${x.sub || x.body.replace(/<[^>]+>/g, '')}</span></div></div>
           <div className="fx-acts"><button type="button" className="fx-go" onClick=${() => approve(x)}>${(x.action || 'Open').replace(/ \d+$/, '')}</button><button type="button" className="fx-rev" onClick=${() => review(x)}>Review</button><button type="button" className="fx-skip" onClick=${() => skip(x)}>Skip</button></div></article>`)}
         ${!sugg.length && html`<div className="fx-empty"><${Icon} name="checkcircle" size=${26} /><b>All caught up</b><small>New suggestions appear here as the day moves.</small></div>`}</div>
       ${last && html`<div className="fx-last"><${Icon} name="checkcircle" size=${16} /><small className="grow">Last approved: ${last.text}</small>${s.log[0] && s.log[0].id === last.id && html`<button type="button" onClick=${undo}>Undo</button>`}</div>`}</section>`;
-    useEffect(() => { const k = (e) => { if (e.key === 'Escape') sh.close(); }; window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k); }, []);
+    useEffect(() => { const k = (e) => { if (e.key === 'Escape' && !sh.confirmBox) sh.close(); }; window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k); }, [sh.confirmBox]);
     return html`<div className="fx-back" onMouseDown=${(e) => e.target === e.currentTarget && sh.close()}><div className="fx" role="dialog" aria-modal="true" aria-label="Flow AI">
       <header className="fx-head"><span className="fa-orb fx-orb"></span><div className="grow left"><b>Flow AI</b><small><i></i>Pending works · ${sugg.length}</small></div>
         <button type="button" className="fx-x" onClick=${sh.close} aria-label="Minimize Flow AI" title="Minimize"><${Icon} name="shrink" size=${19} /></button></header>
@@ -389,8 +489,8 @@
   }
 
   function Suggestion({ x }) {
-    const { commit } = useStore(); const sh = useShell(); const [more, setMore] = useState(false);
-    const approve = () => { if (x.run) x.run(commit); else if (x.go) { sh.close(); sh.go(x.go, x.goId); } else if (x.open) sh.open(x.open.flow, x.open); };
+    const { commit } = useStore(); const sh = useShell(); const [more, setMore] = useState(false); const run = useRunAction();
+    const approve = () => run(x.delay ? { delay: x.delay } : x);
     const edit = () => { if (x.open) sh.open(x.open.flow, x.open); else if (x.go) { sh.close(); sh.go(x.go, x.goId); } else sh.open('ai'); };
     return html`<div className="ai-card ai-sug"><div className="ai-sug-h"><span className="ai-dot"><${Icon} name="sparkles" size=${13} /></span><b className="grow">${x.title}</b></div>
       <p className=${cx(!more && 'clamp')}>${x.body}</p>
@@ -401,5 +501,5 @@
   const FLOWS = { search: SearchFlow, register: RegisterFlow, book: BookFlow, checkin: CheckInFlow, token: TokenFlow, walkin: WalkInFlow, collect: CollectFlow, manage: ManageFlow, appt: ApptFlow, call: CallFlow, requestEdit: RequestEditFlow, editPatient: EditPatientFlow, reschedule: RescheduleFlow, quick: QuickAdd, ai: AIPanel };
   function OverlayHost() { const sh = useShell(); if (!sh.overlay) return null; const C = FLOWS[sh.overlay.flow]; return C ? html`<${C} key=${sh.overlay.key} ...${sh.overlay.props} />` : null; }
 
-  window.DFF = { OverlayHost, Suggestion, Panel, searchPatients };
+  window.DFF = { OverlayHost, ConfirmHost, useRunAction, Suggestion, Panel, searchPatients };
 })();

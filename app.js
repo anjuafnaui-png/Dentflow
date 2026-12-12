@@ -16,8 +16,8 @@
   }
 
   function Toasts() {
-    const { toasts, undo, s } = useStore();
-    return html`<div className="toasts" aria-live="polite">${toasts.map((t) => html`<div key=${t.id} className="toast"><${Icon} name="checkcircle" size=${18} /><span>${t.text}</span>${t.undo && s.log[0] && html`<button type="button" onClick=${undo}>Undo</button>`}</div>`)}</div>`;
+    const { toasts, undo, canUndo } = useStore();
+    return html`<div className="toasts" aria-live="polite">${toasts.map((t) => html`<div key=${t.id} className="toast"><${Icon} name="checkcircle" size=${18} /><span>${t.text}</span>${t.undo && canUndo && html`<button type="button" onClick=${undo}>Undo</button>`}</div>`)}</div>`;
   }
 
   /* ---------------- desktop ---------------- */
@@ -85,7 +85,7 @@
   /* dashboard tour: asked once after onboarding, or from the profile menu */
   const TOUR = [
     ['[data-tour="kpis"]', 'Today at a glance', 'Appointments by hour, who’s waiting, chairs in use and visits to confirm. Switch Day, Week or Month to compare.'],
-    ['[data-tour="live"]', 'Live appointments', 'Each doctor’s row shows who’s in the chair and who’s next. Call in, mark done or send a WhatsApp right from here.'],
+    ['[data-tour="live"]', 'Live appointments', 'Each row shows who’s in the chair, who’s next and who’s after. Drag a patient into “Now in treatment” to call them in, and press Undo within 5 seconds if it was a mistake.', 'drag'],
     ['[data-tour="doctors"]', 'Doctors today', 'Who’s on duty, who’s running late, and who joins later in the day.'],
     ['[data-tour="flow"]', 'Flow AI', 'Suggestions that need your OK, and a chat for any question about patients or the clinic. Expand it for more room.'],
     ['.topbar', 'Quick actions', 'Search any patient, add a walk-in, book an appointment or register someone new.'],
@@ -107,6 +107,7 @@
     return html`<div>${box ? html`<div className="tour-ring" style=${{ left: box.x, top: box.y, width: box.w, height: box.h }}></div>` : html`<div className="tour-ask" style=${{ background: 'rgba(12,24,12,.45)' }}></div>`}
       <div className="tour-card" style=${pos} role="dialog" aria-label="Dashboard tour"><div className="row"><span className="tour-dots">${TOUR.map((_, i) => html`<i key=${i} className=${cx(i === step && 'on')}></i>`)}</span><span className="grow"></span><small className="muted">${step + 1} of ${TOUR.length}</small></div>
         <h3 style=${{ marginTop: 12 }}>${TOUR[step][1]}</h3><p>${TOUR[step][2]}</p>
+        ${TOUR[step][3] === 'drag' && html`<div className="tdemo" aria-hidden="true"><div className="tdemo-col tdemo-now"><small>Now in treatment</small></div><div className="tdemo-col"><small>Up next</small></div><span className="tdemo-card"><i></i><b>Anjali Menon</b></span><span className="tdemo-hand"><${D.Icon} name="hand" size=${18} /></span><span className="tdemo-undo"><${D.Icon} name="undo" size=${12} />Undo · 5s</span></div>`}
         <div className="row" style=${{ marginTop: 16, gap: 8 }}><button type="button" className="btn btn-ghost btn-sm" onClick=${onEnd}>Skip tour</button><span className="grow"></span>${step > 0 && html`<${Btn} size="sm" onClick=${() => setStep(step - 1)}>Back</${Btn}>`}<${Btn} v="primary" size="sm" onClick=${next}>${last ? 'Finish' : 'Next'}</${Btn}></div></div></div>`;
   }
   function TourAsk({ name, onYes, onNo }) {
@@ -239,20 +240,20 @@
     const close = useCallback(() => setOverlay(null), []);
     useEffect(() => { const k = (e) => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); open('search'); } }; window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k); }, [open]);
     const replay = useCallback(() => { setOverlay(null); setMenu(false); setOnboard(true); }, []);
-    const [dlg, setDlg] = useState(null); const [tour, setTour] = useState(null); const [askTour, setAskTour] = useState(null);
+    const [dlg, setDlg] = useState(null); const [confirmBox, setConfirmBox] = useState(null); const confirm = useCallback((c) => setConfirmBox(c ? { ...c, key: D.uid() } : null), []); const [tour, setTour] = useState(null); const [askTour, setAskTour] = useState(null);
     const dialog = useCallback((k) => { setOverlay(null); setMenu(false); setDlg(k); }, []);
     const startTour = useCallback(() => { setOverlay(null); setMenu(false); setAskTour(null); setTour(0); }, []);
     /* receptionist flow: no login screen. Loading → onboarding → dashboard. Without a signed-in account it runs on sample data (nothing is saved to the database). */
     const finish = useCallback((name) => { if (DB && !out) DB.finishOnboarding().catch((e) => st.toast(DB.friendly(e))); try { localStorage.setItem('dentflow-onboarded-v3', '1'); } catch (e) {} if (location.hash === '#onboarding') history.replaceState(null, '', location.pathname + location.search); setOnboard(false); go('overview'); setAskTour({ name: name || '' }); }, [go, st.toast, out]);
     const logout = useCallback(() => { setOverlay(null); setMenu(false); setTour(null); if (DB) DB.auth.signOut(); try { localStorage.setItem('dentflow-signed-out', '1'); localStorage.removeItem('dentflow-onboarded-v3'); } catch (e) {} setOut(true); setOnboard(true); }, []);
-    const shell = useMemo(() => ({ mobile, route, go: (p, id) => { setOverlay(null); go(p, id); }, open, close, overlay, toast: st.toast, setMenu, replay, logout, dialog, tour: startTour, signedIn: !!DB && !out }), [mobile, route, go, open, close, overlay, st.toast, replay, logout, out, dialog, startTour]);
+    const shell = useMemo(() => ({ mobile, route, go: (p, id) => { setOverlay(null); go(p, id); }, open, close, overlay, toast: st.toast, setMenu, replay, logout, dialog, tour: startTour, signedIn: !!DB && !out, confirm, confirmBox, tourOn: tour !== null || !!askTour }), [mobile, route, go, open, close, overlay, st.toast, replay, logout, out, dialog, startTour, confirm, confirmBox, tour, askTour]);
     const app = (checking || intro) ? (window.DFO && window.DFO.Loader ? html`<${window.DFO.Loader} />` : html`<div className="boot">Loading your clinic…</div>`) : onboard && window.DFO ? html`<${window.DFO.Onboarding} mobile=${mobile} preview=${!DB || out} onDone=${finish} />` : mobile ? html`<${MobileApp} route=${route} go=${shell.go} open=${open} menu=${menu} setMenu=${setMenu} />` : html`<${DesktopApp} route=${route} go=${shell.go} open=${open} />`;
     const inApp = !(checking || intro) && !onboard;
     const extras = html`${dlg === 'email' && html`<${EmailChange} onClose=${() => setDlg(null)} />`}${dlg === 'privacy' && html`<${Privacy} onClose=${() => setDlg(null)} />`}
       ${inApp && askTour && html`<${TourAsk} name=${askTour.name} onYes=${startTour} onNo=${() => { setAskTour(null); st.toast('You can start the tour any time from your profile menu.', { ms: 5000 }); }} />`}
       ${inApp && tour !== null && route.page === 'overview' && html`<${Tour} step=${tour} setStep=${setTour} onEnd=${() => { setTour(null); st.toast('Tour done. Flow AI is on your dashboard if you need it.', { ms: 5000 }); }} />`}`;
     return html`<${Shell.Provider} value=${shell}>
-      ${mobile && wide ? html`<div className="phone-stage"><div className="phone-intro"><h2>DentFlow mobile</h2><p>The receptionist app for the floor: live queue, check-ins, billing and Flow AI, sharing the same data as the desktop.</p></div><div className="phone">${app}<${F.OverlayHost} /><${Toasts} />${extras}</div></div>` : html`${app}<${F.OverlayHost} /><${Toasts} />${extras}`}
+      ${mobile && wide ? html`<div className="phone-stage"><div className="phone-intro"><h2>DentFlow mobile</h2><p>The receptionist app for the floor: live queue, check-ins, billing and Flow AI, sharing the same data as the desktop.</p></div><div className="phone">${app}<${F.OverlayHost} /><${F.ConfirmHost} /><${Toasts} />${extras}</div></div>` : html`${app}<${F.OverlayHost} /><${F.ConfirmHost} /><${Toasts} />${extras}`}
     <//>`;
   }
 

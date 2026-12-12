@@ -7,6 +7,8 @@
   const pad = (n) => String(n).padStart(2, '0');
   const fmt = (min) => { if (min == null) return '—'; let h = Math.floor(min / 60), m = Math.round(min % 60); if (m === 60) { h++; m = 0; } const ap = h >= 12 ? 'PM' : 'AM'; const hh = h % 12 || 12; return `${hh}:${pad(m)} ${ap}`; };
   const fmtShort = (min) => fmt(min).replace(':00 ', ' ');
+  /* "45 min", "1 h 20 min" */
+  const fmtDur = (m) => { m = Math.max(0, Math.round(m)); if (m < 60) return `${m} min`; const h = Math.floor(m / 60), r = m % 60; return r ? `${h} h ${r} min` : `${h} h`; };
   const money = (n) => '₹' + Math.round(n).toLocaleString('en-IN');
   const initials = (name) => name.replace(/^Dr\s+/, '').replace('@', '').split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join('').toUpperCase();
   const TONES = ['blue', 'lime', 'warm', 'green', 'grey'];
@@ -70,14 +72,15 @@
 
   /* ---------- store ---------- */
   const KEY = 'dentflow-demo-v2';
-  const load = () => { try { const raw = localStorage.getItem(KEY); if (raw) { const v = JSON.parse(raw); if (v && v.version === 1) return v.state; } } catch (e) {} return null; };
+  /* demo: every reload starts the clinic day fresh (so times and queues never go stale); only who you are is kept */
+  const load = () => { try { const raw = localStorage.getItem(KEY); if (raw) { const v = JSON.parse(raw); if (v && v.version === 1 && v.state) { const f = fresh(); return { ...f, user: { ...f.user, ...v.state.user }, clinic: { ...f.clinic, name: v.state.clinic.name, id: v.state.clinic.id } }; } } } catch (e) {} return null; };
   const save = (st) => { try { localStorage.setItem(KEY, JSON.stringify({ version: 1, state: st })); } catch (e) {} };
   const fresh = () => JSON.parse(JSON.stringify(window.DF_SEED));
 
   const Store = createContext(null);
   function StoreProvider({ children }) {
     const [state, setState] = useState(() => load() || fresh());
-    const snapshots = useRef({});
+    const snapshots = useRef({}); const past = useRef([]); const future = useRef([]); const [, bump] = useState(0);
     const [toasts, setToasts] = useState([]);
     useEffect(() => { save(state); }, [state]);
     useEffect(() => {
@@ -89,17 +92,26 @@
     const commit = useCallback((fn, logText, opts = {}) => {
       setState((prev) => {
         const next = JSON.parse(JSON.stringify(prev)); fn(next);
-        if (logText) { const id = uid(); next.log = [{ id, text: logText, time: next.now, ai: !!opts.ai }, ...next.log].slice(0, 40); snapshots.current[id] = prev; }
+        if (logText) { const id = uid(); next.log = [{ id, text: logText, time: next.now, ai: !!opts.ai }, ...next.log].slice(0, 40); snapshots.current[id] = prev; past.current = [...past.current, { st: prev, label: logText }].slice(-30); future.current = []; }
         return next;
       });
-      if (logText && !opts.silent) toast(logText, { undo: true });
+      if (logText) bump((x) => x + 1);
+      if (logText && !opts.silent) toast(logText, { undo: true, ms: opts.ms || 5000 });
     }, [toast]);
+    /* undo / redo of the last receptionist actions (calls in, bookings, messages) */
     const undo = useCallback(() => {
-      setState((cur) => { const last = cur.log[0]; const snap = last && snapshots.current[last.id]; if (!snap) return cur; delete snapshots.current[last.id]; return snap; });
-      toast('Undone');
+      const h = past.current.pop(); if (!h) return;
+      setState((cur) => { future.current = [...future.current, { st: cur, label: h.label }]; return { ...h.st, now: cur.now }; });
+      bump((x) => x + 1); toast(`Undone: ${h.label.split(' · ')[0]}`);
     }, [toast]);
-    const reset = useCallback(() => { snapshots.current = {}; setState(fresh()); toast('Demo data reset'); }, [toast]);
-    const value = useMemo(() => ({ s: state, set: setState, commit, undo, toast, toasts, reset }), [state, commit, undo, toast, toasts, reset]);
+    const redo = useCallback(() => {
+      const h = future.current.pop(); if (!h) return;
+      setState((cur) => { past.current = [...past.current, { st: cur, label: h.label }]; return { ...h.st, now: cur.now }; });
+      bump((x) => x + 1); toast(`Redone: ${h.label.split(' · ')[0]}`);
+    }, [toast]);
+    const canUndo = past.current.length > 0, canRedo = future.current.length > 0;
+    const reset = useCallback(() => { snapshots.current = {}; past.current = []; future.current = []; setState((cur) => ({ ...fresh(), user: cur.user })); toast('Demo data reset'); }, [toast]);
+    const value = useMemo(() => ({ s: state, set: setState, commit, undo, redo, canUndo, canRedo, toast, toasts, reset }), [state, commit, undo, redo, canUndo, canRedo, toast, toasts, reset]);
     return html`<${Store.Provider} value=${value}>${children}<//>`;
   }
   const useStore = () => useContext(Store);
@@ -171,6 +183,7 @@
     camera: '<rect x="3" y="3" width="18" height="18" rx="5.5"/><circle cx="12" cy="12" r="4"/><path d="M17.3 6.7h.01"/>',
     image: '<rect x="3" y="3" width="18" height="18" rx="4"/><circle cx="9" cy="9" r="1.8"/><path d="m3.5 17 4.2-4.2a1.5 1.5 0 0 1 2.1 0L15 18M13 16l2.2-2.2a1.5 1.5 0 0 1 2.1 0L20.5 17"/>',
     upload: '<path d="M4 15v2a4 4 0 0 0 4 4h8a4 4 0 0 0 4-4v-2M12 15V3.5M8 7.5l4-4 4 4"/>',
+    stop: '<rect x="7" y="7" width="10" height="10" rx="2.5"/>', grip: '<circle cx="9" cy="6" r="1.2"/><circle cx="15" cy="6" r="1.2"/><circle cx="9" cy="12" r="1.2"/><circle cx="15" cy="12" r="1.2"/><circle cx="9" cy="18" r="1.2"/><circle cx="15" cy="18" r="1.2"/>', redo: '<path d="M20 8H9.5a5.5 5.5 0 0 0 0 11H16"/><path d="M16.5 4.5 20 8l-3.5 3.5"/>', hand: '<path d="M8 13V5.5a1.5 1.5 0 0 1 3 0V11m0-1.5a1.5 1.5 0 0 1 3 0V11m0-.5a1.5 1.5 0 0 1 3 0V12m0-.5a1.5 1.5 0 0 1 3 0V15a6 6 0 0 1-6 6h-1.5a6 6 0 0 1-4.6-2.2L4.3 16a1.6 1.6 0 0 1 2.3-2.2L8 15"/>', info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5.5M12 7.6v.1"/>',
     refresh: '<path d="M20 11A8 8 0 0 0 5.6 6.5L4 8M4 3.5V8h4.5M4 13a8 8 0 0 0 14.4 4.5L20 16M20 20.5V16h-4.5"/>',
   };
   function Icon({ name, size = 20, className = '', style }) {
@@ -189,7 +202,7 @@
   function Chip({ tone = 'neutral', dot, children, className, onClick }) {
     return html`<span className=${cx('chip', 'chip-' + tone, onClick && 'chip-click', className)} onClick=${onClick}>${dot && html`<i className="chip-dot"></i>`}${children}</span>`;
   }
-  const PHOTOS = { 'Dr Amritha KV': 'dr-amritha', 'Dr Arun Dev': 'dr-arun', 'Dr Rahul John': 'dr-rahul', 'Dr Priya Mohan': 'dr-priya', 'Anjali Menon': 'pt-anjali', 'Surya Reka': 'pt-surya', 'Anil Kumar': 'pt-anil' };
+  const PHOTOS = {"Dr Amritha KV": "dr-amritha", "Dr Arun Dev": "dr-arun", "Dr Rahul John": "dr-rahul", "Dr Priya Mohan": "dr-priya", "Dr Meera Nair": "dr-meera", "Dr Sanjay Kumar": "dr-sanjay", "Rajesh Kumar": "pt-rajesh", "Surya Reka": "pt-surya", "Anjali Menon": "pt-anjali", "Anil Kumar": "pt-anil", "Dev Raj K": "pt-devraj", "Arun V": "pt-arunv", "Aravind Krish": "pt-aravind", "Kalyan Kumar": "pt-kalyan", "Ann Joseph": "pt-ann", "Joseph Mathew": "pt-joseph", "Meera Nair": "pt-meera", "Faizal Rahman": "pt-faizal", "Karthika Suresh": "pt-karthika", "Soya Manas": "pt-soya", "Lakshmi Menon": "pt-lakshmi", "Nikhil Das": "pt-nikhil", "Riya Sam": "pt-riya", "Aparna Dhas": "pt-aparna", "Arjun Krishna": "pt-arjun", "Vinod Kumar": "pt-vinod", "Fathima Rasheed": "pt-fathima", "Nisha Varghese": "st-nisha", "Priya Thomas": "pt-priyat", "Rohan George": "pt-rohan", "Dr Amritha": "dr-amritha", "Dr Arun": "dr-arun", "Dr Rahul": "dr-rahul", "Dr Priya": "dr-priya", "Nisha · Clinic manager": "st-nisha", "Neha Pillai": "p2-01", "Rahul Varma": "p2-02", "Deepa Nair": "p2-03", "Sreejith Menon": "p2-04", "Anitha George": "p2-05", "Abdul Salam": "p2-06", "Gopika Das": "p2-07", "Thomas Kurian": "p2-08", "Shalini Raj": "p2-09", "Vishnu Prasad": "p2-10", "Mariam Basheer": "p2-11", "Hari Shankar": "p2-12", "Revathi Iyer": "p2-13", "Jithin Paul": "p2-14", "Asha Kumari": "p2-15", "Suresh Babu": "p2-16", "Nandana S": "p2-17", "Ajay Mohan": "p2-18", "Bindu Joseph": "p2-19", "Kiran Thomas": "p2-20", "Swathi Menon": "p2-21", "Manoj Pillai": "p2-22", "Divya Krishnan": "p2-23", "Adarsh R": "p2-24", "Sneha Varghese": "p2-25", "Rajan Nair": "p2-26", "Lekha Suresh": "p2-27", "Akhil Dev": "p2-28", "Shabna Ali": "p2-29", "Pradeep Kumar": "p2-30"};
   function Avatar({ name, size = 40, tone, photo }) {
     const ph = photo || (PHOTOS[name] && 'img/' + PHOTOS[name] + '.jpg');
     if (ph) return html`<img className="avatar avatar-img" src=${ph} alt="" style=${{ width: size, height: size }} />`;
@@ -234,6 +247,57 @@
   function AIBadge({ label = 'Flow AI' }) { return html`<span className="ai-badge"><${Icon} name="sparkles" size=${14} />${label}</span>`; }
   function Progress({ value, tone }) { return html`<div className=${cx('progress', tone && 'progress-' + tone)}><i style=${{ width: Math.max(4, Math.min(100, value * 100)) + '%' }}></i></div>`; }
 
+
+  /* ---------- chat tools: talk (voice) and attach (image / PDF) ---------- */
+  function useChatTools(setQ, onError) {
+    const [files, setFiles] = useState([]); const [rec, setRec] = useState(null);
+    const fileRef = useRef(); const recog = useRef(); const mr = useRef();
+    const err = (t) => onError && onError(t);
+    const stop = () => { try { recog.current && recog.current.stop(); } catch (e) {} recog.current = null; if (mr.current && mr.current.state !== 'inactive') mr.current.stop(); setRec(null); };
+    const startMic = () => {
+      if (rec) return stop();
+      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (SR) {
+        const r = new SR(); r.lang = 'en-IN'; r.interimResults = true; r.continuous = true;
+        r.onresult = (e) => { let t = ''; for (let i = 0; i < e.results.length; i++) t += e.results[i][0].transcript; setQ(t); };
+        r.onerror = (e) => { setRec(null); if (e.error === 'not-allowed' || e.error === 'service-not-allowed') err('Microphone access is blocked. Allow the microphone for this site to talk to Flow.'); };
+        r.onend = () => setRec(null); recog.current = r;
+        try { r.start(); setRec('speech'); } catch (e) { setRec(null); }
+        return;
+      }
+      const md = navigator.mediaDevices;
+      if (!md || !md.getUserMedia || !window.MediaRecorder) return err('Voice isn’t supported in this browser. Try Chrome or Edge.');
+      md.getUserMedia({ audio: true }).then((st) => {
+        const m = new MediaRecorder(st); const chunks = []; const t0 = Date.now();
+        m.ondataavailable = (e) => chunks.push(e.data);
+        m.onstop = () => { st.getTracks().forEach((t) => t.stop()); const b = new Blob(chunks, { type: m.mimeType || 'audio/webm' }); const sec = Math.max(1, Math.round((Date.now() - t0) / 1000));
+          setFiles((f) => [...f, { id: uid(), name: `Voice note · ${Math.floor(sec / 60)}:${pad(sec % 60)}`, type: 'audio', url: URL.createObjectURL(b), size: b.size }]); setRec(null); };
+        m.start(); mr.current = m; setRec('audio');
+      }).catch(() => err('No microphone found, or access was blocked.'));
+    };
+    const onPick = (e) => {
+      const list = [...(e.target.files || [])]; e.target.value = '';
+      for (const f of list) {
+        if (f.size > 10e6) { err(`${f.name} is over 10 MB. Pick a smaller file.`); continue; }
+        const img = /^image\//.test(f.type); const pdf = f.type === 'application/pdf' || /\.pdf$/i.test(f.name);
+        if (!img && !pdf) { err('Attach a photo (JPG, PNG) or a PDF.'); continue; }
+        setFiles((x) => [...x, { id: uid(), name: f.name, type: img ? 'image' : 'pdf', url: img ? URL.createObjectURL(f) : null, size: f.size }]);
+      }
+    };
+    useEffect(() => () => stop(), []);
+    const clip = html`<button type="button" className="ct-btn" title="Attach a photo or PDF" aria-label="Attach a photo or PDF" onClick=${() => fileRef.current && fileRef.current.click()}><${Icon} name="clip" size=${18} /><input ref=${fileRef} type="file" hidden multiple accept="image/*,.pdf,application/pdf" onChange=${onPick} /></button>`;
+    const mic = html`<button type="button" className=${cx('ct-btn', rec && 'ct-rec')} title=${rec ? 'Stop' : 'Talk to Flow'} aria-label=${rec ? 'Stop recording' : 'Talk to Flow'} aria-pressed=${!!rec} onClick=${startMic}><${Icon} name=${rec ? 'stop' : 'mic'} size=${18} /></button>`;
+    const tray = (files.length > 0 || rec) && html`<div className="ct-tray">${rec && html`<span className="ct-live"><i></i>${rec === 'speech' ? 'Listening… speak now' : 'Recording a voice note…'}</span>`}
+      ${files.map((f) => html`<span key=${f.id} className="ct-file">${f.type === 'image' ? html`<img src=${f.url} alt="" />` : html`<${Icon} name=${f.type === 'audio' ? 'mic' : 'file'} size=${15} />`}<em>${f.name}</em><button type="button" aria-label=${'Remove ' + f.name} onClick=${() => setFiles((x) => x.filter((y) => y.id !== f.id))}><${Icon} name="x" size=${13} /></button></span>`)}</div>`;
+    return { files, clear: () => setFiles([]), rec, stop, clip, mic, tray };
+  }
+  /* attachments inside a chat bubble */
+  function Attachments({ files }) {
+    if (!files || !files.length) return null;
+    return html`<div className="ct-att">${files.map((f) => f.type === 'image' ? html`<img key=${f.id} src=${f.url} alt=${f.name} />` : f.type === 'audio' ? html`<span key=${f.id} className="ct-aud"><${Icon} name="mic" size=${15} /><audio controls src=${f.url}></audio></span>` : html`<span key=${f.id} className="ct-pdf"><${Icon} name="file" size=${16} />${f.name}</span>`)}</div>`;
+  }
+  const filesNote = (files) => (files && files.length ? '\n[Attached: ' + files.map((f) => `${f.name} (${f.type === 'audio' ? 'voice note' : f.type})`).join(', ') + ']' : '');
+
   /* status chip from queue/appt state */
   const STATUS = {
     waiting: ['warn', 'Waiting'], in: ['ok', 'In treatment'], billing: ['lime', 'Billing'], done: ['neutral', 'Completed'],
@@ -242,7 +306,7 @@
   function StatusChip({ status, label }) { const [t, l] = STATUS[status] || ['neutral', status]; return html`<${Chip} tone=${t} dot>${label || l}<//>`; }
 
   window.DF = { html, React, useState, useEffect, useMemo, useRef, useContext, createContext, useCallback,
-    fmt, fmtShort, money, initials, toneOf, dayDate, dayLabel, relDay, uid, pat, doc, avgFor, hoursFor, apptsOn, liveAppts, freeSlots,
+    fmt, fmtShort, fmtDur, money, initials, toneOf, dayDate, dayLabel, relDay, uid, pat, doc, avgFor, hoursFor, apptsOn, liveAppts, freeSlots,
     waitingFor, inChair, overBy, estimates, delays, lateDocs, busyWith, doctorStatus, receiptsToday, collected, balanceOf, pendingBills, URG,
-    StoreProvider, useStore, Shell, useShell, Icon, Logo, askFlow, Btn, IconBtn, Chip, Avatar, Token, Seg, Field, Toggle, Card, Empty, AIBadge, Progress, StatusChip, STATUS, cx };
+    StoreProvider, useStore, Shell, useShell, Icon, Logo, askFlow, Btn, IconBtn, Chip, Avatar, Token, Seg, Field, Toggle, Card, Empty, AIBadge, Progress, StatusChip, STATUS, cx, useChatTools, Attachments, filesNote };
 })();

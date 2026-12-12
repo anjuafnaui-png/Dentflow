@@ -30,7 +30,9 @@
       n.queue.push({ token, patientId, doctorId, treatment, kind: 'walkin', urgency, priority: !!priority, plannedAt: plannedAt || null, status: 'waiting', arrivedAt: n.now, charges: [], consultPaid: true, receipt: pay(n, patientId, 'Consultation', method, n.clinic.consultFee) });
       return token;
     },
-    callIn(n, token) { const q = n.queue.find((x) => x.token === token); q.status = 'in'; q.startedAt = n.now; q.priority = false; if (n.busy) delete n.busy[q.doctorId]; if (n.arrived && !n.arrived.includes(q.doctorId)) n.arrived.push(q.doctorId); },
+    callIn(n, token) { const q = n.queue.find((x) => x.token === token);
+      const cur = n.queue.find((x) => x.status === 'in' && x.doctorId === q.doctorId && x.token !== token); if (cur) ops.markDone(n, cur.token);
+      q.status = 'in'; q.startedAt = n.now; q.priority = false; if (n.busy) delete n.busy[q.doctorId]; if (n.arrived && !n.arrived.includes(q.doctorId)) n.arrived.push(q.doctorId); },
     arrived(n, id) { n.arrived = [...(n.arrived || []), id]; },
     markDone(n, token) {
       const q = n.queue.find((x) => x.token === token); q.status = 'billing'; q.doneAt = n.now;
@@ -59,7 +61,10 @@
       return ops.book(n, { patientId: a.patientId, doctorId: doctorId || a.doctorId, day, time, treatment: a.treatment, source: a.source, confirmed: true });
     },
     unavailable(n, doctorId, day) { if (!n.unavailable.some((u) => u.doctorId === doctorId && u.day === day)) n.unavailable.push({ doctorId, day }); },
-    notifyDelay(n, doctorId) { n.notified.push({ doctorId, time: n.now }); },
+    notifyDelay(n, doctorId, o = {}) { n.notified.push({ doctorId, time: n.now, minutes: o.minutes, count: o.count });
+      if (o.minutes) { n.delaySet = { ...(n.delaySet || {}), [doctorId]: o.minutes }; ops.team(n, `${o.by || 'Reception'} set ${doc(n, doctorId).short}’s delay to ${o.minutes} min and told ${o.count || 0} patient${o.count === 1 ? '' : 's'} on WhatsApp`, doctorId, o.by); } },
+    /* a notice every team member (doctor, assistants, manager) sees in Notifications */
+    team(n, text, doctorId, by) { n.teamNotices = [{ id: D.uid(), text, time: n.now, doctorId, by }, ...(n.teamNotices || [])].slice(0, 30); },
     remind(n, ids) { for (const id of ids) if (!n.sentReminders.includes(id)) n.sentReminders.push(id); },
     fill(n, cancelledId, patientId, waitId) {
       const c = n.appts.find((x) => x.id === cancelledId); c.refilled = true;
@@ -78,6 +83,21 @@
   // edit requests are approved by the doctor a few minutes after they are sent (simulated)
   const requestStatus = (s, r) => (r.status === 'pending' && s.now - r.time >= 3 ? 'approved' : r.status);
 
+  /* doctors 30+ minutes behind: not arrived yet, busy, or running over. Everyone still to see them is affected. */
+  function bigDelays(s) {
+    const lim = s.settings.managerAlert || 30; const out = [];
+    for (const d of s.doctors) {
+      const h = hoursFor(s, d.id, 0); if (!h || s.now >= h[1]) continue;
+      const lt = D.lateDocs(s).find((x) => x.doctor.id === d.id); const q = inChair(s, d.id); const o = overBy(s, q);
+      const mins = lt ? lt.late : o; if (mins < lim) continue;
+      const waiting = waitingFor(s, d.id); const est = estimates(s);
+      const later = s.appts.filter((a) => a.day === 0 && a.doctorId === d.id && a.time >= s.now && ['confirmed', 'unconfirmed'].includes(a.status) && !s.queue.some((x) => x.patientId === a.patientId && x.status !== 'done'));
+      const people = [...waiting.map((w) => ({ id: w.token, patientId: w.patientId, when: est[w.token], what: 'Waiting · token ' + w.token.replace('T-', '') })), ...later.map((a) => ({ id: a.id, patientId: a.patientId, when: a.time + mins, what: 'Booked ' + fmt(a.time) }))];
+      out.push({ doctor: d, mins, reason: lt ? 'not arrived' : 'running over', item: q, people });
+    }
+    return out;
+  }
+
   /* ---------- Flow AI suggestions ---------- */
   function suggestions(s) {
     const out = [];
@@ -86,25 +106,23 @@
     for (const f of fu.slice(0, 1)) { const p = pat(s, f.patientId);
       out.push({ id: 'fu-' + f.id, kind: 'followup', label: 'Follow-up', icon: 'phone', tone: 'info', title: p.name, sub: `${f.title} · due today`,
         body: `${p.name} (${p.phone}) is due for a ${f.title.toLowerCase()} today. ${f.note.split(' · ')[0]}. Call to book a time with ${doc(s, f.doctorId).short}.`,
-        action: 'Call', run: (c) => c((n) => { const x = n.followups.find((y) => y.id === f.id); if (x) x.status = 'called'; }, `Calling ${p.name} · ${p.phone}`, { ai: true }) }); }
+        action: 'Call', confirm: { kind: 'call', to: [{ patientId: p.id }], why: `${f.title} · ${f.note}` },
+        run: (c) => c((n) => { const x = n.followups.find((y) => y.id === f.id); if (x) x.status = 'called'; }, `Call to ${p.name} logged`, { ai: true }) }); }
     const cons = s.patients.filter((p) => p.consentPending);
     if (cons.length) out.push({ id: 'consent-' + cons.length, kind: 'consent', label: 'Consent', icon: 'file', tone: 'info', title: `${cons.length} consent form${cons.length > 1 ? 's' : ''} unsigned`, sub: cons.map((p) => p.name).join(', '),
       body: `${cons.map((p) => p.name).join(' and ')} ${cons.length > 1 ? 'have' : 'has'} a consent form to sign before treatment. I can send each a WhatsApp link to sign on their phone.`,
-      action: 'Send', run: (c) => c((n) => { n.patients.forEach((p) => { if (p.consentPending) { p.consentPending = false; p.consentSent = true; } }); }, `Consent links sent to ${cons.length} patient${cons.length > 1 ? 's' : ''} on WhatsApp`, { ai: true }) });
+      action: 'Send', confirm: { kind: 'send', to: cons.map((p) => ({ patientId: p.id, sub: 'Consent form · treatment' })), msg: 'Hi {name}, please sign your consent form before your treatment at ' + s.clinic.name + ': https://dentflow.app/c/{code}. Takes 1 minute.', what: 'A WhatsApp link to sign the consent form' },
+      run: (c) => c((n) => { n.patients.forEach((p) => { if (p.consentPending) { p.consentPending = false; p.consentSent = true; } }); }, `Consent links sent to ${cons.length} patient${cons.length > 1 ? 's' : ''} on WhatsApp`, { ai: true }) });
     const lead0 = s.enquiries.filter((e) => e.status === 'new').sort((a, b) => b.time - a.time)[0];
     if (lead0) out.push({ id: 'lead-' + lead0.id, kind: 'lead', label: 'Enquiry', icon: 'chat', tone: 'info', title: 'New enquiry', sub: `${lead0.topic} · ${Math.max(1, s.now - lead0.time)} min ago`,
       body: `${lead0.name} asked on ${lead0.source} about ${lead0.topic.toLowerCase()}. I drafted a reply with real free slots.`, action: 'Reply', go: 'enquiries', goId: lead0.id });
     const est = estimates(s);
-    for (const dl of delays(s)) {
-      if (dl.over < s.settings.hardDelay) continue;
-      const already = s.notified.some((x) => x.doctorId === dl.doctor.id && s.now - x.time < 20);
-      if (already || !dl.affected.length) continue;
-      const names = dl.affected.slice(0, 3).map((q) => pat(s, q.patientId).name.split(' ')[0]).join(', ');
-      out.push({ id: 'delay-' + dl.doctor.id, kind: 'delay', icon: 'clock', tone: 'err',
-        title: `${dl.doctor.short} is ${dl.over} min late`,
-        body: `${pat(s, dl.item.patientId).name}'s ${dl.item.treatment.toLowerCase()} is over the ${avgFor(s, dl.item.treatment)} min average. I re-estimated the wait for ${dl.affected.length} patient${dl.affected.length > 1 ? 's' : ''} (${names}). New times start at ${fmt(est[dl.affected[0].token])}.`,
-        action: `Notify ${dl.affected.length}`, open: { flow: 'manage', doctorId: dl.doctor.id },
-        run: (c) => c((n) => ops.notifyDelay(n, dl.doctor.id), `Delay message sent to ${dl.affected.length} patients of ${dl.doctor.short}`, { ai: true }) });
+    for (const dl of bigDelays(s)) {
+      const already = s.notified.some((x) => x.doctorId === dl.doctor.id && s.now - x.time < 30);
+      if (already || !dl.people.length) continue;
+      out.push({ id: 'delay-' + dl.doctor.id, kind: 'delay', label: 'Delay', icon: 'clock', tone: 'err', title: `${dl.doctor.short} is ${D.fmtDur(dl.mins)} late`, sub: `${dl.people.length} patients to inform`,
+        body: `${dl.doctor.short} is ${dl.reason === 'not arrived' ? 'not in yet' : 'running over'} by ${D.fmtDur(dl.mins)}. I worked out new times for ${dl.people.length} patient${dl.people.length > 1 ? 's' : ''} still to see ${dl.doctor.short}.`,
+        action: 'Inform', delay: dl.doctor.id });
     }
     const cancelled = s.appts.filter((a) => a.day === 0 && a.status === 'cancelled' && !a.refilled && a.time > s.now);
     for (const c of cancelled) {
@@ -113,19 +131,23 @@
       out.push({ id: 'fill-' + c.id, kind: 'fill', icon: 'calendar', tone: 'info',
         title: `Fill the ${fmt(c.time)} gap`,
         body: `${pat(s, c.patientId).name} cancelled ${doc(s, c.doctorId).short}'s ${fmt(c.time)} slot. ${pat(s, w.patientId).name} is on the waiting list (${w.note.toLowerCase()}). Nobody moves until you approve.`,
-        action: `Offer to ${pat(s, w.patientId).name.split(' ')[0]}`,
+        action: `Offer to ${pat(s, w.patientId).name.split(' ')[0]}`, confirm: { kind: 'whatsapp', to: [{ patientId: w.patientId }], msg: `Hi {name}, a ${fmt(c.time)} slot with ${doc(s, c.doctorId).short} opened up today. Shall I book it for you? Reply YES.` },
         run: (cm) => cm((n) => ops.fill(n, c.id, w.patientId, w.id), `${fmt(c.time)} slot offered to ${pat(s, w.patientId).name} on WhatsApp`, { ai: true }) });
     }
+    for (const g of gapFills(s).slice(0, 1)) out.push({ id: 'gap-' + g.doctor.id + g.time, kind: 'gap', label: 'Free slot', icon: 'sparkles', tone: 'info', title: `Fill ${g.doctor.short}’s ${fmt(g.time)} gap`, sub: `Offer to ${pat(s, g.patientId).name} · ${g.why}`,
+      body: `${g.doctor.short} is free at ${fmt(g.time)}. ${pat(s, g.patientId).name} ${g.why}. I drafted a WhatsApp offering the slot. Nothing is booked until they reply YES.`,
+      action: 'Offer slot', confirm: { kind: 'whatsapp', to: [{ patientId: g.patientId }], msg: `Hi {name}, ${g.doctor.short} has a free slot today at ${fmt(g.time)}. Would you like it? Reply YES and I’ll book it.` },
+      run: (c) => c((n) => { n.offered = [...(n.offered || []), g.doctor.id + g.time]; }, `${fmt(g.time)} slot offered to ${pat(s, g.patientId).name} on WhatsApp`, { ai: true }) });
     const tom = s.appts.filter((a) => a.day === 1 && a.status === 'unconfirmed' && !s.sentReminders.includes(a.id));
     if (tom.length) out.push({ id: 'remind-' + tom.length, kind: 'remind', icon: 'send', tone: 'lime',
       title: `Remind ${tom.length} unconfirmed for tomorrow`,
       body: `WhatsApp: “Hi {name}, please reply YES to confirm your visit tomorrow at {time} with {doctor}.” No reply by 6 PM puts them on your call list.`,
-      action: `Send to ${tom.length}`, run: (c) => c((n) => ops.remind(n, tom.map((a) => a.id)), `Reminders sent to ${tom.length} patients for tomorrow`, { ai: true }) });
+      action: `Send to ${tom.length}`, confirm: { kind: 'send', to: tom.map((a) => ({ patientId: a.patientId, sub: `${fmt(a.time)} · ${doc(s, a.doctorId).short}` })), msg: 'Hi {name}, please reply YES to confirm your visit tomorrow at {time} with {doctor}. – ' + s.clinic.name, what: 'A WhatsApp reminder for tomorrow' }, run: (c) => c((n) => ops.remind(n, tom.map((a) => a.id)), `Reminders sent to ${tom.length} patients for tomorrow`, { ai: true }) });
     const today = s.appts.filter((a) => a.day === 0 && a.status === 'unconfirmed' && a.time > s.now && !s.sentReminders.includes(a.id));
     if (today.length) out.push({ id: 'today-' + today.length, kind: 'remind', icon: 'whatsapp', tone: 'lime',
       title: `${today.length} later today not confirmed`,
       body: today.map((a) => `${pat(s, a.patientId).name} ${fmt(a.time)}`).join(' · ') + '. I can send a confirm-or-reschedule message now.',
-      action: 'Send message', run: (c) => c((n) => ops.remind(n, today.map((a) => a.id)), `Confirmation request sent to ${today.length} patients for today`, { ai: true }) });
+      action: 'Send message', confirm: { kind: 'send', to: today.map((a) => ({ patientId: a.patientId, sub: `${fmt(a.time)} · ${doc(s, a.doctorId).short}` })), msg: 'Hi {name}, can you confirm your visit today at {time} with {doctor}? Reply YES, or tell us a better time.', what: 'A confirm-or-reschedule WhatsApp' }, run: (c) => c((n) => ops.remind(n, today.map((a) => a.id)), `Confirmation request sent to ${today.length} patients for today`, { ai: true }) });
     const care = s.followups.filter((f) => f.kind === 'care' && f.status === 'due');
     if (care.length) out.push({ id: 'care-' + care.length, kind: 'calls', icon: 'phone', tone: 'info',
       title: `${care.length} care-check calls due`,
@@ -136,6 +158,19 @@
       body: `${doc(s, q.doctorId).short} added ${q.charges.map((c) => c.label.toLowerCase()).join(', ') || 'treatment charges'}. Consultation fee already paid.`,
       action: 'Collect', open: { flow: 'collect', token: q.token } });
     return out.filter((x) => !s.dismissed.includes(x.id));
+  }
+
+  /* free slots soon, matched with people who want an earlier visit (waiting list, due follow-ups) */
+  function gapFills(s) {
+    const out = []; const used = new Set();
+    const wants = [...s.waitlist.map((w) => ({ patientId: w.patientId, doctorId: w.doctorId, why: 'is on the waiting list (' + w.note.toLowerCase() + ')' })),
+      ...s.followups.filter((f) => f.status === 'due' && f.kind !== 'care').map((f) => ({ patientId: f.patientId, doctorId: f.doctorId, why: 'is due for a ' + f.title.toLowerCase() }))];
+    for (const d of s.doctors) {
+      const t = freeSlots(s, d.id, 0).find((x) => x >= s.now + 20 && x <= s.now + 150); if (t == null || (s.offered || []).includes(d.id + t)) continue;
+      const w = wants.find((x) => !used.has(x.patientId) && (x.doctorId === d.id || x.doctorId === 'any') && !s.appts.some((a) => a.patientId === x.patientId && a.day === 0 && a.status !== 'cancelled'));
+      if (w) { used.add(w.patientId); out.push({ doctor: d, time: t, patientId: w.patientId, why: w.why }); }
+    }
+    return out;
   }
 
   function draftReply(s, e) {
@@ -181,15 +216,33 @@
   function answer(s, q) {
     const t = q.toLowerCase(); const est = estimates(s);
     if (/what is flow|who are you|what can you|purpose|what do you do|flow ai\??$/.test(t)) return { text: 'I’m **Flow AI**, the front-desk assistant in DentFlow. I watch the queue and the doctors’ schedules, spot delays and free slots, draft WhatsApp messages and answer questions about patients, appointments and payments.\n\nI only **suggest**. Nothing is sent or changed until you approve it.' };
+    if (/summar|my day|overview|brief/.test(t)) {
+      const w = s.queue.filter((x) => x.status === 'waiting').length; const left = s.appts.filter((a) => a.day === 0 && a.time >= s.now && ['confirmed', 'unconfirmed'].includes(a.status));
+      const dl = bigDelays(s); const due = D.pendingBills(s).reduce((a, q) => a + D.balanceOf(q), 0);
+      return { text: `**Your day so far (${fmt(s.now)})**\n- ${w} waiting now, ${left.length} more booked today (${left.filter((a) => a.status === 'unconfirmed').length} not confirmed)\n- Collected ${money(D.collected(s))}, ${money(due)} still to collect\n${dl.length ? dl.map((x) => `- ${x.doctor.short} is ${D.fmtDur(x.mins)} late · ${x.people.length} patients to inform`).join('\n') : '- Every doctor is on time'}\n- ${s.followups.filter((f) => f.status === 'due').length} follow-up calls due, ${s.enquiries.filter((e) => e.status === 'new').length} new enquiries`,
+        actions: [...(dl.length ? [{ label: `Inform ${dl[0].doctor.short}’s patients`, delay: dl[0].doctor.id }] : []), { label: 'Fill free slots', ask: 'Fill today’s free slots' }] };
+    }
+    if (/fill|gap/.test(t)) {
+      const g = gapFills(s);
+      if (!g.length) return { text: 'No free slots in the next two hours have a good match right now. I’ll tell you when one opens up.' };
+      return { text: 'I matched free slots with patients who want an earlier visit:\n' + g.map((x) => `- **${fmt(x.time)} · ${x.doctor.short}** → ${pat(s, x.patientId).name}, who ${x.why}`).join('\n') + '\n\nEach one gets a WhatsApp offer. Nothing is booked until they reply YES.',
+        actions: g.map((x) => ({ label: `Offer ${fmt(x.time)} to ${pat(s, x.patientId).name.split(' ')[0]}`, confirm: { kind: 'whatsapp', to: [{ patientId: x.patientId }], msg: `Hi {name}, ${x.doctor.short} has a free slot today at ${fmt(x.time)}. Would you like it? Reply YES and I’ll book it.` }, log: `${fmt(x.time)} slot offered to ${pat(s, x.patientId).name} on WhatsApp` })) };
+    }
+    if (/who should i call|call list|calls? (today|due)/.test(t)) {
+      const fu = s.followups.filter((f) => f.status === 'due');
+      return { text: fu.length ? 'Calls due today, most important first:\n' + fu.map((f) => `- **${pat(s, f.patientId).name}** · ${f.title} (${f.note})`).join('\n') : 'No calls due today.', actions: fu.slice(0, 3).map((f) => ({ label: `Call ${pat(s, f.patientId).name.split(' ')[0]}`, confirm: { kind: 'call', to: [{ patientId: f.patientId }], why: f.title }, log: `Call to ${pat(s, f.patientId).name} logged` })) };
+    }
+    if (/^sent |\[attached/.test(t)) return { text: 'Got it. I can keep this with today’s notes, add it to a patient’s file, or read the details from it. Who is it for?' };
     if (/long|longest|waiting/.test(t)) {
       const w = s.queue.filter((x) => x.status === 'waiting').sort((a, b) => a.arrivedAt - b.arrivedAt)[0];
       if (!w) return { text: 'Nobody is waiting right now.' };
       const p = pat(s, w.patientId);
-      return { text: `${p.name} (${w.token}) has waited ${s.now - w.arrivedAt} min for ${doc(s, w.doctorId).short}. Estimated to go in at ${fmt(est[w.token])}.`, actions: [{ label: `Message ${p.name.split(' ')[0]}`, log: `Wait-time update sent to ${p.name}` }, { label: 'Open queue', go: 'queue' }] };
+      return { text: `${p.name} (${w.token}) has waited ${D.fmtDur(s.now - w.arrivedAt)} for ${doc(s, w.doctorId).short}. Estimated to go in at ${fmt(est[w.token])}.`, actions: [{ label: `WhatsApp ${p.name.split(' ')[0]}`, confirm: { kind: 'whatsapp', to: [{ patientId: p.id }], msg: `Hi {name}, thanks for waiting. ${doc(s, w.doctorId).short} will see you at about ${fmt(est[w.token])}.` }, log: `Wait-time update sent to ${p.name}` }, { label: 'Open queue', go: 'queue' }] };
     }
     if (/late|delay/.test(t)) {
-      const d = D.delays(s); if (!d.length) return { text: 'Every doctor is on time right now.' };
-      return { text: d.map((x) => `${x.doctor.short} is ${x.over} min over with ${pat(s, x.item.patientId).name} (${x.affected.length} waiting).`).join(' '), actions: [{ label: 'Manage queue', open: { flow: 'manage', doctorId: d[0].doctor.id } }] };
+      const d = bigDelays(s); const soft = D.delays(s);
+      if (!d.length) return { text: soft.length ? soft.map((x) => `${x.doctor.short} is ${x.over} min over with ${pat(s, x.item.patientId).name}. That’s under 30 min, so patients don’t need a message yet.`).join(' ') : 'Every doctor is on time right now.' };
+      return { text: d.map((x) => `**${x.doctor.short}** is ${D.fmtDur(x.mins)} late (${x.reason}). ${x.people.length} patients still to see them.`).join('\n'), actions: [{ label: `Inform ${d[0].doctor.short}’s patients`, delay: d[0].doctor.id }] };
     }
     if (/free|slot|gap|available/.test(t)) {
       const lines = s.doctors.map((d) => { const f = freeSlots(s, d.id, 0); return f.length ? `${d.short}: ${f.slice(0, 3).map(fmt).join(', ')}` : null; }).filter(Boolean);
@@ -202,7 +255,7 @@
     }
     if (/unconfirm|confirm|tomorrow/.test(t)) {
       const tom = s.appts.filter((a) => a.day === 1 && a.status === 'unconfirmed');
-      return { text: tom.length ? `${tom.length} not confirmed for tomorrow: ` + tom.map((a) => `${pat(s, a.patientId).name} ${fmt(a.time)}`).join(', ') + '.' : 'Everyone tomorrow has confirmed.', actions: tom.length ? [{ label: `Remind ${tom.length}`, run: (c) => c((n) => ops.remind(n, tom.map((a) => a.id)), `Reminders sent to ${tom.length} patients`, { ai: true }) }] : [] };
+      return { text: tom.length ? `${tom.length} not confirmed for tomorrow: ` + tom.map((a) => `${pat(s, a.patientId).name} ${fmt(a.time)}`).join(', ') + '.' : 'Everyone tomorrow has confirmed.', actions: tom.length ? [{ label: `Remind ${tom.length}`, confirm: { kind: 'send', to: tom.map((a) => ({ patientId: a.patientId, sub: fmt(a.time) })), msg: 'Hi {name}, please reply YES to confirm your visit tomorrow at {time} with {doctor}.', what: 'A WhatsApp reminder' }, run: (c) => c((n) => ops.remind(n, tom.map((a) => a.id)), `Reminders sent to ${tom.length} patients`, { ai: true }) }] : [] };
     }
     if (/next|queue/.test(t)) {
       const lines = s.doctors.map((d) => { const w = waitingFor(s, d.id)[0]; return w ? `${d.short}: ${pat(s, w.patientId).name} (${w.token})` : null; }).filter(Boolean);
@@ -244,5 +297,5 @@
     return L2.join('\n').slice(0, 15500);
   }
 
-  window.DFL = { ops, context, suggestions, draftReply, bestSlot, walkinPlan, answer, requestStatus };
+  window.DFL = { ops, context, bigDelays, gapFills, suggestions, draftReply, bestSlot, walkinPlan, answer, requestStatus };
 })();
