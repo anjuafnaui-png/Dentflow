@@ -231,10 +231,11 @@
     { token: 'T-17', patientId: 'P10045', doctorId: 'rahul', treatment: 'Scaling', kind: 'walkin', urgency: 'routine', status: 'waiting', arrivedAt: H(10, 33), charges: [], consultPaid: true },
     { token: 'T-19', patientId: 'P10071', doctorId: 'priya', treatment: 'Kids check-up', kind: 'appointment', urgency: 'routine', status: 'waiting', arrivedAt: H(10, 9), charges: [], consultPaid: true },
     { token: 'T-20', patientId: 'P10078', doctorId: 'priya', treatment: 'Fluoride varnish', kind: 'appointment', urgency: 'routine', status: 'waiting', arrivedAt: H(10, 34), charges: [], consultPaid: true },
-    { token: 'T-18', patientId: 'P10052', doctorId: 'amritha', treatment: 'Check-up', kind: 'walkin', urgency: 'routine', status: 'waiting', arrivedAt: H(10, 36), charges: [], consultPaid: true },
+    { token: 'T-18', patientId: 'P10052', doctorId: 'amritha', treatment: 'Check-up', kind: 'walkin', urgency: 'routine', status: 'waiting', arrivedAt: H(10, 36), charges: [], consultPaid: true },    { token: 'T-08', patientId: 'P10058', doctorId: 'arun', treatment: 'Wisdom tooth removal', kind: 'appointment', urgency: 'routine', status: 'in', arrivedAt: H(9, 50), startedAt: H(10, 5), charges: [], consultPaid: true },
+    { token: 'T-09', patientId: 'P10055', doctorId: 'rahul', treatment: 'Braces fitting', kind: 'appointment', urgency: 'routine', status: 'in', arrivedAt: H(10, 5), startedAt: H(10, 20), charges: [], consultPaid: true },
   ];
   // doctors busy with a procedure that isn't a queue token (surgery, ortho work), and doctors who haven't arrived yet
-  const busy = { arun: { until: H(11), what: 'Surgery' }, rahul: { until: H(11, 15), what: 'Braces fitting' } };
+  const busy = {};
 
   const payments = [
     { id: 'R-1176', patientId: 'P10051', type: 'Consultation', method: 'UPI', amount: 300, time: H(8, 53) },

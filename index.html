@@ -1316,6 +1316,18 @@ form.fa-ask { height: 52px; }
 .lv-btn:active:not(:disabled), .k2-btn:active:not(:disabled), .lv-all:active, .btn:active:not(:disabled), .ob-btn:active:not(:disabled), .lv-mini:active { transform: scale(.96); }
 .lv-landtag svg { animation: lvpop .45s cubic-bezier(.2,1.6,.4,1) both .05s; } @keyframes lvpop { from { transform: scale(0) rotate(-30deg); } }
 .toast .ic, .toast svg:first-child { animation: lvpop .45s cubic-bezier(.2,1.6,.4,1) both; }
+
+/* live appointments: bold column titles, doctor alerts, free chair */
+.lv-cols span, .lv-grid.lv-cols > * { font-weight: 800 !important; color: #111411 !important; font-size: 15px !important; letter-spacing: -.005em; }
+.lv-av { position: relative; display: inline-flex; flex: none; } .lv-avdot { position: absolute; right: 1px; top: 1px; width: 12px; height: 12px; border-radius: 50%; background: #E5484D; box-shadow: 0 0 0 2.5px #fff; animation: lvpulse 1.8s ease-in-out infinite; }
+@keyframes lvpulse { 50% { box-shadow: 0 0 0 2.5px #fff, 0 0 0 6px rgba(229,72,77,.18); } }
+.lv-dalert { display: inline-flex; align-items: center; gap: 4px; margin-top: 5px; padding: 2px 8px; border-radius: 99px; background: #FDECEB; color: #C2362F; font-size: 11.5px; font-weight: 700; white-space: nowrap; width: max-content; }
+.lv-freebox { display: flex; flex-direction: column; justify-content: center; gap: 2px; height: 100%; } .lv-freebox small { font-weight: 700; color: #1F8E45; font-size: 12.5px; } .lv-freebox span { color: var(--muted); font-size: 13px; }
+/* KPI: busiest-hour label only on hover */
+.k2-chart .k2-peak { opacity: 0; transform: translate(-50%, 4px); transition: opacity .15s, transform .15s; }
+.k2-chart .k2-bars i.pk-l .k2-peak, .k2-chart .k2-bars i.pk-r .k2-peak, .k2-chart .k2-bars i:first-child .k2-peak, .k2-chart .k2-bars i:last-child .k2-peak { transform: translateY(4px); }
+.k2-chart .k2-bars i:hover .k2-peak { opacity: 1; transform: translate(-50%, 0); }
+.k2-chart .k2-bars i.pk-l:hover .k2-peak, .k2-chart .k2-bars i.pk-r:hover .k2-peak, .k2-chart .k2-bars i:first-child:hover .k2-peak, .k2-chart .k2-bars i:last-child:hover .k2-peak { transform: none; }
 </style>
 </head>
 <body>

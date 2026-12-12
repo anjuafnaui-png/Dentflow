@@ -61,6 +61,7 @@
 .lg-row .ob-link{font-weight:700}
 .lg-err{color:#C2362F;font-size:13px;font-weight:600;margin:-6px 0 14px;animation:lgshake .35s}
 .lg-info{color:#1F8E45;font-size:13px;font-weight:600;margin:-6px 0 14px}
+.lg-join{margin-top:12px;animation:lgin .35s both}
 .lg-new{margin-top:22px;text-align:center;font-size:13.5px;color:var(--ob-mu)}.lg-new .ob-link{font-weight:700}
 .lg-art{position:relative;overflow:hidden;border-radius:28px;display:grid;place-items:center;background:radial-gradient(55% 50% at 70% 25%,rgba(214,245,170,.9) 0%,transparent 70%),radial-gradient(50% 50% at 20% 85%,rgba(198,240,122,.35) 0%,transparent 70%),linear-gradient(160deg,#F7FBF3 0%,#E7F1E2 100%)}
 .lg-mid{position:relative;display:grid;place-items:center;text-align:center}
@@ -83,13 +84,24 @@
     const [email, setEmail] = useState(s.user.email || ''); const [pw, setPw] = useState(''); const [show, setShow] = useState(false);
     const [err, setErr] = useState(''); const [info, setInfo] = useState(''); const [busy, setBusy] = useState(''); const [ek, setEk] = useState(0);
     const bad = (m) => { setErr(m); setEk((k) => k + 1); setBusy(''); };
-    const go = (e) => { e && e.preventDefault(); setInfo('');
-      if (!/^\S+@\S+\.\S+$/.test(email.trim())) return bad('Enter your work email.');
-      if (pw.length < (DB ? 6 : 4)) return bad(DB ? 'Enter your password.' : 'Enter your password (any 4+ characters works in this demo).');
+    const [noAcct, setNoAcct] = useState(false);
+    const phash = (x) => { let h = 2166136261; for (const c of String(x)) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36); };
+    const local = () => { try { return JSON.parse(localStorage.getItem('dentflow-acct') || 'null'); } catch (e) { return null; } };
+    /* is there an account for this email on this device? true / false / null (unknown) */
+    const checkLocal = (em) => { const a = local(); if (a) return a.email === em ? (a.h === phash(pw) ? 'ok' : 'badpw') : 'none';
+      let has = false; try { has = localStorage.getItem('dentflow-has-account') === '1'; } catch (e) {} return has && em === String(s.user.email || '').toLowerCase() ? 'ok' : 'none'; };
+    const none = () => { setNoAcct(true); bad('You don’t have a DentFlow account with this email yet. Join with your clinic invite to set one up.'); };
+    const go = (e) => { e && e.preventDefault(); setInfo(''); setNoAcct(false);
+      const em = email.trim().toLowerCase();
+      if (!/^\S+@\S+\.\S+$/.test(em)) return bad('Enter your work email.');
+      if (pw.length < 4) return bad('Enter your password.');
       setErr(''); setBusy('pw');
-      if (!DB) { setTimeout(onSignIn, 600); return; }
-      DB.auth.signIn(email, pw).catch((x) => bad(DB.friendly(x))); };
-    const google = () => { setErr(''); setBusy('g'); if (!DB) { setTimeout(onSignIn, 600); return; } DB.auth.google().catch((x) => bad(DB.friendly(x))); };
+      const viaLocal = () => { const r = checkLocal(em); if (r === 'ok') return setTimeout(onSignIn, 500); if (r === 'badpw') return bad('That password isn’t right. Try again or tap Forgot password.'); none(); };
+      if (!DB) return viaLocal();
+      DB.auth.signIn(em, pw).catch((x) => { const m = String((x && x.message) || '').toLowerCase();
+        if (/invalid login|invalid credentials|user not found|not confirmed/.test(m)) return viaLocal();
+        bad(DB.friendly(x)); }); };
+    const google = () => { setErr(''); setNoAcct(false); setBusy('g'); try { localStorage.setItem('dentflow-login-google', '1'); } catch (e) {} if (!DB) { setTimeout(onSignIn, 600); return; } DB.auth.google().catch((x) => bad(DB.friendly(x))); };
     const forgot = () => { if (!/^\S+@\S+\.\S+$/.test(email.trim())) return bad('Enter your email first, then tap Forgot password.'); if (!DB) { setErr(''); setInfo('A reset link would go to ' + email + '.'); return; } DB.auth.reset(email).then(() => { setErr(''); setInfo('Reset link sent to ' + email + '.'); }).catch((x) => bad(DB.friendly(x))); };
     const ic = (n, z = 16) => html`<${Icon} name=${n} size=${z} />`;
     return html`<div className=${cx('ob lg', mobile && 'm')}>
@@ -104,7 +116,7 @@
           <div className="lg-row"><span></span><button type="button" className="ob-link" onClick=${forgot}>Forgot password?</button></div>
           ${err && html`<div key=${ek} className="lg-err" role="alert">${err}</div>`}${info && html`<div className="lg-info" role="status">${info}</div>`}
           <button type="submit" className="ob-btn ob-blk" disabled=${!!busy}>${busy === 'pw' ? html`<span className="ob-spin"></span>Signing in…` : html`Sign in<span className="arr">${ic('arrowright', 14)}</span>`}</button>
-          <div className="lg-new">New to the clinic? <button type="button" className="ob-link" onClick=${onJoin}>Join with your invite</button></div>
+          ${noAcct ? html`<button type="button" className="ob-btn ob-wht lg-join" onClick=${onJoin}>Set up my account<span className="arr">${ic('arrowright', 14)}</span></button>` : html`<div className="lg-new">New to the clinic? <button type="button" className="ob-link" onClick=${onJoin}>Join with your invite</button></div>`}
         </form></div>
       ${!mobile && html`<div className="lg-art" aria-hidden="true">
         <div className="lg-chip" style=${{ top: '17%', left: '10%' }}><i>${ic('users')}</i><span><b>Today’s queue is ready</b><small>Flow lined it up overnight</small></span></div>

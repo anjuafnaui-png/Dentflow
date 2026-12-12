@@ -282,6 +282,8 @@
   const spaced = (d) => (d.length > 5 ? d.slice(0, 5) + ' ' + d.slice(5) : d);
   const clamp = (a, b, t) => Math.max(0, Math.min(1, (t - a) / (b - a)));
   const GKEY = 'dentflow-ob-google';
+  const phash = (x) => { let h = 2166136261; for (const c of String(x)) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36); };
+  const keepAcct = (email, pw) => { try { localStorage.setItem('dentflow-acct', JSON.stringify({ email: String(email || '').trim().toLowerCase(), h: phash(pw) })); } catch (e) {} };
 
   const INVITE = { by: 'Nisha Varghese', byRole: 'Clinic manager', ini: 'NV', place: 'MG Road, Kochi' };
   const STEPS = [['Join your clinic', 'Your login and number'], ['Import patients', 'Bring in who you already see'], ['First booking', 'A quick practice run']];
@@ -437,7 +439,7 @@
   }
 
   /* ---------- flow ---------- */
-  function Onboarding({ mobile, onDone, preview }) {
+  function Onboarding({ mobile, onDone, preview, onLogin }) {
     const { s, set } = useStore();
     const DB = !preview && window.DFDB && window.DFDB.enabled ? window.DFDB : null;
     const canGoogle = !!(window.DFDB && window.DFDB.enabled);
@@ -516,7 +518,7 @@
     const create = (e) => {
       e.preventDefault(); setTried(true);
       if (errs.name || errs.phone || errs.pw || errs.pw2) { flowSay(errs.name ? 'Add your **full name** first.' : errs.phone ? `${errs.phone}.` : errs.pw ? 'Your password needs at least **8 characters**.' : 'The two passwords **don’t match** yet.'); return; }
-      saveUser(); setV((x) => ({ ...x, google: false })); setTried(false); setScr('import');
+      saveUser(); keepAcct(s.user.email, v.pw); setV((x) => ({ ...x, google: false })); setTried(false); setScr('import');
     };
     const google = () => {
       if (canGoogle) {
@@ -528,7 +530,7 @@
     };
     const leaveGoogle = () => { if (DB) DB.auth.signOut().catch(() => {}); setV((x) => ({ ...x, google: false, name: '', photo: null })); setTried(false); setScr('join'); };
     const savePhone = (e) => { e.preventDefault(); setTried(true); if (errs.name || errs.phone || errs.pw || errs.pw2) { flowSay(errs.name ? 'Add your **full name** first.' : errs.phone ? `${errs.phone}.` : errs.pw ? 'Set a password with at least **8 characters**, so you can also sign in with your email.' : 'The two passwords **don’t match** yet.'); return; }
-      saveUser(); if (DB) DB.auth.newPassword(v.pw).catch((er) => flowSay(`I couldn’t save your password: ${DB.friendly(er)}`)); setTried(false); setScr('import'); };
+      saveUser(); keepAcct(s.user.email, v.pw); if (DB) DB.auth.newPassword(v.pw).catch((er) => flowSay(`I couldn’t save your password: ${DB.friendly(er)}`)); setTried(false); setScr('import'); };
 
     /* import */
     const method = METHODS.find((m) => m.id === imp.method);
@@ -605,7 +607,7 @@
         <div className="ob-or">or</div>
         <button type="button" className="ob-btn ob-wht" onClick=${google} disabled=${busy}>${busy ? html`<span className="ob-spin"></span>Opening Google…` : html`${G(19)}Continue with Google`}</button>
       </form>
-      <div className="ob-fine ob-have">Already joined? <button type="button" className="ob-link" onClick=${google} disabled=${busy}>Sign in</button></div>
+      <div className="ob-fine ob-have">Already joined? <button type="button" className="ob-link" onClick=${onLogin || google} disabled=${busy}>Sign in</button></div>
       <div className="ob-fine">Invite valid for 7 days · By continuing you agree to the Terms and Privacy Policy.</div>`);
 
     else if (scr === 'phone') body = page(620, html`

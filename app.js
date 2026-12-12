@@ -236,6 +236,8 @@
         try { fromOb = localStorage.getItem('dentflow-ob-google') === '1'; localStorage.removeItem('dentflow-ob-google'); if (done) { localStorage.setItem('dentflow-onboarded-v3', '1'); localStorage.setItem(HAS, '1'); localStorage.setItem(LOCAL, '1'); localStorage.removeItem('dentflow-signed-out'); } } catch (e) {}
         if (done && location.hash === '#onboarding') history.replaceState(null, '', location.pathname + location.search);
         if (done && fromOb) st.toast(`Welcome back, ${String((p && p.full_name) || md.full_name || md.name || '').split(' ')[0] || 'there'} 👋 You’re already set up.`);
+        let fromLogin = false; try { fromLogin = localStorage.getItem('dentflow-login-google') === '1'; localStorage.removeItem('dentflow-login-google'); } catch (e) {}
+        if (!done && fromLogin) st.toast('You haven’t set up your profile yet. Let’s finish it now, it takes about a minute.', { ms: 6000 });
         setOnboard(!done); setOut(false);
       } catch (e) { st.toast(DB.friendly(e)); setOut(true); }
       setChecking(false);
@@ -264,8 +266,9 @@
     const shell = useMemo(() => ({ mobile, route, go: (p, id) => { setOverlay(null); go(p, id); }, open, close, overlay, toast: st.toast, setMenu, replay, logout, dialog, tour: startTour, signedIn: !!DB && real, confirm, confirmBox, tourOn: tour !== null || !!askTour }), [mobile, route, go, open, close, overlay, st.toast, replay, logout, out, dialog, startTour, confirm, confirmBox, tour, askTour]);
     const signIn = useCallback(() => { lsSet('dentflow-signed-out', null); lsSet('dentflow-onboarded-v3', '1'); lsSet(LOCAL, '1'); setOut(false); setOnboard(false); go('overview'); }, [go]);
     const join = useCallback(() => { setOnboard(true); }, []);
+    const toLogin = useCallback(() => { if (location.hash === '#onboarding') history.replaceState(null, '', location.pathname + location.search); setOut(true); setOnboard(false); }, []);
     const showLogin = !(checking || intro) && out && !onboard && window.DFA;
-    const app = showLogin ? html`<${window.DFA.Login} mobile=${mobile} onSignIn=${signIn} onJoin=${join} />` : (checking || intro) ? (window.DFO && window.DFO.Loader ? html`<${window.DFO.Loader} />` : html`<div className="boot">Loading your clinic…</div>`) : onboard && window.DFO ? html`<${window.DFO.Onboarding} mobile=${mobile} preview=${!DB || !real} onDone=${finish} />` : mobile ? html`<${MobileApp} route=${route} go=${shell.go} open=${open} menu=${menu} setMenu=${setMenu} />` : html`<${DesktopApp} route=${route} go=${shell.go} open=${open} />`;
+    const app = showLogin ? html`<${window.DFA.Login} mobile=${mobile} onSignIn=${signIn} onJoin=${join} />` : (checking || intro) ? (window.DFO && window.DFO.Loader ? html`<${window.DFO.Loader} />` : html`<div className="boot">Loading your clinic…</div>`) : onboard && window.DFO ? html`<${window.DFO.Onboarding} mobile=${mobile} preview=${!DB || !real} onDone=${finish} onLogin=${toLogin} />` : mobile ? html`<${MobileApp} route=${route} go=${shell.go} open=${open} menu=${menu} setMenu=${setMenu} />` : html`<${DesktopApp} route=${route} go=${shell.go} open=${open} />`;
     const inApp = !(checking || intro) && !onboard && !showLogin;
     const extras = html`${dlg === 'email' && html`<${EmailChange} onClose=${() => setDlg(null)} />`}${dlg === 'privacy' && html`<${Privacy} onClose=${() => setDlg(null)} />`}
       ${inApp && askTour && html`<${TourAsk} name=${askTour.name} onYes=${startTour} onNo=${() => { setAskTour(null); st.toast('You can start the tour any time from your profile menu.', { ms: 5000 }); }} />`}
