@@ -605,7 +605,7 @@
     const foot = (onBack, cta, ok, onGo, onSkip) => html`<div className="ob-foot"><button type="button" className="ob-btn ob-wht" onClick=${onBack}>${ic('back', 15)}Back</button>
       ${onSkip && html`<button type="button" className="ob-skip" onClick=${onSkip}>Skip for now</button>`}<div style=${{ flex: 1 }}></div>
       <button type="button" className="ob-btn ob-blk" disabled=${!ok} onClick=${onGo}>${cta}<span className="arr">${ic('arrow', 14)}</span></button></div>`;
-    const phoneInput = (auto) => html`<div className=${cx('ob-inp', err('phone') && 'bad')}><span className="ob-cc">+91 ${ic('chevd', 13)}</span><input value=${spaced(pd)} onInput=${upd('phone')} placeholder="98470 12345" inputMode="tel" autoComplete="tel-national" autoFocus=${auto} aria-label="Mobile number" /></div>${err('phone') && html`<span className="ob-err">${errs.phone}</span>`}`;
+    const phoneInput = (auto) => html`<div className=${cx('ob-inp', err('phone') && 'bad')}><span className="ob-cc">+91 ${ic('chevd', 13)}</span><input value=${spaced(pd)} onInput=${upd('phone')} placeholder="Enter your mobile number" inputMode="tel" autoComplete="tel-national" autoFocus=${auto} aria-label="Mobile number" /></div>${err('phone') && html`<span className="ob-err">${errs.phone}</span>`}`;
     const photoRow = (googleNote) => html`<div className="ob-photo">
       <button type="button" className=${cx('ob-pic', !v.photo && 'empty')} onClick=${() => photoRef.current.click()} aria-label=${v.photo ? 'Change profile photo' : 'Add profile photo'}>${v.photo ? html`<img src=${v.photo} alt="" />` : ic('user', 24)}<span className="cam">${ic('camera', 12)}</span></button>
       <div style=${{ flex: 1, minWidth: 0 }}><b>${v.photo ? 'Profile photo' : 'Add a profile photo'}</b><small>${googleNote && v.photo ? 'From your Google account · you can change it' : 'Optional · doctors see it next to your bookings'}</small></div>
@@ -624,7 +624,7 @@
       <form className="ob-card" onSubmit=${create} noValidate>
         ${photoRow(false)}
         <div className="ob-g2">
-          <label><div className="ob-lab">Full name${nameOk(v.name) && html`<span className="ok">${ic('check', 12)}</span>`}</div><div className=${cx('ob-inp', err('name') && 'bad')}><input value=${v.name} onInput=${upd('name')} placeholder="e.g. Iva Smith" autoComplete="name" autoFocus=${!mobile} /></div>${err('name') && html`<span className="ob-err">${errs.name}</span>`}</label>
+          <label><div className="ob-lab">Full name${nameOk(v.name) && html`<span className="ok">${ic('check', 12)}</span>`}</div><div className=${cx('ob-inp', err('name') && 'bad')}><input value=${v.name} onInput=${upd('name')} placeholder="Enter your full name" autoComplete="name" autoFocus=${!mobile} /></div>${err('name') && html`<span className="ob-err">${errs.name}</span>`}</label>
           <label><div className="ob-lab">Mobile number${phoneOk(v.phone) && html`<span className="ok">${ic('check', 12)}</span>`}</div>${phoneInput(false)}</label>
         </div>
         <div className="ob-g2" style=${{ marginTop: 16 }}>
@@ -645,7 +645,7 @@
       <h1>How can the clinic <em>reach you?</em></h1><div className="ob-sub">Add your mobile number for shift updates and WhatsApp alerts.</div>
       <form className="ob-card" onSubmit=${savePhone} noValidate>
         ${photoRow(true)}
-        <div className="ob-row ob-box" style=${{ padding: '12px 14px' }}><span style=${{ flex: 1, minWidth: 0 }}><label><div className="ob-lab" style=${{ marginBottom: 6 }}>Full name</div><div className=${cx('ob-inp', err('name') && 'bad')} style=${{ height: 44 }}><input value=${v.name} onInput=${upd('name')} placeholder="Your full name" autoComplete="name" /></div></label></span></div>
+        <div className="ob-row ob-box" style=${{ padding: '12px 14px' }}><span style=${{ flex: 1, minWidth: 0 }}><label><div className="ob-lab" style=${{ marginBottom: 6 }}>Full name</div><div className=${cx('ob-inp', err('name') && 'bad')} style=${{ height: 44 }}><input value=${v.name} onInput=${upd('name')} placeholder="Enter your full name" autoComplete="name" /></div></label></span></div>
         <div className="ob-lf" style=${{ marginTop: 12 }} aria-disabled="true" title="Email and role are set by your clinic manager">${G(14)}<span>${s.user.email} · ${s.user.role || 'Receptionist'}</span>${ic('lock', 14)}</div>
         <label><div className="ob-lab" style=${{ marginTop: 20 }}>Mobile number${phoneOk(v.phone) && html`<span className="ok">${ic('check', 12)}Looks good</span>`}</div>${phoneInput(!mobile)}</label>
         <button type="button" className=${cx('ob-check', v.wa && 'on')} aria-pressed=${v.wa} onClick=${() => setV((x) => ({ ...x, wa: !x.wa }))}><span>${v.wa && ic('check', 12)}</span>This number is on WhatsApp</button>

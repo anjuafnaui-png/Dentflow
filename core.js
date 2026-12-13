@@ -80,7 +80,7 @@
   const Store = createContext(null);
   function StoreProvider({ children }) {
     const [state, setState] = useState(() => load() || fresh());
-    const snapshots = useRef({}); const past = useRef([]); const future = useRef([]); const [, bump] = useState(0);
+    const rev = useRef(0); const snapshots = useRef({}); const past = useRef([]); const future = useRef([]); const [, bump] = useState(0);
     const [toasts, setToasts] = useState([]);
     useEffect(() => { save(state); }, [state]);
     useEffect(() => {
@@ -90,6 +90,7 @@
     }, [state.settings.clockRunning, state.settings.speed]);
     const toast = useCallback((text, opts = {}) => { const id = uid(); setToasts((t) => [...t, { id, text, ...opts }]); setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), opts.ms || 4200); }, []);
     const commit = useCallback((fn, logText, opts = {}) => {
+      rev.current++;
       setState((prev) => {
         const next = JSON.parse(JSON.stringify(prev)); fn(next);
         if (logText) { const id = uid(); next.log = [{ id, text: logText, time: next.now, ai: !!opts.ai }, ...next.log].slice(0, 40); snapshots.current[id] = prev; past.current = [...past.current, { st: prev, label: logText }].slice(-30); future.current = []; }
@@ -111,7 +112,7 @@
     }, [toast]);
     const canUndo = past.current.length > 0, canRedo = future.current.length > 0;
     const reset = useCallback(() => { snapshots.current = {}; past.current = []; future.current = []; setState((cur) => ({ ...fresh(), user: cur.user })); toast('Demo data reset'); }, [toast]);
-    const value = useMemo(() => ({ s: state, set: setState, commit, undo, redo, canUndo, canRedo, toast, toasts, reset }), [state, commit, undo, redo, canUndo, canRedo, toast, toasts, reset]);
+    const value = useMemo(() => ({ s: state, rev, set: setState, commit, undo, redo, canUndo, canRedo, toast, toasts, reset }), [state, commit, undo, redo, canUndo, canRedo, toast, toasts, reset]);
     return html`<${Store.Provider} value=${value}>${children}<//>`;
   }
   const useStore = () => useContext(Store);

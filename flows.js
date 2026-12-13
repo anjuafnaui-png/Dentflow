@@ -8,7 +8,7 @@
   function Panel({ title, sub, children, footer, onClose, wide, modal, back, center }) {
     const sh = useShell();
     const close = onClose || sh.close;
-    useEffect(() => { const k = (e) => { if (e.key === 'Escape') close(); }; window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k); }, [close]);
+    useEffect(() => { const k = (e) => { if (e.key === 'Escape' && !document.querySelector('.cf-back')) close(); }; window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k); }, [close]);
     if (!modal && !sh.mobile) return html`<div className="overlay overlay-c" onMouseDown=${(e) => e.target === e.currentTarget && close()}><div className=${cx('cmodal', !wide && !center && 'cmodal-sm')} role="dialog" aria-modal="true" aria-label=${title}>
         <header className="drawer-head"><div className="grow"><h2>${title}</h2>${sub && html`<p>${sub}</p>`}</div><${IconBtn} icon="x" title="Close" onClick=${close} v="line" /></header>
         <div className="drawer-body">${children}</div>${footer && html`<footer className="drawer-foot">${footer}</footer>`}</div></div>`;
@@ -61,10 +61,10 @@
   function NewPatientFields({ v, set, compact }) {
     const { s } = useStore(); const dups = findByPhone(s, v.phone);
     return html`<div className="stack">
-      <${Field} label="Phone number *" id="np-phone" error=${dups.length ? `${dups.length} patient${dups.length > 1 ? 's' : ''} already use this number` : ''}><input id="np-phone" inputMode="tel" value=${v.phone} onInput=${(e) => set({ ...v, phone: e.target.value })} placeholder="98470 12345" /><//>
+      <${Field} label="Phone number *" id="np-phone" error=${dups.length ? `${dups.length} patient${dups.length > 1 ? 's' : ''} already use this number` : ''}><input id="np-phone" inputMode="tel" value=${v.phone} onInput=${(e) => set({ ...v, phone: e.target.value })} placeholder="Enter mobile number" /><//>
       ${dups.length > 0 && html`<div className="dup">${dups.map((p) => html`<div key=${p.id} className="row gap-sm"><${Avatar} name=${p.name} size=${32} /><span className="grow left"><b>${p.name}</b><small>${p.id} · ${p.age ? p.age + ' yrs · ' : ''}${(p.tags || []).join(', ') || 'Patient'}</small></span><${Btn} size="sm" onClick=${() => set({ ...v, useExisting: p.id })}>${v.useExisting === p.id ? 'Selected' : 'Use this'}</${Btn}></div>`)}
         <label className="check"><input type="checkbox" checked=${!!v.family} onChange=${(e) => set({ ...v, family: e.target.checked, useExisting: null })} /> New family member on this number</label></div>`}
-      ${!v.useExisting && html`<div className="grid2"><${Field} label="Full name *" id="np-name"><input id="np-name" value=${v.name} onInput=${(e) => set({ ...v, name: e.target.value })} placeholder="Annie Joseph" /><//>
+      ${!v.useExisting && html`<div className="grid2"><${Field} label="Full name *" id="np-name"><input id="np-name" value=${v.name} onInput=${(e) => set({ ...v, name: e.target.value })} placeholder="Enter full name" /><//>
         <${Field} label="Age" id="np-age"><input id="np-age" inputMode="numeric" value=${v.age} onInput=${(e) => set({ ...v, age: e.target.value })} placeholder="12" /><//></div>
         ${!compact && html`<${Field} label="Gender" id="np-g"><${Seg} items=${['Female', 'Male', 'Other']} value=${v.gender} onChange=${(g) => set({ ...v, gender: g })} size="sm" /><//>`}`}
     </div>`;
@@ -362,7 +362,7 @@
   const fill = (s, msg, r) => { const p = pat(s, r.patientId); const a = s.appts.find((x) => x.patientId === r.patientId && x.day >= 0 && ['confirmed', 'unconfirmed'].includes(x.status));
     return (msg || '').replace(/\{name\}/g, (p.name || r.name || '').split(' ')[0]).replace(/\{time\}/g, r.time || (a ? fmt(a.time) : '')).replace(/\{doctor\}/g, a ? doc(s, a.doctorId).short : 'the doctor').replace(/\{code\}/g, (r.patientId || '').slice(-4)); };
   function Card({ title, icon, tone, children, foot, onClose }) {
-    useEffect(() => { const k = (e) => e.key === 'Escape' && onClose(); document.addEventListener('keydown', k); return () => document.removeEventListener('keydown', k); }, []);
+    useEffect(() => { const k = (e) => { if (e.key === 'Escape') { e.stopPropagation(); onClose(); } }; document.addEventListener('keydown', k); return () => document.removeEventListener('keydown', k); }, []);
     return html`<div className="cf-back" onMouseDown=${(e) => e.target === e.currentTarget && onClose()}><div className="cf" role="dialog" aria-modal="true" aria-label=${title}>
       <div className="row gap-sm cf-h"><span className=${cx('cf-ic', tone && 'cf-' + tone)}><${Icon} name=${icon} size=${21} /></span><h2 className="grow">${title}</h2><button type="button" className="cf-x" aria-label="Close" onClick=${onClose}><${Icon} name="x" size=${18} /></button></div>
       ${children}<div className="cf-foot">${foot}</div></div></div>`;
@@ -432,6 +432,11 @@
       <p className="cf-note" style=${{ marginTop: 0 }}>${name ? `${name.split(' ')[0]}, you’ll` : 'You’ll'} need your email and password, or Google, to sign back in.</p>
       <div className="cf-what"><${Icon} name="info" size=${16} /><span><b>The front desk keeps running.</b> ${waiting} patient${waiting === 1 ? ' is' : 's are'} in the queue. Nothing is lost, but you won’t see live updates or Flow AI alerts on this device until you sign in again.</span></div><//>`;
   }
+  /* unsaved form: asked when someone closes or goes back after typing or picking something */
+  function DiscardCard({ onYes, onClose }) {
+    return html`<${Card} title="Leave without saving?" icon="alert" tone="err" onClose=${onClose} foot=${html`<${Btn} v="danger" onClick=${() => { onClose(); onYes(); }}>Leave without saving</${Btn}><span className="grow"></span><${Btn} v="primary" onClick=${onClose}>Keep editing</${Btn}>`}>
+      <p className="cf-note" style=${{ marginTop: 0 }}>You’ve started filling this in. If you close it or go back now, <b>what you entered won’t be saved.</b></p><//>`;
+  }
   /* delete account: says exactly what goes and what stays, then asks the person to type DELETE */
   function DeleteCard({ onYes, onClose }) {
     const { s } = useStore(); const [txt, setTxt] = useState(''); const [busy, setBusy] = useState(false); const [err, setErr] = useState('');
@@ -452,7 +457,7 @@
   function ConfirmHost() {
     const sh = useShell(); const c = sh.confirmBox; if (!c) return null;
     const close = () => sh.confirm(null);
-    return c.kind === 'inform' ? html`<${InformCard} key=${c.key} doctorId=${c.doctorId} onClose=${close} />` : c.kind === 'settings' ? html`<${SettingsCard} key=${c.key} ...${c} onClose=${close} />` : c.kind === 'logout' ? html`<${LogoutCard} key=${c.key} ...${c} onClose=${close} />` : c.kind === 'delete' ? html`<${DeleteCard} key=${c.key} ...${c} onClose=${close} />` : html`<${ConfirmCard} key=${c.key} ...${c} onClose=${close} />`;
+    return c.kind === 'inform' ? html`<${InformCard} key=${c.key} doctorId=${c.doctorId} onClose=${close} />` : c.kind === 'settings' ? html`<${SettingsCard} key=${c.key} ...${c} onClose=${close} />` : c.kind === 'logout' ? html`<${LogoutCard} key=${c.key} ...${c} onClose=${close} />` : c.kind === 'delete' ? html`<${DeleteCard} key=${c.key} ...${c} onClose=${close} />` : c.kind === 'discard' ? html`<${DiscardCard} key=${c.key} ...${c} onClose=${close} />` : html`<${ConfirmCard} key=${c.key} ...${c} onClose=${close} />`;
   }
   /* run a Flow AI action: confirm card first for calls, WhatsApp and sends */
   function useRunAction(onAsk) {

@@ -252,8 +252,35 @@
     useEffect(() => { const f = () => setWide(window.innerWidth >= 900); window.addEventListener('resize', f); return () => window.removeEventListener('resize', f); }, []);
     /* desktop or mobile layout follows the screen width */
     const mobile = !wide;
-    const open = useCallback((flow, props = {}) => setOverlay({ flow, props, key: D.uid() }), []);
-    const close = useCallback(() => setOverlay(null), []);
+    /* unsaved-changes guard: if someone typed or picked something in a form and closes it (X, outside click, Esc or the phone's back button), ask before throwing it away */
+    const NOGUARD = { search: 1, ai: 1, call: 1 };
+    const ovRef = useRef(null); ovRef.current = overlay;
+    const dirty = useRef(false); const dirtyRev = useRef(0); const pushed = useRef(false); const skipPop = useRef(false);
+    const needsAsk = () => !!ovRef.current && !NOGUARD[ovRef.current.flow] && dirty.current && st.rev.current === dirtyRev.current;
+    const open = useCallback((flow, props = {}) => {
+      dirty.current = false;
+      if (!pushed.current) { try { history.pushState({ dfov: 1 }, ''); pushed.current = true; } catch (e) {} }
+      setOverlay({ flow, props, key: D.uid() });
+    }, []);
+    const shut = useCallback(() => { dirty.current = false; setOverlay(null); if (pushed.current) { pushed.current = false; skipPop.current = true; try { history.back(); } catch (e) { skipPop.current = false; } } }, []);
+    const askDiscard = () => setConfirmBox({ kind: 'discard', key: D.uid(), onYes: shut });
+    const close = useCallback(() => { if (needsAsk()) askDiscard(); else shut(); }, [shut]);
+    useEffect(() => {
+      const mark = (e) => { const ov = ovRef.current; if (!ov || NOGUARD[ov.flow] || !e.target.closest) return; if (!e.target.closest('.overlay')) return;
+        if (e.type === 'click' && !e.target.closest('.drawer-body button, .drawer-body [role=tab], .drawer-body label')) return;
+        dirty.current = true; dirtyRev.current = st.rev.current; };
+      const pop = () => {
+        if (skipPop.current) { skipPop.current = false; return; }
+        if (!pushed.current) return; pushed.current = false;
+        if (!ovRef.current) return;
+        if (needsAsk()) { try { history.pushState({ dfov: 1 }, ''); pushed.current = true; } catch (e) {} askDiscard(); }
+        else { dirty.current = false; setOverlay(null); }
+      };
+      document.addEventListener('input', mark, true); document.addEventListener('change', mark, true); document.addEventListener('click', mark, true); window.addEventListener('popstate', pop);
+      return () => { document.removeEventListener('input', mark, true); document.removeEventListener('change', mark, true); document.removeEventListener('click', mark, true); window.removeEventListener('popstate', pop); };
+    }, []);
+    /* leaving an overlay by navigating: drop its history entry without going back */
+    const dropOverlay = () => { dirty.current = false; if (pushed.current) { pushed.current = false; try { history.replaceState(null, ''); } catch (e) {} } setOverlay(null); };
     useEffect(() => { const k = (e) => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); open('search'); } }; window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k); }, [open]);
     const replay = useCallback(() => { setOverlay(null); setMenu(false); setOnboard(true); }, []);
     const [dlg, setDlg] = useState(null); const [confirmBox, setConfirmBox] = useState(null); const confirm = useCallback((c) => setConfirmBox(c ? { ...c, key: D.uid() } : null), []); const [tour, setTour] = useState(null); const [askTour, setAskTour] = useState(null);
@@ -274,7 +301,7 @@
     }, [real, st.set, st.toast]);
     const delAcct = useCallback(() => { setOverlay(null); setMenu(false); confirm({ kind: 'delete', onYes: doDelete }); }, [confirm, doDelete]);
     const logout = useCallback(() => { setOverlay(null); setMenu(false); confirm({ kind: 'logout', name: st.s.user.name, onYes: doLogout }); }, [confirm, doLogout, st.s.user.name]);
-    const shell = useMemo(() => ({ mobile, route, go: (p, id) => { setOverlay(null); go(p, id); }, open, close, overlay, toast: st.toast, setMenu, replay, logout, delAcct, dialog, tour: startTour, signedIn: !!DB && real, confirm, confirmBox, tourOn: tour !== null || !!askTour }), [mobile, route, go, open, close, overlay, st.toast, replay, logout, delAcct, out, dialog, startTour, confirm, confirmBox, tour, askTour]);
+    const shell = useMemo(() => ({ mobile, route, go: (p, id) => { dropOverlay(); go(p, id); }, open, close, overlay, toast: st.toast, setMenu, replay, logout, delAcct, dialog, tour: startTour, signedIn: !!DB && real, confirm, confirmBox, tourOn: tour !== null || !!askTour }), [mobile, route, go, open, close, overlay, st.toast, replay, logout, delAcct, out, dialog, startTour, confirm, confirmBox, tour, askTour]);
     const signIn = useCallback(() => { lsSet('dentflow-signed-out', null); lsSet('dentflow-onboarded-v3', '1'); lsSet(LOCAL, '1'); setOut(false); setOnboard(false); go('overview'); }, [go]);
     const join = useCallback(() => { setOnboard(true); }, []);
     const toLogin = useCallback(() => { if (location.hash === '#onboarding') history.replaceState(null, '', location.pathname + location.search); setOut(true); setOnboard(false); }, []);

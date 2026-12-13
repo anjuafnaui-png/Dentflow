@@ -118,12 +118,14 @@
     const peak = c.bars.findIndex((b) => b.v === mx && b.v > 0);
     const hgt = (v) => (v ? 14 + (v / mx) * 86 : 6);
     const pick = (r) => { setRange(r); setBack(0); };
+    /* the "Avg" label sits at the end of the dashed line, in a small gap right of the bars, so it never covers a bar */
+    const ah = hgt(avg);
     return html`<section className="k2 k2-chart" data-tour="kpis">
       <div className="row k2c-top"><div className="k2-seg" role="tablist" aria-label="Period">${['Day', 'Week', 'Month'].map((r) => html`<button type="button" role="tab" key=${r} aria-selected=${range === r} className=${cx(range === r && 'on')} onClick=${() => pick(r)}>${r}</button>`)}</div><span className="k2c-cap"><button type="button" className="k2-info" aria-label="What this chart shows" onMouseEnter=${() => setInfo(true)} onMouseLeave=${() => setInfo(false)} onFocus=${() => setInfo(true)} onBlur=${() => setInfo(false)}><${Icon} name="info" size=${14} /></button>
           ${info && html`<span className="k2-infobox"><b>${c.title}.</b> Each bar is the number of appointments ${range === 'Day' ? 'in that hour' : range === 'Week' ? 'on that day' : 'in that week'}, walk-ins included. <b>Green</b> is the ${c.peakWord.toLowerCase()}. The dashed line is the average. Hover a bar for its number.</span>`}</span><span className="grow"></span>
         <label className="k2-date"><span>${c.label}</span><${Icon} name="chevrondown" size=${15} /><select value=${back} onChange=${(e) => setBack(+e.target.value)} aria-label="Pick a period">${c.opts.map(([v, l]) => html`<option key=${v} value=${v}>${l}</option>`)}</select></label></div>
       <div className="k2c-plot"><div className="k2-bars" key=${range + back + off}>
-        <span className="k2-avg" style=${{ bottom: hgt(avg) + '%' }}><em>Avg ${Math.round(avg)} appts / ${c.unit}</em></span>
+        <span className="k2-avg" style=${{ bottom: ah + '%' }} title=${`Average ${Math.round(avg)} appointments per ${c.unit === 'hr' ? 'hour' : c.unit === 'wk' ? 'week' : 'day'}`}><em><b>Avg</b>${Math.round(avg)}/${c.unit}</em></span>
         ${c.bars.map((b, i) => html`<i key=${i} className=${cx(i === peak && 'on', i < 2 && 'pk-l', i > c.bars.length - 3 && 'pk-r')} style=${{ height: hgt(b.v) + '%', animationDelay: i * 30 + 'ms' }}>${i === peak ? html`<span className="k2-peak">${c.peakWord} · ${b.label} · ${b.v}</span>` : html`<span className="k2-tip">${b.label} · ${b.v} appt${b.v === 1 ? '' : 's'}</span>`}</i>`)}</div></div>
       <div className="k2-stats"><div><b>${c.total}</b><small>Appointments</small></div><div><b>${c.conf}</b><small>Confirmed</small></div><div><b>${Math.max(0, c.total - c.conf)}</b><small>Unconfirmed</small></div></div></section>`;
   }
@@ -289,7 +291,7 @@
     const { s, commit } = useStore(); const sh = useShell(); const p = pat(s, q.patientId); const est = D.estimates(s)[q.token]; const [menu, setMenu] = useState(false);
     const busy = D.inChair(s, q.doctorId); const over = D.overBy(s, q); const avg = D.avgFor(s, q.treatment); const d = doc(s, q.doctorId);
     const waited = Math.max(0, s.now - q.arrivedAt); const late = q.status === 'in' && over >= s.settings.softDelay;
-    const canDrag = q.status === 'waiting' || q.status === 'in';
+    const canDrag = q.status === 'waiting' || q.status === 'in' || q.status === 'billing';
     const callIn = () => commit((n) => ops.callIn(n, q.token), `${p.name} called in to ${d.short}${busy ? ` · ${pat(s, busy.patientId).name.split(' ')[0]} moved to billing` : ''}`, { ms: 5000 });
     return html`<article className=${cx('qc', q.urgency !== 'routine' && q.status === 'waiting' && 'qc-urgent', late && 'qc-late', drag === q.token && 'qc-dragging')} draggable=${canDrag}
         onDragStart=${canDrag ? (e) => { e.dataTransfer.setData('text/plain', q.token); e.dataTransfer.effectAllowed = 'move'; setDrag(q.token); } : undefined} onDragEnd=${() => setDrag(null)}>
@@ -312,12 +314,15 @@
     const { s, commit } = useStore(); const sh = useShell(); const [docF, setDocF] = useState('all'); const [col, setCol] = useState('waiting'); const [drag, setDrag] = useState(null); const [over, setOver] = useState(null); const [hit, setHit] = useState(null);
     useEffect(() => { if (!hit) return; const t = setTimeout(() => setHit(null), 900); return () => clearTimeout(t); }, [hit]);
     const f = (st) => { const list = st === 'waiting' ? D.waitingFor(s) : s.queue.filter((q) => q.status === st); return list.filter((q) => docF === 'all' || q.doctorId === docF).sort((a, b) => st === 'done' ? b.doneAt - a.doneAt : 0); };
-    const cols = [['waiting', 'Waiting', 'clock', 'Drag to In treatment to call in'], ['in', 'In treatment', 'stethoscope', 'Drop here to call in'], ['billing', 'Billing', 'rupee', 'Drop here to mark done'], ['done', 'Completed', 'checkcircle', '']];
+    const cols = [['waiting', 'Waiting', 'clock', 'Drag to In treatment to call in'], ['in', 'In treatment', 'stethoscope', 'Drop here to call in'], ['billing', 'Billing', 'rupee', 'Drop here to mark done'], ['done', 'Completed', 'checkcircle', 'Drop here to settle the bill']];
     const dq = drag && s.queue.find((x) => x.token === drag);
-    const accepts = (k) => dq && ((k === 'in' && dq.status === 'waiting') || (k === 'billing' && dq.status === 'in'));
+    const accepts = (k) => dq && ((k === 'in' && dq.status === 'waiting') || (k === 'billing' && dq.status === 'in') || (k === 'done' && (dq.status === 'in' || dq.status === 'billing')));
     const drop = (k) => { if (!dq || !accepts(k)) return; const nm = pat(s, dq.patientId).name;
       if (k === 'in') { const b = D.inChair(s, dq.doctorId); commit((n) => ops.callIn(n, dq.token), `${nm} called in to ${doc(s, dq.doctorId).short}${b ? ` · ${pat(s, b.patientId).name.split(' ')[0]} moved to billing` : ''}`, { ms: 5000 }); }
-      else commit((n) => ops.markDone(n, dq.token), `${nm}'s treatment done · moved to billing`, { ms: 5000 });
+      else if (k === 'billing') commit((n) => ops.markDone(n, dq.token), `${nm}'s treatment done · moved to billing`, { ms: 5000 });
+      else { /* Completed only after the bill is settled: finish treatment if needed, then open Collect */
+        if (dq.status === 'in') commit((n) => ops.markDone(n, dq.token), `${nm}'s treatment done · settle the bill to complete`, { ms: 5000 });
+        sh.open('collect', { token: dq.token }); setDrag(null); setOver(null); return; }
       setHit(k); setDrag(null); setOver(null); };
     const waitAvg = (() => { const w = f('waiting'); return w.length ? Math.round(w.reduce((a, q) => a + Math.max(0, s.now - q.arrivedAt), 0) / w.length) : 0; })();
     return html`<div className="page page-scroll">
@@ -328,7 +333,7 @@
       : html`<div className="lq">${cols.map(([k, l, ic, hint]) => html`<section key=${k} className=${cx('lq-col', 'lq-' + k, accepts(k) && 'lq-can', over === k && accepts(k) && 'lq-over', hit === k && 'lq-hit')}
             onDragOver=${(e) => { if (accepts(k)) { e.preventDefault(); if (over !== k) setOver(k); } }} onDragLeave=${(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setOver(null); }} onDrop=${(e) => { e.preventDefault(); drop(k); }}>
           <header className="row gap-sm lq-h"><span className="lq-ic"><${Icon} name=${ic} size=${16} /></span><b className="grow">${l}</b><span className="lq-n">${f(k).length}</span></header>
-          ${accepts(k) && html`<div className="lq-drop"><${Icon} name=${k === 'in' ? 'walk' : 'check'} size=${15} />${hint}</div>`}
+          ${accepts(k) && html`<div className="lq-drop"><${Icon} name=${k === 'in' ? 'walk' : k === 'done' ? 'rupee' : 'check'} size=${15} />${hint}</div>`}
           ${f(k).map((q) => html`<${QueueCard} key=${q.token} q=${q} drag=${drag} setDrag=${setDrag} />`)}
           ${!f(k).length && !accepts(k) && html`<p className="lq-empty">Nobody here</p>`}</section>`)}</div>`}</div>`;
   }
