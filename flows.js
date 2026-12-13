@@ -426,10 +426,27 @@
       <p className="cf-note" style=${{ marginTop: 0 }}>${name ? `${name.split(' ')[0]}, you’ll` : 'You’ll'} need your email and password, or Google, to sign back in.</p>
       <div className="cf-what"><${Icon} name="info" size=${16} /><span><b>The front desk keeps running.</b> ${waiting} patient${waiting === 1 ? ' is' : 's are'} in the queue. Nothing is lost, but you won’t see live updates or Flow AI alerts on this device until you sign in again.</span></div><//>`;
   }
+  /* delete account: says exactly what goes and what stays, then asks the person to type DELETE */
+  function DeleteCard({ onYes, onClose }) {
+    const { s } = useStore(); const [txt, setTxt] = useState(''); const [busy, setBusy] = useState(false); const [err, setErr] = useState('');
+    const ok = txt.trim().toUpperCase() === 'DELETE';
+    const go = async () => { if (!ok || busy) return; setBusy(true); setErr(''); try { await onYes(); onClose(); } catch (e) { setBusy(false); setErr((window.DFDB && window.DFDB.friendly ? window.DFDB.friendly(e) : (e && e.message)) || 'Something went wrong. Try again.'); } };
+    const gone = [['userid', 'Your profile', `name, photo and mobile number`], ['lock', 'Your sign-in', `email + password and Google sign-in for ${s.user.email}`], ['bell', 'Your settings', 'notifications, appearance and this device'], ['upload', 'Your uploads', 'patient files you imported and the practice booking']];
+    return html`<${Card} title="Delete your account?" icon="trash" tone="err" onClose=${busy ? () => {} : onClose} foot=${html`<${Btn} onClick=${onClose} disabled=${busy}>Keep my account</${Btn}><span className="grow"></span><button type="button" className="btn btn-del" disabled=${!ok || busy} onClick=${go}><${Icon} name="trash" size=${17} />${busy ? 'Deleting…' : 'Delete forever'}</button>`}>
+      <div className="del-warn"><${Icon} name="alert" size=${18} /><span><b>This can’t be undone.</b> Your account is removed for good, right away.</span></div>
+      <p className="del-sec">What gets deleted</p>
+      <ul className="del-list">${gone.map(([ic, a, b]) => html`<li key=${a}><span className="del-ic"><${Icon} name=${ic} size=${15} /></span><span><b>${a}</b><small>${b}</small></span></li>`)}</ul>
+      <p className="del-sec">What stays with ${s.clinic.name}</p>
+      <p className="del-keep">Patients, appointments, bills and the queue belong to the clinic, so they stay for your team. Actions you took show as “Former team member”.</p>
+      <p className="del-sec">After this</p>
+      <p className="del-keep">You’re signed out on this device. To use DentFlow again you start from the beginning: join with a clinic invite and set up a new account.</p>
+      <label className="del-type"><span>Type <b>DELETE</b> to confirm</span><input value=${txt} autoComplete="off" spellCheck="false" placeholder="DELETE" aria-label="Type DELETE to confirm" onInput=${(e) => setTxt(e.target.value)} onKeyDown=${(e) => e.key === 'Enter' && go()} /></label>
+      ${err && html`<p className="del-err">${err}</p>`}<//>`;
+  }
   function ConfirmHost() {
     const sh = useShell(); const c = sh.confirmBox; if (!c) return null;
     const close = () => sh.confirm(null);
-    return c.kind === 'inform' ? html`<${InformCard} key=${c.key} doctorId=${c.doctorId} onClose=${close} />` : c.kind === 'settings' ? html`<${SettingsCard} key=${c.key} ...${c} onClose=${close} />` : c.kind === 'logout' ? html`<${LogoutCard} key=${c.key} ...${c} onClose=${close} />` : html`<${ConfirmCard} key=${c.key} ...${c} onClose=${close} />`;
+    return c.kind === 'inform' ? html`<${InformCard} key=${c.key} doctorId=${c.doctorId} onClose=${close} />` : c.kind === 'settings' ? html`<${SettingsCard} key=${c.key} ...${c} onClose=${close} />` : c.kind === 'logout' ? html`<${LogoutCard} key=${c.key} ...${c} onClose=${close} />` : c.kind === 'delete' ? html`<${DeleteCard} key=${c.key} ...${c} onClose=${close} />` : html`<${ConfirmCard} key=${c.key} ...${c} onClose=${close} />`;
   }
   /* run a Flow AI action: confirm card first for calls, WhatsApp and sends */
   function useRunAction(onAsk) {
@@ -506,7 +523,7 @@
     const { commit } = useStore(); const sh = useShell(); const [more, setMore] = useState(false); const run = useRunAction();
     const approve = () => run(x.delay ? { delay: x.delay } : x);
     const edit = () => { if (x.open) sh.open(x.open.flow, x.open); else if (x.go) { sh.close(); sh.go(x.go, x.goId); } else sh.open('ai'); };
-    return html`<div className="ai-card ai-sug"><div className="ai-sug-h"><span className="ai-dot"><${Icon} name="sparkles" size=${13} /></span><b className="grow">${x.title}</b></div>
+    return html`<div className="ai-card ai-sug"><div className="ai-sug-h"><span className="fa-orb sm ai-sug-orb" title="Flow AI suggestion"></span><span className="left grow"><small className="ai-sug-by">Flow AI suggests</small><b>${x.title}</b></span></div>
       <p className=${cx(!more && 'clamp')}>${x.body}</p>
       <div className="ai-sug-a"><${Btn} v="primary" size="sm" icon="check" onClick=${approve}>${x.action}</${Btn}>${(x.open || x.run) && html`<${Btn} size="sm" onClick=${edit}>${x.open ? 'Review' : 'Edit'}</${Btn}>`}<span className="grow"></span>
         <button type="button" className="ai-link" onClick=${() => setMore(!more)}>${more ? 'Less' : 'Details'}</button><${IconBtn} icon="x" title="Dismiss" onClick=${() => commit((n) => n.dismissed.push(x.id), null)} /></div></div>`;

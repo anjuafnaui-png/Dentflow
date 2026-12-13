@@ -172,6 +172,7 @@
     flag: '<path d="M5 21V4.5M5 4.5h11.3c.9 0 1.4 1 .9 1.7L15.5 9l1.7 2.8c.5.7 0 1.7-.9 1.7H5"/>',
     inbox: '<rect x="3" y="4" width="18" height="16" rx="4"/><path d="M3 13h4.5l1.5 2.5h6l1.5-2.5H21"/>',
     bolt: '<path d="M13 3 5.5 13.2c-.3.4 0 1 .5 1H11l-1 6.8 7.5-10.2c.3-.4 0-1-.5-1H13V3Z"/>',
+    trash: '<path d="M4 7h16"/><path d="M9.5 7V5a1.5 1.5 0 0 1 1.5-1.5h2A1.5 1.5 0 0 1 14.5 5v2"/><path d="M6 7l.9 12a2 2 0 0 0 2 1.9h6.2a2 2 0 0 0 2-1.9L18 7"/><path d="M10 11v6M14 11v6"/>',
     undo: '<path d="M4 8h10.5a5.5 5.5 0 0 1 0 11H8"/><path d="M7.5 4.5 4 8l3.5 3.5"/>',
     receipt: '<path d="M5 4.5A1.5 1.5 0 0 1 6.5 3h11A1.5 1.5 0 0 1 19 4.5V21l-2.3-1.5L14.3 21 12 19.5 9.7 21l-2.4-1.5L5 21V4.5Z"/><path d="M9 8h6M9 12h6"/>',
     more: '<circle cx="5.5" cy="12" r="1.4" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.4" fill="currentColor" stroke="none"/><circle cx="18.5" cy="12" r="1.4" fill="currentColor" stroke="none"/>',

@@ -262,8 +262,19 @@
     /* receptionist flow: no login screen. Loading → onboarding → dashboard. Without a signed-in account it runs on sample data (nothing is saved to the database). */
     const finish = useCallback((name) => { if (DB && real) DB.finishOnboarding().catch((e) => st.toast(DB.friendly(e))); lsSet('dentflow-onboarded-v3', '1'); lsSet(HAS, '1'); lsSet(LOCAL, '1'); lsSet('dentflow-signed-out', null); noIntro.current = true; setOut(false); if (location.hash === '#onboarding') history.replaceState(null, '', location.pathname + location.search); setOnboard(false); go('overview'); setAskTour({ name: name || '' }); }, [go, st.toast, real]);
     const doLogout = useCallback(() => { setOverlay(null); setMenu(false); setTour(null); setAskTour(null); if (DB) DB.auth.signOut().catch(() => {}); lsSet('dentflow-signed-out', '1'); lsSet(LOCAL, null); lsSet(HAS, '1'); setOut(true); setOnboard(false); }, []);
+    /* delete account: everything about this person goes, then onboarding starts from the beginning */
+    const doDelete = useCallback(async () => {
+      if (DB && real) await DB.deleteAccount();
+      ['dentflow-acct', HAS, LOCAL, 'dentflow-signed-out', 'dentflow-onboarded-v3', 'dentflow-ob-google', 'dentflow-login-google', 'dentflow-dragtip-v1', 'dentflow-demo-v2'].forEach((k) => lsSet(k, null));
+      setOverlay(null); setMenu(false); setTour(null); setAskTour(null); setDlg(null);
+      st.set(() => JSON.parse(JSON.stringify(window.DF_SEED))); lastUid.current = null; setReal(false);
+      if (location.hash) history.replaceState(null, '', location.pathname + location.search);
+      noIntro.current = true; setOut(true); setOnboard(true);
+      setTimeout(() => st.toast('Your account and your data are deleted. You can set up a new account any time.', { ms: 6000 }), 300);
+    }, [real, st.set, st.toast]);
+    const delAcct = useCallback(() => { setOverlay(null); setMenu(false); confirm({ kind: 'delete', onYes: doDelete }); }, [confirm, doDelete]);
     const logout = useCallback(() => { setOverlay(null); setMenu(false); confirm({ kind: 'logout', name: st.s.user.name, onYes: doLogout }); }, [confirm, doLogout, st.s.user.name]);
-    const shell = useMemo(() => ({ mobile, route, go: (p, id) => { setOverlay(null); go(p, id); }, open, close, overlay, toast: st.toast, setMenu, replay, logout, dialog, tour: startTour, signedIn: !!DB && real, confirm, confirmBox, tourOn: tour !== null || !!askTour }), [mobile, route, go, open, close, overlay, st.toast, replay, logout, out, dialog, startTour, confirm, confirmBox, tour, askTour]);
+    const shell = useMemo(() => ({ mobile, route, go: (p, id) => { setOverlay(null); go(p, id); }, open, close, overlay, toast: st.toast, setMenu, replay, logout, delAcct, dialog, tour: startTour, signedIn: !!DB && real, confirm, confirmBox, tourOn: tour !== null || !!askTour }), [mobile, route, go, open, close, overlay, st.toast, replay, logout, delAcct, out, dialog, startTour, confirm, confirmBox, tour, askTour]);
     const signIn = useCallback(() => { lsSet('dentflow-signed-out', null); lsSet('dentflow-onboarded-v3', '1'); lsSet(LOCAL, '1'); setOut(false); setOnboard(false); go('overview'); }, [go]);
     const join = useCallback(() => { setOnboard(true); }, []);
     const toLogin = useCallback(() => { if (location.hash === '#onboarding') history.replaceState(null, '', location.pathname + location.search); setOut(true); setOnboard(false); }, []);

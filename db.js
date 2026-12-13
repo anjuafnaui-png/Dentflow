@@ -118,5 +118,13 @@
   /* ---------- practice booking (onboarding step 3) ---------- */
   const saveDemo = async ({ patient, doctor, minutes }) => { const id = await uid(); must(await sb.from('demo_bookings').insert({ user_id: id, patient_name: patient, doctor_name: doctor, slot_minutes: minutes })); };
 
-  window.DFDB = { enabled, client: sb, friendly, auth, loadProfile, saveProfile, uploadAvatar, setStep, finishOnboarding, parseCSV, toPatients, importFile, importLink, requestTeam, saveDemo };
+  /* ---------- delete account: photo files first, then the server removes the profile, sign-in, practice booking and import records ---------- */
+  const deleteAccount = async () => {
+    const id = await uid();
+    try { const files = must(await sb.storage.from('avatars').list(id)) || []; if (files.length) await sb.storage.from('avatars').remove(files.map((f) => `${id}/${f.name}`)); } catch (e) {}
+    must(await sb.rpc('delete_my_account'));
+    try { await sb.auth.signOut({ scope: 'local' }); } catch (e) {}
+  };
+
+  window.DFDB = { enabled, client: sb, friendly, auth, loadProfile, saveProfile, uploadAvatar, setStep, finishOnboarding, parseCSV, toPatients, importFile, importLink, requestTeam, saveDemo, deleteAccount };
 })();

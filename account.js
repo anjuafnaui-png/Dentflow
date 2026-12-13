@@ -158,6 +158,8 @@
             <div className="kv"><span><b>Password</b><small className="muted block">Last changed 3 months ago</small></span><${Btn} size="sm" onClick=${() => sh.toast('A password reset link would be emailed to ' + s.user.email)}>Change</${Btn}></div>
             <div className="kv"><span><b>This device</b><small className="muted block">Signed in now</small></span><span className="chip chip-ok"><i className="chip-dot"></i>Active</span></div>
             <${Btn} v="danger" icon="logout" full onClick=${sh.logout}>Log out</${Btn}></section>
+          <section className="card acct-del"><header className="row gap-sm"><span className="acct-del-ic"><${Icon} name="trash" size=${18} /></span><div className="grow left"><h3>Delete account</h3><small>Removes your profile, sign-in and your data for good. This can’t be undone.</small></div></header>
+            <button type="button" className="btn btn-del-line" onClick=${() => sh.delAcct && sh.delAcct()}><${Icon} name="trash" size=${16} />Delete my account</button></section>
         </div></div></div>`;
   }
 
