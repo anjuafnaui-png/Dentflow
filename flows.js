@@ -437,7 +437,7 @@
       <p className="del-sec">What gets deleted</p>
       <ul className="del-list">${gone.map(([ic, a, b]) => html`<li key=${a}><span className="del-ic"><${Icon} name=${ic} size=${15} /></span><span><b>${a}</b><small>${b}</small></span></li>`)}</ul>
       <p className="del-sec">What stays with ${s.clinic.name}</p>
-      <p className="del-keep">Patients, appointments, bills and the queue belong to the clinic, so they stay for your team. Actions you took show as “Former team member”.</p>
+      <p className="del-keep">Patients, appointments, bills and the queue belong to the clinic, so they stay for your team.</p>
       <p className="del-sec">After this</p>
       <p className="del-keep">You’re signed out on this device. To use DentFlow again you start from the beginning: join with a clinic invite and set up a new account.</p>
       <label className="del-type"><span>Type <b>DELETE</b> to confirm</span><input value=${txt} autoComplete="off" spellCheck="false" placeholder="DELETE" aria-label="Type DELETE to confirm" onInput=${(e) => setTxt(e.target.value)} onKeyDown=${(e) => e.key === 'Enter' && go()} /></label>
