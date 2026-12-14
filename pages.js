@@ -94,7 +94,7 @@
       const walk = day === 0 ? s.queue.filter((q) => q.kind === 'walkin') : [];
       const per = hrs.map((h) => list.filter((a) => Math.floor(a.time / 60) === h).length + walk.filter((q) => Math.floor(q.arrivedAt / 60) === h).length);
       const total = list.length + walk.length; const conf = total - list.filter((a) => a.st === 'unconfirmed').length;
-      return { bars: per.map((v, i) => ({ v, label: hr12(hrs[i]) })), total, conf, title: 'Appointments per hour', unit: 'hr', peakWord: 'Busiest hour', label: day === 0 ? `Today · ${MON[d.getMonth()]} ${d.getDate()}` : `${['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][d.getDay()]} · ${MON[d.getMonth()]} ${d.getDate()}`,
+      return { bars: per.map((v, i) => ({ v, label: hr12(hrs[i]) })), total, conf, title: 'Appointments per hour', unit: 'hr', peakWord: 'Busiest hour', label: day === 0 ? `${MON[d.getMonth()]} ${d.getDate()}` : `${['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][d.getDay()]} · ${MON[d.getMonth()]} ${d.getDate()}`,
         opts: [0, 1, 2, 3, 4, 5, 6].map((i) => { const x = D.dayDate(s, off - i); return [i, off - i === 0 ? `Today · ${MON[x.getMonth()]} ${x.getDate()}` : `${['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][x.getDay()]} · ${MON[x.getMonth()]} ${x.getDate()}`]; }) };
     }
     if (range === 'Week') {
@@ -194,8 +194,8 @@
       const box = (cls, inner) => html`<div className=${cx('lv-now', cls, drag && 'lv-can', over === d.id && 'lv-drop', landId === d.id && 'lv-land')} ...${dropProps(d)}>${inner}${over === d.id && html`<span className="lv-droptag"><${Icon} name="walk" size=${13} />Drop to call in</span>`}${landId === d.id && html`<span key=${landTxt} className="lv-landtag"><${Icon} name="check" size=${12} />${landTxt}</span>`}</div>`;
       if (lt) return box('lv-late', html`<div className="row"><span className="lv-st grow"><i></i>Not in yet</span><button type="button" className="lv-mini" onClick=${() => commit((n) => ops.arrived(n, d.id), `${d.short} has arrived`)}><${Icon} name="check" size=${13} />Mark arrived</button></div><div className="row gap-sm"><span className="lv-ico"><${Icon} name="clock" size=${19} /></span><div className="left"><b>Late ${D.fmtDur(lt.late)}</b><small>Doctor running late</small></div></div>`);
       if (q) { const o = D.overBy(s, q); const ov = o >= s.settings.softDelay;
-        return box('', html`<span className="lv-st"><i></i>In treatment<em>· since ${fmt(q.startedAt)}</em></span>
-        <div className="row gap-sm lv-in"><span className="lv-tok">${tok(q.token)}</span><button type="button" className="pt-open grow left" title="Open profile" onClick=${() => sh.go('patients', q.patientId)}><b>${pat(s, q.patientId).name}</b><small>${q.treatment}</small></button><button type="button" className="lv-btn lv-btn-g" onClick=${() => { commit((n) => ops.markDone(n, q.token), `${pat(s, q.patientId).name}'s treatment done · moved to billing`); setLanded({ id: d.id, t: 'Done · sent to billing' }); }}><${Icon} name="check" size=${15} />Mark done</button></div>`); }
+        return box('', html`<span className="lv-st"><i></i>In treatment<em>· ${fmt(q.startedAt)}</em></span>
+        <div className="row gap-sm lv-in"><span className="lv-tok">${tok(q.token)}</span><button type="button" className="pt-open grow left" title="Open profile" onClick=${() => sh.go('patients', q.patientId)}><b>${pat(s, q.patientId).name}</b><small>${q.treatment}</small></button><button type="button" className="lv-btn lv-btn-g" onClick=${() => { commit((n) => ops.markDone(n, q.token), `${pat(s, q.patientId).name}'s treatment done · moved to billing`); setLanded({ id: d.id, t: 'Done · sent to billing' }); }}>Mark done</button></div>`); }
       if (b) return box('', html`<span className="lv-st"><i></i>In treatment</span><div className="row gap-sm"><span className="lv-ico"><${Icon} name="stethoscope" size=${19} /></span><div className="left"><b>Busy</b><small>Free at ${fmt(b.until).toLowerCase()}</small></div></div>`);
       return box('lv-free', html`<div className="lv-freebox"><small>Chair free</small><span>${D.waitingFor(s, d.id).length ? 'Call in or drag the next patient here' : 'No patient right now'}</span></div>`);
     };
@@ -217,7 +217,7 @@
       return html`<div key=${w.token} className=${cx('lv-next', first && 'lv-first', lt && 'lv-delay')}><div className=${cx('lv-nx', 'lv-swap', drag === w.token && 'lv-dragging')} ...${dragProps(w.token)} title="Drag into Now in treatment to call in"><div className="row"><span className="lv-h"><${Icon} name="grip" size=${12} />Token ${tok(w.token)} <em>· ${fmt(apptTime(w))}</em></span><span className="grow"></span><span className=${cx('lv-chip', lt ? 'c-a' : first ? 'c-g' : 'c-w')}>${lt ? `Delayed ${D.fmtDur(lt.late)}` : first ? 'Next patient' : 'Waiting'}</span>${pager}</div>
         <div className="row gap-sm"><span className="lv-tok">${tok(w.token)}</span><div className="grow left"><button type="button" className="pt-open pt-name" title="Open profile" onClick=${() => sh.go('patients', w.patientId)}><b>${pat(s, w.patientId).name}</b></button><small>${w.treatment}${lt ? ` · ~${fmt(s.now + Math.round(lt.late / 3) + 5)}` : ''}</small></div>
           ${lt ? html`<button type="button" className="lv-btn lv-wa" onClick=${() => waTo(w.patientId, `Hi {name}, ${d.short} is running about ${D.fmtDur(lt.late)} late. Your new time is about ${fmt(s.now + Math.round(lt.late / 3) + 5)}. Sorry for the wait.`, `Delay message sent to ${pat(s, w.patientId).name} on WhatsApp`)}><${Icon} name="whatsapp" size=${16} />WhatsApp</button>`
-            : html`<button type="button" className="lv-btn lv-btn-g" onClick=${() => callIn(d, w)}><${Icon} name="walk" size=${15} />Call in</button>`}</div></div>${then && html`<div className="lv-sep"></div>${then}`}</div>`;
+            : html`<button type="button" className="lv-btn lv-btn-n" onClick=${() => callIn(d, w)}>Call in</button>`}</div></div>${then && html`<div className="lv-sep"></div>${then}`}</div>`;
     };
     const docAlert = (d) => { const q = D.inChair(s, d.id); const o = D.overBy(s, q); if (q && o >= s.settings.softDelay) return { t: `Running ${D.fmtDur(o)} late`, tip: `${pat(s, q.patientId).name}'s ${q.treatment.toLowerCase()} is taking ${D.fmtDur(o)} longer than usual` }; const b = D.busyWith(s, d.id); if (b) return { t: `Busy till ${fmt(b.until).toLowerCase()}`, tip: b.what || 'Busy' }; return null; };
     const rowsDocs = onDuty;   /* doctors who aren't in yet keep their row, marked 'Not in yet' */
@@ -259,7 +259,7 @@
       ${head()}
       <div className="ov2-kpis">
         <${KpiChart} />
-        <section className="k2 k2-wait"><div className="row"><h3 className="grow">Waiting patients</h3><span className="k2-pill k2-pill-w" title="Average time the patients in the queue have waited so far"><${Icon} name="clock" size=${14} />Avg wait ${D.fmtDur(avgWait)}</span></div>
+        <section className="k2 k2-wait"><div className="row"><h3 className="grow">Waiting patients</h3><span className="k2-pill k2-pill-w" title="Average time the patients in the queue have waited so far"><${Icon} name="clock" size=${14} />Avg ${D.fmtDur(avgWait)}</span></div>
           <div className="k2-n"><b>${pad2(waiting.length)}</b><span>in queue now</span></div>
           <div className="row"><span className="k2-avs">${waiting.slice(0, 3).map((q) => html`<${Avatar} key=${q.token} name=${pat(s, q.patientId).name} size=${32} />`)}${waiting.length > 3 ? html`<i>+${waiting.length - 3}</i>` : null}</span><span className="grow"></span><button type="button" className="k2-btn k2-btn-w" onClick=${() => sh.go('queue')}>Manage queue<${Icon} name="arrowright" size=${15} /></button></div></section>
         <section className="k2"><div className="row gap-sm"><span className="k2-ico"><${Icon} name="chair" size=${20} /></span><h3>Patients in chair</h3></div>
@@ -277,7 +277,7 @@
           ${!rowsDocs.length && html`<div className="lv-empty-all">No doctors on duty right now.</div>`}</div>
         </section>
         <div className="ov2-side">
-          <section className="card dt" data-tour="doctors"><header className="row"><h3 className="grow">Doctors today</h3><button type="button" className="lv-all lv-all-sm" onClick=${() => sh.go('doctors')}>Schedule<span><${Icon} name="arrowright" size=${15} /></span></button></header>
+          <section className="card dt" data-tour="doctors"><header className="row"><h3 className="grow">Doctors today</h3><button type="button" className="dt-link" onClick=${() => sh.go('doctors')}>Schedule<${Icon} name="arrowright" size=${15} /></button></header>
             <div className="row gap-sm dt-now"><span className="k2-avs">${onDuty.slice(0, 4).map((d) => html`<${Avatar} key=${d.id} name=${d.name} size=${32} />`)}</span><div className="left"><b>${onDuty.length} on duty now</b>${lateNote ? html`<small className="err">${lateNote}</small>` : html`<small>All on time</small>`}</div></div>
             ${later.length > 0 && html`<p className="dt-sec">Later today</p>${later.map((d) => html`<div key=${d.id} className="row gap-sm dt-row"><${Avatar} name=${d.name} size=${28} /><span className="grow">${d.name}</span><span className="dt-from">from ${fmt(hoursFor(s, d.id, 0)[0])}</span></div>`)}`}</section>
           ${flowCard()}
