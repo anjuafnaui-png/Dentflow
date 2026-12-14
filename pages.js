@@ -220,7 +220,7 @@
             : html`<button type="button" className="lv-btn lv-btn-g" onClick=${() => callIn(d, w)}><${Icon} name="walk" size=${15} />Call in</button>`}</div></div>${then && html`<div className="lv-sep"></div>${then}`}</div>`;
     };
     const docAlert = (d) => { const q = D.inChair(s, d.id); const o = D.overBy(s, q); if (q && o >= s.settings.softDelay) return { t: `Running ${D.fmtDur(o)} late`, tip: `${pat(s, q.patientId).name}'s ${q.treatment.toLowerCase()} is taking ${D.fmtDur(o)} longer than usual` }; const b = D.busyWith(s, d.id); if (b) return { t: `Busy till ${fmt(b.until).toLowerCase()}`, tip: b.what || 'Busy' }; return null; };
-    const rowsDocs = onDuty.filter((d) => !lateOf(d.id));   /* doctors who aren't in yet are left out; the header note covers them */
+    const rowsDocs = onDuty;   /* doctors who aren't in yet keep their row, marked 'Not in yet' */
     const nextId = (() => { const c = onDuty.filter((d) => !lateOf(d.id)).map((d) => D.waitingFor(s, d.id)[0]).filter(Boolean); const fr = (q) => { const b = D.busyWith(s, q.doctorId); const ch = D.inChair(s, q.doctorId); return ch ? 1 : b ? 2 : 0; }; c.sort((a, b) => fr(a) - fr(b) || apptTime(a) - apptTime(b)); return c[0] && c[0].token; })();
     /* ---------- another day: what happened, or what's booked ---------- */
     if (off !== 0) {
@@ -250,7 +250,7 @@
           ${cal && html`<${MiniCal} s=${s} off=${off} onPick=${setOff} onClose=${() => setCal(false)} />`}</div></div>`;
     }
     function flowCard() {
-      return html`<section className="fa" data-tour="flow"><header className="row gap-sm"><span className="fa-orb"></span><div className="grow left"><b>Flow AI</b><small>${sug.length ? `${sug.length} suggestion${sug.length > 1 ? 's' : ''} need your OK` : 'All caught up'}</small></div><button type="button" className="fa-exp" aria-label="Expand Flow AI" title="Expand" onClick=${() => sh.open('ai')}><${Icon} name="expand" size=${17} /></button></header>
+      return html`<section className="fa" data-tour="flow"><header className="row gap-sm"><span className="fa-orb"></span><div className="grow left"><b>Flow AI <span className="tag-sample" title="Flow AI is not connected to a live AI yet. Its answers are examples.">Sample answers</span></b><small>${sug.length ? `${sug.length} suggestion${sug.length > 1 ? 's' : ''} need your OK` : 'All caught up'}</small></div><button type="button" className="fa-exp" aria-label="Expand Flow AI" title="Expand" onClick=${() => sh.open('ai')}><${Icon} name="expand" size=${17} /></button></header>
         <div className="fa-list" ref=${faRef}>${sug.slice(0, faN).map((x) => html`<div key=${x.id} className="fa-row"><span className="fa-ic"><${Icon} name=${x.icon || 'sparkles'} size=${19} /></span><div className="grow left"><b>${x.title}</b><small>${x.sub || x.body.replace(/<[^>]+>/g, '')}</small></div><button type="button" className="fa-act" onClick=${() => run(x.delay ? { delay: x.delay } : x)}>${(x.action || 'Open').split(' ')[0]}</button></div>`)}${!sug.length && html`<div className="fa-row"><small>Nothing needs you right now.</small></div>`}</div>
         <${FlowAsk} /></section>`;
     }
@@ -558,13 +558,13 @@
       <div className="kpis kpis-4">
         <div className="kpi kpi-blue"><span>Collected today</span><b className="kpi-n">${money(D.collected(s))}</b><small>UPI ${money(by.UPI)} · Cash ${money(by.Cash)} · Card ${money(by.Card)}</small></div>
         <div className="kpi"><span>Consultation fees</span><b className="kpi-n">${money(consult.reduce((a, p) => a + p.amount, 0))}</b><small className="muted">${consult.length} patients · paid at check-in</small></div>
-        <div className="kpi"><span>Treatment charges</span><b className="kpi-n">${money(treat.reduce((a, p) => a + p.amount, 0))}</b><small className="muted">${treat.length} bills · after treatment</small></div>
-        <div className="kpi"><span>Pending balances</span><b className="kpi-n err">${money(due)}</b><small className="muted">${bills.length + s.patients.filter((p) => p.balance > 0).length} to collect</small></div></div>
+        <div className="kpi"><span>Treatment charges</span><b className="kpi-n">${money(treat.reduce((a, p) => a + p.amount, 0))}</b><small className="muted">${treat.length} bill${treat.length === 1 ? '' : 's'} · after treatment</small></div>
+        <div className="kpi"><span>Pending balances</span><b className="kpi-n err">${money(due)}</b><small className="muted">Today ${money(bills.reduce((a, q) => a + D.balanceOf(q), 0))} · Older ${money(s.patients.reduce((a, p) => a + (p.balance || 0), 0))}</small></div></div>
       <div className="split">
         <section className="card card-flush"><header className="card-head pad"><h3>Transactions today</h3><div className="grow"></div><${Btn} size="sm" v="ghost" iconRight="arrowright" onClick=${() => sh.go('transactions')}>All transactions</${Btn}></header><${TxTable} rows=${s.payments.slice(0, 8)} /></section>
         <div className="stack"><section className="card"><header className="card-head"><h3>Pending balances</h3></header>
           ${bills.map((q) => html`<div key=${q.token} className="list-row"><${Avatar} name=${pat(s, q.patientId).name} size=${36} /><div className="grow left"><b>${pat(s, q.patientId).name}</b><small>${q.charges.map((c) => c.label).join(', ') || 'Treatment'} · ${doc(s, q.doctorId).short}</small></div><${Btn} size="sm" v="primary" onClick=${() => sh.open('collect', { token: q.token })}>Collect ${money(D.balanceOf(q))}</${Btn}></div>`)}
-          ${s.patients.filter((p) => p.balance > 0).map((p) => html`<div key=${p.id} className="list-row"><${Avatar} name=${p.name} size=${36} /><div className="grow left"><b>${p.name}</b><small>Earlier treatment balance</small></div><${Btn} size="sm" onClick=${() => sh.go('patients', p.id)}>${money(p.balance)}</${Btn}></div>`)}
+          ${s.patients.filter((p) => p.balance > 0).map((p) => html`<div key=${p.id} className="list-row"><${Avatar} name=${p.name} size=${36} /><div className="grow left"><b>${p.name} <span className="tag-older">Older</span></b><small>From an earlier visit · ${money(p.balance)}</small></div><${Btn} size="sm" onClick=${() => sh.go('patients', p.id)}>View ${money(p.balance)}</${Btn}></div>`)}
           ${!due && html`<${Empty} title="Nothing pending" />`}</section>
           <section className="card"><header className="card-head"><h3>Day-end close</h3></header>
             <div className="kv"><span>Cash expected</span><b>${money(by.Cash)}</b></div><div className="kv"><span>UPI settled</span><b>${money(by.UPI)}</b></div><div className="kv"><span>Card settled</span><b>${money(by.Card)}</b></div>

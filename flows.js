@@ -269,7 +269,7 @@
         <div className="row wrap gap-sm">${[['keep', `Keep with ${d.short}`], ...others.map((o) => [o.id, `Move to ${o.short} · ${D.doctorStatus(s, o).note.toLowerCase()}`])].map(([k, l]) => html`<button type="button" key=${k} className=${cx('opt', (choice[q.token] || 'keep') === k && 'on')} onClick=${() => setChoice({ ...choice, [q.token]: k })}>${(choice[q.token] || 'keep') === k && html`<${Icon} name="check" size=${14} />`}${l}</button>`)}</div></div>`)
         : html`<${D.Empty} title="Nobody is waiting for ${d.short}" />`}
       <div className="box soft"><div className="row gap-sm"><${Icon} name="whatsapp" size=${18} className="ok" /><small className="grow muted">WhatsApp to ${affected.length} patients · drafted by Flow AI</small></div>
-        <p>Hi {name}, ${d.short} is running about ${Math.max(5, over)} minutes late today. Your new estimated time is {new time}. Sorry for the wait. – ${s.clinic.name}</p></div>
+        <p>${affected[0] ? `Hi ${pat(s, affected[0].patientId).name.split(' ')[0]}, ${d.short} is running about ${Math.max(5, over)} minutes late today. Your new estimated time is ${fmt(est[affected[0].token] || s.now)}. Sorry for the wait. – ${s.clinic.name}` : ''}</p>${affected.length > 1 && html`<small className="muted">Example for ${pat(s, affected[0].patientId).name.split(' ')[0]}. Each patient gets their own name and time.</small>`}</div>
     </${Panel}>`;
   }
 
@@ -395,7 +395,7 @@
     const { s, commit } = useStore(); const d = doc(s, doctorId); const dl = L.bigDelays(s).find((x) => x.doctor.id === doctorId);
     const base = dl ? dl.mins : (s.delaySet || {})[doctorId] || 30;
     const [mins, setMins] = useState(Math.ceil(base / 5) * 5); const people = dl ? dl.people : [];
-    const [sel, setSel] = useState(people.map((x) => x.id)); const [step, setStep] = useState(1);
+    const [sel, setSel] = useState(people.map((x) => x.id)); const [step, setStep] = useState(1); const [edit, setEdit] = useState(false);
     const [text, setText] = useState(`Hi {name}, ${d.short} is running about {late} late today. Your new time is about {time}. Sorry for the wait. – ${s.clinic.name}`);
     const team = s.threads.filter((t) => t.id !== doctorId).length;
     const nt = (x) => fmt(x.when + (mins - base));
@@ -415,8 +415,9 @@
       <div className="cf-lab row"><span className="grow">Patients still to see ${d.short} (${people.length})</span><button type="button" className="cf-link" onClick=${() => setSel(sel.length === people.length ? [] : people.map((x) => x.id))}>${sel.length === people.length ? 'Clear all' : 'Select all'}</button></div>
       <div className="cf-list">${people.map((x) => html`<label key=${x.id} className=${cx('cf-row', sel.includes(x.id) && 'on')}><input type="checkbox" checked=${sel.includes(x.id)} onChange=${() => setSel(sel.includes(x.id) ? sel.filter((y) => y !== x.id) : [...sel, x.id])} /><${Avatar} name=${pat(s, x.patientId).name} size=${34} /><span className="grow left"><b>${pat(s, x.patientId).name}</b><small>${x.what}</small></span><span className="cf-new">New ~${nt(x)}</span></label>`)}
         ${!people.length && html`<p className="muted small">Nobody is waiting for ${d.short}.</p>`}</div>
-      <div className="cf-lab">Message <small className="muted">· {name}, {late}, {time} fill in for each patient</small></div>
-      <textarea className="cf-ta" rows="3" value=${text} onInput=${(e) => setText(e.target.value)}></textarea><//>`;
+      <div className="cf-lab row"><span className="grow">Message${first ? ` to ${pat(s, first.patientId).name.split(' ')[0]}` : ''}</span><button type="button" className="cf-link" onClick=${() => setEdit(!edit)}>${edit ? 'Done' : 'Edit message'}</button></div>
+      ${edit ? html`<textarea className="cf-ta" rows="3" value=${text} onInput=${(e) => setText(e.target.value)}></textarea><small className="muted">Keep the words in {brackets}: they change to each patient’s name, delay and new time.</small>`
+        : html`<div className="cf-msg">${first ? body(first) : text}</div><small className="muted">Each patient gets their own name and new time.</small>`}<//>`;
   }
   /* settings: these change estimates for everyone, so show exactly what changes and ask first */
   function SettingsCard({ changes, onSave, onClose }) {
@@ -524,7 +525,7 @@
       ${last && html`<div className="fx-last"><${Icon} name="checkcircle" size=${16} /><small className="grow">Last approved: ${last.text}</small>${s.log[0] && s.log[0].id === last.id && html`<button type="button" onClick=${undo}>Undo</button>`}</div>`}</section>`;
     useEffect(() => { const k = (e) => { if (e.key === 'Escape' && !sh.confirmBox) sh.close(); }; window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k); }, [sh.confirmBox]);
     return html`<div className="fx-back" onMouseDown=${(e) => e.target === e.currentTarget && sh.close()}><div className="fx" role="dialog" aria-modal="true" aria-label="Flow AI">
-      <header className="fx-head"><span className="fa-orb fx-orb"></span><div className="grow left"><b>Flow AI</b><small><i></i>Pending works · ${sugg.length}</small></div>
+      <header className="fx-head"><span className="fa-orb fx-orb"></span><div className="grow left"><b>Flow AI <span className="tag-sample" title="Flow AI is not connected to a live AI yet. Its answers are examples.">Sample answers</span></b><small><i></i>Pending works · ${sugg.length}</small></div>
         <button type="button" className="fx-x" onClick=${sh.close} aria-label="Minimize Flow AI" title="Minimize"><${Icon} name="shrink" size=${19} /></button></header>
       ${sh.mobile && html`<div className="fx-tabs"><button type="button" className=${cx(tab === 'chat' && 'on')} onClick=${() => setTab('chat')}>Chat</button><button type="button" className=${cx(tab === 'ok' && 'on')} onClick=${() => setTab('ok')}>Needs your OK${sugg.length ? ' · ' + sugg.length : ''}</button></div>`}
       <div className="fx-body">${(!sh.mobile || tab === 'chat') && chatPane}${(!sh.mobile || tab === 'ok') && okPane}</div></div></div>`;

@@ -410,7 +410,7 @@
   }
   function FlowCard({ msgs, typing, chips, onAsk, askRef, onExpand }) {
     return html`<section className="ob-flow" aria-label="Flow AI, optional help">
-      <div className="ob-fh"><div className="ob-orb" style=${{ width: 42, height: 42 }}></div><div><b>Flow AI</b><small><i></i>Here to help, if you need it</small></div>
+      <div className="ob-fh"><div className="ob-orb" style=${{ width: 42, height: 42 }}></div><div><b>Flow AI <span className="tag-sample" title="Flow AI is not connected to a live AI yet. Its answers are examples.">Sample answers</span></b><small><i></i>Here to help, if you need it</small></div>
         ${onExpand && html`<button type="button" className="ob-fx" onClick=${onExpand} aria-label="Expand Flow AI" title="Expand">${ic('expand', 15)}</button>`}</div>
       <${Msgs} msgs=${msgs} typing=${typing} chips=${chips} onAsk=${onAsk} />
       <${AskForm} onAsk=${onAsk} askRef=${askRef} />
@@ -420,7 +420,7 @@
     const [note, setNote] = useState(''); const [over, setOver] = useState(false); const fr = useRef(); const askRef = useRef();
     useEffect(() => { const k = (e) => { if (e.key === 'Escape') onMin(); }; document.addEventListener('keydown', k); if (askRef.current) askRef.current.focus(); return () => document.removeEventListener('keydown', k); }, []);
     return html`<section className="ob-big" role="dialog" aria-label="Flow AI">
-      <div className="ob-big-h"><div className="ob-orb" style=${{ width: 52, height: 52 }}></div><div><b>Flow AI</b><small><i></i>Here to help, if you need it · ${STEPS[Math.min(step, 2)][0]}</small></div>
+      <div className="ob-big-h"><div className="ob-orb" style=${{ width: 52, height: 52 }}></div><div><b>Flow AI <span className="tag-sample" title="Flow AI is not connected to a live AI yet. Its answers are examples.">Sample answers</span></b><small><i></i>Here to help, if you need it · ${STEPS[Math.min(step, 2)][0]}</small></div>
         <button type="button" className="ob-fx" style=${{ width: 42, height: 42 }} onClick=${onMin} aria-label="Minimize Flow AI" title="Minimize">${ic('shrink', 17)}</button></div>
       <div className="ob-big-b">
         <div className="ob-pane"><h3>Chat with Flow</h3><${Msgs} msgs=${msgs} typing=${typing} chips=${chips} onAsk=${onAsk} /><${AskForm} big onAsk=${onAsk} askRef=${askRef} placeholder="Ask about setup, patients, or anything…" /></div>
