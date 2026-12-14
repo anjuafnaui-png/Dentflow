@@ -12,7 +12,9 @@ Use **bold** for the key fact. Reply in the language the user writes in (English
 
 module.exports = async (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
-  if (req.method === 'GET' && req.query && req.query.q) req.body = { messages: [{ role: 'user', content: String(req.query.q).slice(0, 300) }] };
+  const ping = req.method === 'GET' && req.query && req.query.ping;
+  if (ping) req.body = { messages: [{ role: 'user', content: 'ok' }] };
+  else if (req.method === 'GET' && req.query && req.query.q) req.body = { messages: [{ role: 'user', content: String(req.query.q).slice(0, 300) }] };
   else if (req.method !== 'POST') return res.status(405).json({ error: 'Use POST' });
   const token = process.env.AI_GATEWAY_API_KEY || req.headers['x-vercel-oidc-token'] || process.env.VERCEL_OIDC_TOKEN;
   if (!token) return res.status(503).json({ error: 'Flow AI is not connected yet' });
@@ -27,11 +29,12 @@ module.exports = async (req, res) => {
     const r = await fetch('https://ai-gateway.vercel.sh/v1/chat/completions', {
       method: 'POST',
       headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ model: MODEL, max_tokens: 600, messages: [{ role: 'system', content: SYSTEM + (context ? `\n\nCLINIC DATA (live, from the app):\n${context}` : '') }, ...msgs] }),
+      body: JSON.stringify({ model: MODEL, max_tokens: ping ? 1 : 600, messages: [{ role: 'system', content: SYSTEM + (context ? `\n\nCLINIC DATA (live, from the app):\n${context}` : '') }, ...msgs] }),
     });
     const j = await r.json().catch(() => ({}));
     if (!r.ok) return res.status(502).json({ error: (j.error && (j.error.message || j.error)) || `AI error ${r.status}` });
     const text = j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content;
+    if (ping) return res.status(200).json({ ok: true });
     return res.status(200).json({ text: typeof text === 'string' ? text : '' });
   } catch (e) {
     return res.status(502).json({ error: 'Flow AI could not be reached' });

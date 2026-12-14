@@ -230,3 +230,20 @@ grant select, insert, update, delete on all tables in schema public to authentic
 grant execute on function public.my_clinic_id() to authenticated;
 grant execute on function public.import_patients(uuid, jsonb) to authenticated;
 alter default privileges in schema public grant select, insert, update, delete on tables to authenticated;
+
+-- ---------- shared clinic data: one live copy of the day (queue, bookings, bills) per clinic ----------
+create table if not exists public.clinic_state (
+  clinic_id  uuid primary key references public.clinics(id) on delete cascade,
+  state      jsonb not null,
+  version    bigint not null default 1,
+  updated_by uuid references auth.users(id) on delete set null,
+  updated_at timestamptz not null default now()
+);
+alter table public.clinic_state enable row level security;
+create policy "clinic_state: members read" on public.clinic_state for select to authenticated using (clinic_id = (select public.my_clinic_id()));
+create policy "clinic_state: members insert" on public.clinic_state for insert to authenticated with check (clinic_id = (select public.my_clinic_id()) and updated_by = (select auth.uid()));
+create policy "clinic_state: members update" on public.clinic_state for update to authenticated using (clinic_id = (select public.my_clinic_id())) with check (clinic_id = (select public.my_clinic_id()) and updated_by = (select auth.uid()));
+create or replace function public.clinic_state_touch() returns trigger language plpgsql set search_path = '' as $$
+begin new.updated_at := now(); if tg_op = 'UPDATE' then new.version := old.version + 1; end if; return new; end $$;
+create trigger clinic_state_touch before insert or update on public.clinic_state for each row execute function public.clinic_state_touch();
+alter publication supabase_realtime add table public.clinic_state;

@@ -4,6 +4,12 @@
   const { html, useState, useMemo, useEffect, useRef, fmt, money, pat, doc, dayLabel, relDay, freeSlots, hoursFor, Icon, Btn, IconBtn, Chip, Avatar, Token, Seg, Field, Toggle, Card, Empty, AIBadge, Progress, StatusChip, useStore, useShell, cx } = D;
   const { ops } = L;
 
+  /* small save status next to the page subtitle, so the receptionist knows nothing is lost */
+  const SYNC = { saved: ['ok', 'Saved for all staff'], saving: ['busy', 'Saving…'], loading: ['busy', 'Loading clinic data…'], offline: ['warn', 'Offline · kept on this device'], local: ['ok', 'Saved on this device'] };
+  function SyncTag() {
+    const { sync } = D.useStore(); const [tone, label] = SYNC[sync] || SYNC.local;
+    return html`<span className=${'sync-tag sync-' + tone} role="status" aria-live="polite"><i></i>${label}</span>`;
+  }
   /* measures a box so content can be sized to the window instead of scrolling */
   function useBoxHeight() {
     const ref = useRef(); const [h, setH] = useState(0);
@@ -244,13 +250,13 @@
           <div className="ov2-side">${flowCard()}</div></div></div>`;
     }
     function head(dd) {
-      return html`<div className="ov2-head"><div className="grow"><h1>Overview</h1><p>${off === 0 ? 'A snapshot of what’s happening at the front desk today.' : off < 0 ? 'Looking back at a past day. Live tools are on Today.' : 'What’s booked for this day.'}</p></div>
+      return html`<div className="ov2-head"><div className="grow"><h1>Overview</h1><p>${off === 0 ? 'A snapshot of what’s happening at the front desk today.' : off < 0 ? 'Looking back at a past day. Live tools are on Today.' : 'What’s booked for this day.'}<${SyncTag} /></p></div>
         ${off !== 0 && html`<button type="button" className="ov2-today" onClick=${() => setOff(0)}><${Icon} name="chevronleft" size=${16} />Back to today</button>`}
         <div className="ov2-datew"><button type="button" className=${cx('ov2-date', cal && 'on')} onClick=${() => setCal(!cal)} aria-haspopup="dialog" aria-expanded=${cal}><${Icon} name="calendar" size=${19} />${off === 0 ? 'Today' : off === -1 ? 'Yesterday' : off === 1 ? 'Tomorrow' : ''}${Math.abs(off) <= 1 ? ' · ' : ''}${dayLabel(s, off, true)}<${Icon} name="chevrondown" size=${17} /></button>
           ${cal && html`<${MiniCal} s=${s} off=${off} onPick=${setOff} onClose=${() => setCal(false)} />`}</div></div>`;
     }
     function flowCard() {
-      return html`<section className="fa" data-tour="flow"><header className="row gap-sm"><span className="fa-orb"></span><div className="grow left"><b>Flow AI <span className="tag-sample" title="Flow AI is not connected to a live AI yet. Its answers are examples.">Sample answers</span></b><small>${sug.length ? `${sug.length} suggestion${sug.length > 1 ? 's' : ''} need your OK` : 'All caught up'}</small></div><button type="button" className="fa-exp" aria-label="Expand Flow AI" title="Expand" onClick=${() => sh.open('ai')}><${Icon} name="expand" size=${17} /></button></header>
+      return html`<section className="fa" data-tour="flow"><header className="row gap-sm"><span className="fa-orb"></span><div className="grow left"><b>Flow AI <${D.AiTag} /></b><small>${sug.length ? `${sug.length} suggestion${sug.length > 1 ? 's' : ''} need your OK` : 'All caught up'}</small></div><button type="button" className="fa-exp" aria-label="Expand Flow AI" title="Expand" onClick=${() => sh.open('ai')}><${Icon} name="expand" size=${17} /></button></header>
         <div className="fa-list" ref=${faRef}>${sug.slice(0, faN).map((x) => html`<div key=${x.id} className="fa-row"><span className="fa-ic"><${Icon} name=${x.icon || 'sparkles'} size=${19} /></span><div className="grow left"><b>${x.title}</b><small>${x.sub || x.body.replace(/<[^>]+>/g, '')}</small></div><button type="button" className="fa-act" onClick=${() => run(x.delay ? { delay: x.delay } : x)}>${(x.action || 'Open').split(' ')[0]}</button></div>`)}${!sug.length && html`<div className="fa-row"><small>Nothing needs you right now.</small></div>`}</div>
         <${FlowAsk} /></section>`;
     }

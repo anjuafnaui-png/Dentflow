@@ -1536,6 +1536,13 @@ form.fa-ask { height: 52px; }
 .mob .m-tab.on .ic { color: #E4FA8A; }
 .mob .m-fab { background: radial-gradient(80% 80% at 30% 20%, #4CC377 0%, transparent 70%), linear-gradient(150deg, #23974A 0%, #0F5A31 100%); box-shadow: 0 14px 26px -12px rgba(15,90,49,.75); }
 .mob .m-hero .glass-2 { background: linear-gradient(90deg, #E6F7D2 0%, #CDEFB0 100%); color: #17562F; box-shadow: inset 0 0 0 1px rgba(45,159,84,.2); }
+.sync-tag { display: inline-flex; align-items: center; gap: 6px; margin-left: 10px; padding: 3px 10px 3px 8px; border-radius: 99px; font-size: 12px; font-weight: 600; vertical-align: 1px; background: #EEF7EA; color: #1F7A41; }
+.sync-tag i { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.sync-busy { background: #F1F3F0; color: #5C635B; } .sync-busy i { animation: syncPulse 1s ease-in-out infinite; }
+.sync-warn { background: #FFF4E5; color: #9A5B07; }
+@keyframes syncPulse { 50% { opacity: .25; } }
+@media (prefers-reduced-motion: reduce) { .sync-busy i { animation: none; } }
+.tag-sample.tag-live { background: linear-gradient(90deg, #E3F6D6, #CDEFB4); color: #17663A; }
 </style>
 </head>
 <body>

@@ -126,5 +126,16 @@
     try { await sb.auth.signOut({ scope: 'local' }); } catch (e) {}
   };
 
-  window.DFDB = { enabled, client: sb, friendly, auth, loadProfile, saveProfile, uploadAvatar, setStep, finishOnboarding, parseCSV, toPatients, importFile, importLink, requestTeam, saveDemo, deleteAccount };
+  /* ---------- shared clinic data: one live copy per clinic, every staff member sees the same queue, bookings and bills ---------- */
+  const clinicState = {
+    load: async (clinicId) => must(await sb.from('clinic_state').select('state, version, updated_at').eq('clinic_id', clinicId).maybeSingle()),
+    save: async (clinicId, state) => { const id = await uid(); return must(await sb.from('clinic_state').upsert({ clinic_id: clinicId, state, updated_by: id }, { onConflict: 'clinic_id' }).select('version, updated_at').single()); },
+    // calls cb(row) whenever another device saves; returns a stop function
+    watch: (clinicId, cb) => {
+      const ch = sb.channel('clinic-state-' + clinicId).on('postgres_changes', { event: '*', schema: 'public', table: 'clinic_state', filter: 'clinic_id=eq.' + clinicId }, (p) => { if (p.new && p.new.state) cb(p.new); }).subscribe();
+      return () => { try { sb.removeChannel(ch); } catch (e) {} };
+    },
+  };
+
+  window.DFDB = { enabled, client: sb, friendly, auth, loadProfile, saveProfile, uploadAvatar, setStep, finishOnboarding, parseCSV, toPatients, importFile, importLink, requestTeam, saveDemo, deleteAccount, clinicState };
 })();

@@ -72,9 +72,15 @@
 
   /* ---------- store ---------- */
   const KEY = 'dentflow-demo-v2';
-  /* demo: every reload starts the clinic day fresh (so times and queues never go stale); only who you are is kept */
-  const load = () => { try { const raw = localStorage.getItem(KEY); if (raw) { const v = JSON.parse(raw); if (v && v.version === 1 && v.state) { const f = fresh(); return { ...f, user: { ...f.user, ...v.state.user }, clinic: { ...f.clinic, name: v.state.clinic.name, id: v.state.clinic.id } }; } } } catch (e) {} return null; };
-  const save = (st) => { try { localStorage.setItem(KEY, JSON.stringify({ version: 1, state: st })); } catch (e) {} };
+  /* the whole clinic day is kept on this device, so a reload never loses bookings, check-ins or bills.
+     A new calendar day starts a fresh demo day; who you are is always kept. */
+  const dayKey = () => new Date().toDateString();
+  const load = () => { try { const raw = localStorage.getItem(KEY); if (raw) { const v = JSON.parse(raw); if (v && v.state) { const f = fresh(); if (v.version === 2 && v.day === dayKey() && v.state.queue) return { ...f, ...v.state, user: { ...f.user, ...v.state.user }, clinic: { ...f.clinic, ...v.state.clinic } }; return { ...f, user: { ...f.user, ...v.state.user }, clinic: { ...f.clinic, name: v.state.clinic.name, id: v.state.clinic.id } }; } } } catch (e) {} return null; };
+  const save = (st) => { try { localStorage.setItem(KEY, JSON.stringify({ version: 2, day: dayKey(), state: st })); } catch (e) {} };
+  /* what is shared with the rest of the clinic: everything except who is signed in on this device */
+  const CLIENT = Math.random().toString(36).slice(2);
+  const sharedPart = (st) => { const { user, now, ...rest } = st; return { ...rest, _client: CLIENT }; }; // the demo clock stays per device
+  const isUuid = (x) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(x || ''));
   const fresh = () => JSON.parse(JSON.stringify(window.DF_SEED));
 
   const Store = createContext(null);
@@ -83,6 +89,31 @@
     const rev = useRef(0); const snapshots = useRef({}); const past = useRef([]); const future = useRef([]); const [, bump] = useState(0);
     const [toasts, setToasts] = useState([]);
     useEffect(() => { save(state); }, [state]);
+    /* live sync with the clinic's shared copy in Supabase (only when signed in to a real clinic) */
+    const [sync, setSync] = useState('local'); // local | loading | saving | saved | offline
+    const sy = useRef({ ready: false, last: '', timer: 0 });
+    const clinicId = state.clinic && state.clinic.id;
+    useEffect(() => {
+      const DB = window.DFDB; if (!DB || !DB.enabled || !DB.clinicState || !isUuid(clinicId)) { setSync('local'); return; }
+      let alive = true, stop = null; sy.current.ready = false; setSync('loading');
+      const apply = (shared) => { const { _client, ...rest } = shared; sy.current.last = JSON.stringify(rest); setState((cur) => ({ ...cur, ...rest, user: cur.user, clinic: { ...cur.clinic, ...rest.clinic, id: cur.clinic.id, name: cur.clinic.name } })); };
+      DB.clinicState.load(clinicId).then((row) => {
+        if (!alive) return;
+        if (row && row.state && row.state.queue) apply(row.state); else sy.current.last = '';
+        sy.current.ready = true; setSync('saved');
+        stop = DB.clinicState.watch(clinicId, (r) => { if (alive && r.state._client !== CLIENT) { apply(r.state); setSync('saved'); } });
+      }).catch(() => { if (alive) { sy.current.ready = true; setSync('offline'); } });
+      return () => { alive = false; if (stop) stop(); };
+    }, [clinicId]);
+    useEffect(() => {
+      const DB = window.DFDB; if (!sy.current.ready || !DB || !DB.enabled || !isUuid(clinicId)) return;
+      const { _client, ...rest } = sharedPart(state); const json = JSON.stringify(rest);
+      if (json === sy.current.last) return;
+      clearTimeout(sy.current.timer); setSync('saving');
+      sy.current.timer = setTimeout(() => {
+        DB.clinicState.save(clinicId, sharedPart(state)).then(() => { sy.current.last = json; setSync('saved'); }, () => setSync('offline'));
+      }, 800);
+    }, [state, clinicId]);
     useEffect(() => {
       if (!state.settings.clockRunning) return;
       const t = setInterval(() => setState((s) => (s.now >= 19 * 60 ? s : { ...s, now: s.now + 1 })), state.settings.speed * 1000);
@@ -112,7 +143,7 @@
     }, [toast]);
     const canUndo = past.current.length > 0, canRedo = future.current.length > 0;
     const reset = useCallback(() => { snapshots.current = {}; past.current = []; future.current = []; setState((cur) => ({ ...fresh(), user: cur.user })); toast('Demo data reset'); }, [toast]);
-    const value = useMemo(() => ({ s: state, rev, set: setState, commit, undo, redo, canUndo, canRedo, toast, toasts, reset }), [state, commit, undo, redo, canUndo, canRedo, toast, toasts, reset]);
+    const value = useMemo(() => ({ s: state, rev, set: setState, commit, undo, redo, canUndo, canRedo, toast, toasts, reset, sync }), [state, commit, undo, redo, canUndo, canRedo, toast, toasts, reset, sync]);
     return html`<${Store.Provider} value=${value}>${children}<//>`;
   }
   const useStore = () => useContext(Store);
@@ -224,8 +255,23 @@
       const r = await fetch('/api/flow', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ messages, context }), signal: ctl.signal });
       const j = await r.json().catch(() => ({}));
       if (!r.ok || !j.text) throw new Error(j.error || 'Flow AI is unavailable');
-      return j.text;
-    } finally { clearTimeout(t); }
+      setFlowLive(true); return j.text;
+    } catch (e) { setFlowLive(false); throw e; } finally { clearTimeout(t); }
+  }
+  /* is Flow AI answering with the real AI? One tiny check per visit, then every answer keeps it up to date. */
+  let flowLive = null; const flowSubs = new Set();
+  function setFlowLive(v) { if (flowLive === v) return; flowLive = v; try { sessionStorage.setItem('dentflow-ai-live', v ? '1' : '0'); } catch (e) {} flowSubs.forEach((f) => f(v)); }
+  function checkFlow() {
+    if (flowLive !== null) return; let c = null; try { c = sessionStorage.getItem('dentflow-ai-live'); } catch (e) {}
+    if (c !== null) { flowLive = c === '1'; return; }
+    flowLive = false; if (location.protocol === 'file:') return;
+    fetch('/api/flow?ping=1').then((r) => setFlowLive(r.ok), () => {});
+  }
+  function AiTag() {
+    checkFlow(); const [live, setLive] = useState(flowLive);
+    useEffect(() => { flowSubs.add(setLive); return () => flowSubs.delete(setLive); }, []);
+    return live ? html`<span className="tag-sample tag-live" title="Answers come from a live AI. Always check before acting.">Live AI</span>`
+      : html`<span className="tag-sample" title="Flow AI is not connected to a live AI yet. Its answers are examples.">Sample answers</span>`;
   }
   function Logo({ size = 28 }) {
     return html`<span className="df-logo" style=${{ fontSize: size }}>dentflo<svg width=${size * 0.98} height=${size * 0.72} viewBox="0 0 26 19" aria-hidden="true"><defs><linearGradient id="dflw" x1="0" y1="0" x2="1" y2=".3"><stop offset="0" stopColor="#D6F56A" /><stop offset=".45" stopColor="#9BDB4A" /><stop offset="1" stopColor="#25A045" /></linearGradient></defs><path d="M3.2 3v7.6c0 3.4 2.2 5.4 5 5.4s4.8-2 4.8-5.4V8.2M13 10.6c0 3.4 2 5.4 4.8 5.4s5-2 5-5.4V3" fill="none" stroke="url(#dflw)" strokeWidth="4.4" strokeLinecap="round" strokeLinejoin="round" /></svg></span>`;
@@ -315,5 +361,5 @@
   window.DF = { html, React, useState, useEffect, useMemo, useRef, useContext, createContext, useCallback,
     fmt, fmtShort, fmtDur, money, initials, toneOf, dayDate, dayLabel, relDay, uid, pat, doc, avgFor, hoursFor, apptsOn, liveAppts, freeSlots,
     waitingFor, inChair, overBy, estimates, delays, lateDocs, busyWith, doctorStatus, receiptsToday, collected, balanceOf, pendingBills, URG,
-    StoreProvider, useStore, Shell, useShell, Icon, Logo, askFlow, Btn, IconBtn, Chip, Avatar, Token, Seg, Field, Toggle, Card, Empty, AIBadge, Progress, StatusChip, STATUS, cx, useChatTools, Attachments, filesNote };
+    StoreProvider, useStore, Shell, useShell, Icon, Logo, askFlow, AiTag, Btn, IconBtn, Chip, Avatar, Token, Seg, Field, Toggle, Card, Empty, AIBadge, Progress, StatusChip, STATUS, cx, useChatTools, Attachments, filesNote };
 })();
