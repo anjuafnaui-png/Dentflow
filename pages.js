@@ -7,9 +7,7 @@
   /* small save status next to the page subtitle, so the receptionist knows nothing is lost */
   const SYNC = { saved: ['ok', 'Saved for all staff'], saving: ['busy', 'Saving…'], loading: ['busy', 'Loading clinic data…'], offline: ['warn', 'Offline · kept on this device'], local: ['ok', 'Saved on this device'] };
   function SyncTag() {
-    const { sync } = D.useStore(); const [tone, label] = SYNC[sync] || SYNC.local;
-    if (sync !== 'offline') return null; // all good: stay quiet
-    return html`<span className=${'sync-tag sync-' + tone} role="status" aria-live="polite"><i></i>${label}</span>`;
+    return null; // saving happens quietly in the background; no status tag on the page
   }
   /* measures a box so content can be sized to the window instead of scrolling */
   function useBoxHeight() {
@@ -281,7 +279,7 @@
       <div className="ov2-main">
         <section className="card lv" data-tour="live"><header className="row lv-head"><h3>Live appointments</h3><span className="lv-live"><i></i>Live</span>${dl0 && html`<button type="button" className="lv-latepill" title="Let the waiting patients know their new times" onClick=${() => sh.confirm({ kind: 'inform', doctorId: dl0.doctor.id })}><i></i>${dl0.doctor.short} ${D.fmtDur(dl0.mins)} late<span>Inform ${dl0.people.length}</span></button>`}<span className="grow"></span><div className="lv-hist" role="group" aria-label="Undo or redo a change in Live appointments"><button type="button" className="lv-ur" disabled=${!canUndo} onClick=${undo} title="Undo last change (call in, mark done…)" aria-label="Undo"><${Icon} name="undo" size=${16} /></button><i></i><button type="button" className="lv-ur" disabled=${!canRedo} onClick=${redo} title="Redo" aria-label="Redo"><${Icon} name="redo" size=${16} /></button></div><button type="button" className="lv-all" onClick=${() => sh.go('appointments')}>View all<span><${Icon} name="arrowright" size=${16} /></span></button></header>
           <div className="lv-grid lv-cols"><span>Doctor</span><span>Now in treatment</span><span>Up next</span></div>
-          <div className="lv-body" style=${{ gridTemplateRows: rowsDocs.map((d) => (hasThen(d) ? 'minmax(0, 1.75fr)' : 'minmax(0, 1fr)')).join(' ') || '1fr' }}>
+          <div className="lv-body" style=${{ gridTemplateRows: rowsDocs.map((d) => (hasThen(d) ? 'minmax(0, 1.8fr)' : 'minmax(0, 1fr)')).join(' ') || '1fr' }}>
           ${rowsDocs.map((d) => html`<div key=${d.id} className="lv-grid lv-row"><button type="button" className="lv-doc" onClick=${() => sh.go('doctors')}><span className="lv-av"><${Avatar} name=${d.name} size=${50} tone=${d.tone} />${docAlert(d) && html`<i className="lv-avdot"></i>`}</span><span className="left"><b>${d.short}</b><small>${d.role.split(' · ')[0]}</small>${docAlert(d) && html`<span className="lv-dalert" title=${docAlert(d).tip}><${Icon} name="clock" size=${12} />${docAlert(d).t}</span>`}</span></button>${nowCell(d)}${nextCell(d)}</div>`)}
           ${!rowsDocs.length && html`<div className="lv-empty-all">No doctors on duty right now.</div>`}</div>
         </section>

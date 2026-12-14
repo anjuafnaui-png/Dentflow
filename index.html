@@ -1619,6 +1619,24 @@ table th, .tbl th, .page table th { font-size: 12px; } .acct-lock .lock-tag, .pa
 .fx-off { display: flex; align-items: flex-start; gap: 8px; margin: 0 4px 10px; padding: 10px 14px; border-radius: 14px; background: #F4F7F2; color: #4E554D; font-size: 13px; line-height: 1.45; } .fx-off .ic { flex: none; margin-top: 1px; color: #6A7068; }
 .fx-new { display: inline-flex; align-items: center; gap: 6px; height: 38px; padding: 0 14px; margin-right: 8px; border-radius: 19px; border: 1px solid #E1E6DE; background: #fff; font: inherit; font-size: 13.5px; font-weight: 600; color: #141614; cursor: pointer; }
 .fx-new:hover { border-color: #2D9F54; color: #17663A; }
+/* Up next: the "Then" patient sits under a soft divider with even spacing */
+.ov2 .lv-next .lv-then { flex: none; border-top: 1px dashed #DCE3D8; border-radius: 0; padding-top: 6px; margin-top: 0; gap: 3px; }
+.ov2 .lv-next:has(.lv-then) { gap: 8px; justify-content: center; }
+.ov2 .lv-then > .row { min-height: 0; align-items: center; }
+.ov2 .lv-then .lv-chip { padding: 1px 8px; }
+.ov2 .lv-then .lv-ibtn { width: 26px; height: 26px; }
+.ov2 .lv-then .lv-sbtn { height: 26px; }
+.ov2 .lv-then > .row { gap: 6px; }
+.ov2 .lv-then-n { line-height: 26px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+/* Doctors today a little tighter so Flow AI gets more room */
+.ov2-side .dt { gap: 9px; padding-bottom: 8px; }
+.ov2-side .dt .dt-sec { margin-top: 2px; margin-bottom: 0; }
+.ov2-side > .fa { flex: 1 1 auto; min-height: 0; }
+/* Then: one tidy line under the divider (time · patient · actions) so it never gets cut off */
+.ov2 .lv-next .lv-then { flex-direction: row; align-items: center; gap: 8px; }
+.ov2 .lv-then > .row:first-child { flex: none; gap: 0; }
+.ov2 .lv-then > .row:first-child > .grow, .ov2 .lv-then > .row:first-child > .lv-chip { display: none; }
+.ov2 .lv-then > .row:last-child { flex: 1 1 auto; min-width: 0; }
 </style>
 </head>
 <body>

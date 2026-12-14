@@ -304,7 +304,7 @@
     dismissed: [],
     log: [],
     nextToken: 21, nextPatient: 10085, nextReceipt: 1187, nextAppt: a,
-    settings: { softDelay: 5, hardDelay: 15, managerAlert: 30, askFirst: true, aiRefill: true, aiDrafts: true, aiWait: true, clockRunning: true, speed: 60, chairs: 6 },
+    settings: { softDelay: 5, hardDelay: 15, managerAlert: 30, askFirst: true, aiRefill: true, aiDrafts: true, aiWait: true, clockRunning: false, speed: 60, chairs: 6 },
     teamNotices: [],
   };
 })();

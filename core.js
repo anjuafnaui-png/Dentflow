@@ -75,7 +75,7 @@
   /* the whole clinic day is kept on this device, so a reload never loses bookings, check-ins or bills.
      A new calendar day starts a fresh demo day; who you are is always kept. */
   const dayKey = () => new Date().toDateString();
-  const load = () => { try { const raw = localStorage.getItem(KEY); if (raw) { const v = JSON.parse(raw); if (v && v.state) { const f = fresh(); if (v.version === 2 && v.day === dayKey() && v.state.queue) return { ...f, ...v.state, user: { ...f.user, ...v.state.user }, clinic: { ...f.clinic, ...v.state.clinic } }; return { ...f, user: { ...f.user, ...v.state.user }, clinic: { ...f.clinic, name: v.state.clinic.name, id: v.state.clinic.id } }; } } } catch (e) {} return null; };
+  const load = () => { try { const raw = localStorage.getItem(KEY); if (raw) { const v = JSON.parse(raw); if (v && v.state) { const f = fresh(); if (v.version === 2 && v.day === dayKey() && v.state.queue) return { ...f, ...v.state, now: f.now, settings: { ...f.settings, ...v.state.settings, clockRunning: false }, user: { ...f.user, ...v.state.user }, clinic: { ...f.clinic, ...v.state.clinic } }; return { ...f, user: { ...f.user, ...v.state.user }, clinic: { ...f.clinic, name: v.state.clinic.name, id: v.state.clinic.id } }; } } } catch (e) {} return null; };
   const save = (st) => { try { localStorage.setItem(KEY, JSON.stringify({ version: 2, day: dayKey(), state: st })); } catch (e) {} };
   /* what is shared with the rest of the clinic: everything except who is signed in on this device */
   const CLIENT = Math.random().toString(36).slice(2);
