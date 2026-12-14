@@ -104,7 +104,7 @@
         if (!alive) return;
         const has = meta || Object.values(cols).some((c) => c.length);
         if (has) {
-          const m = meta ? mergeMeta(meta) : {};
+          const m = meta ? mergeMeta(meta) : {}; if (m.settings) m.settings = { ...m.settings, clockRunning: false }; // the demo clock never starts on its own
           setState((cur) => { const next = { ...cur, ...m, user: cur.user, now: cur.now, clinic: { ...cur.clinic, ...(m.clinic || {}), id: cur.clinic.id, name: cur.clinic.name } };
             Object.keys(T).forEach((k) => { if (cols[k].length) next[k] = cols[k]; else if (meta && Array.isArray(meta[k])) next[k] = meta[k]; }); return next; });
           sy.current.meta = meta && !Object.keys(T).some((k) => Array.isArray(meta[k])) ? JSON.stringify(m) : ''; // old single-copy format: rewrite once

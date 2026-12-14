@@ -125,7 +125,7 @@
   /* desktop scales evenly on smaller screens so the dashboard keeps its designed layout without page scroll
      (a little larger than the original 1440x1024 base, so text and sidebar read better) */
   function useZoom() {
-    const calc = () => Math.max(0.75, Math.min(1, window.innerWidth / 1360, window.innerHeight / 1000));
+    const calc = () => Math.max(0.7, Math.min(1, window.innerWidth / 1360, window.innerHeight / 1000));
     const [z, setZ] = useState(calc);
     useEffect(() => { const f = () => setZ(calc()); window.addEventListener('resize', f); return () => window.removeEventListener('resize', f); }, []);
     return z;
