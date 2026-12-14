@@ -1545,36 +1545,24 @@ form.fa-ask { height: 52px; }
 .tag-sample.tag-live { background: linear-gradient(90deg, #E3F6D6, #CDEFB4); color: #17663A; }
 /* phone: nothing below 12px, so everything stays readable */
 .mob th, .mob .wk small, .mob .att-gh small, .mob .att-m small, .mob .att-n, .mob .count, .mob .lock-tag { font-size: 12px; }
-.lv-sbtn { height: 34px; flex: none; display: inline-flex; align-items: center; gap: 5px; padding: 0 14px; border-radius: 17px; border: 1px solid #D9DDD6; background: #fff; color: #141614; font-size: 13.5px; font-weight: 600; cursor: pointer; transition: border-color .15s, color .15s, background .15s; }
+.lv-sbtn { height: 26px; flex: none; display: inline-flex; align-items: center; gap: 5px; padding: 0 11px; border-radius: 13px; border: 1px solid #D9DDD6; background: #fff; color: #141614; font-size: 12.5px; font-weight: 600; cursor: pointer; transition: border-color .15s, color .15s, background .15s; }
 .lv-sbtn:hover { border-color: #2D9F54; color: #17663A; }
 .lv-sbtn-g { border: 1.5px solid #3DAA5C; color: #1F8E45; } .lv-sbtn-g:hover { background: #EEF8E5; }
 .lv-next.lv-none { gap: 10px; align-content: center; }
 /* ===== v3: bigger sidebar, green unconfirmed split, one button language ===== */
-.desk .sidebar { width: 260px; }
-.desk .nav { font-size: 15.5px; min-height: 46px; } .desk .nav .ic { width: 21px; height: 21px; }
-.desk .nav-sec { font-size: 12px; }
 .k2-sbar i.t, .k2-split small i.t { background: linear-gradient(90deg, #2FA35A, #1A7D43); }
 .k2-sbar i.m, .k2-split small i.m { background: linear-gradient(90deg, #C6EBA6, #9DD679); }
-.k2-split small { font-size: 12px; }
 .ov2 .k2-ico { width: 36px; height: 36px; flex: none; }
 /* navigation buttons: white with a soft border. Action buttons (Call in, Mark done, Collect, Send): green outline */
 .k2-btn, .k2-btn-w { background: #fff; border: 1px solid #E1E6DE; box-shadow: none; color: #141614; }
 .ov2 .lv-btn-g, .lv-sbtn-g { background: #fff; border: 1.5px solid #3DAA5C; color: #1F8E45; }
 /* small laptops: rows keep a readable height and the list scrolls inside its card; KPI headers drop the extra words */
-.ov2 .lv-body { overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; padding-right: 2px; }
-@media (max-width: 1500px) { .ov2 .k2-nr { display: none; } .ov2 .k2-avg-l { display: none; } }
-@media (max-height: 820px) { .desk .nav { min-height: 40px; } .desk .sidebar .me { margin-top: 10px !important; } }
-.ov2 .ov2-main, .ov2 .ov2-main > *, .ov2 .lv { min-height: 0; } .ov2 .lv { overflow: hidden; }
 /* ===== readability: nothing below 12px anywhere ===== */
-.nbadge, .k2-avg em, .k2-avg em b, .k2-chart em, .k2-chart em b, .k2-tip, .k2-peak, .k2-avs i, .lv-chip, .lv-pg-n, .lv-pg-n b, .dt-sec, .dt-from, .tag-sample, .tag-older,
+.tag-older,
 th, .wk small, .att-gh small, .att-n, .att-m small, .bubble small, .count, .lock-tag { font-size: 12px; }
-.nbadge { min-width: 22px; height: 22px; line-height: 22px; }
-.lv-chip { padding: 3px 9px; }
-.k2-chart .k2-avg em, .k2-chart .k2-avg em b { font-size: 12px; }
 table th, .tbl th, .page table th { font-size: 12px; } .acct-lock .lock-tag, .page .lock-tag { font-size: 12px; }
 /* comfortable tap targets */
 .btn.btn-sm { min-height: 38px; padding: 0 16px; font-size: 13.5px; }
-.fa-act { min-height: 34px; } .lv-mini { min-height: 30px; padding: 0 12px; } .flag-chip { min-height: 32px; }
 /* ===== chat pages (Enquiries, Inbox): use the full height, roomier text ===== */
 .desk .page:has(> .two-pane) { height: 100%; min-height: 640px; }
 .desk .main-scroll:not(.fit) .page > .two-pane { flex: 1 1 auto; min-height: 0; align-items: stretch; }
