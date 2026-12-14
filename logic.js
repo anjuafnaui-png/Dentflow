@@ -266,7 +266,7 @@
       const up = s.appts.filter((a) => a.patientId === p.id && a.status !== 'cancelled' && a.status !== 'moved' && (a.day > 0 || a.time >= s.now)).sort((a, b) => a.day - b.day || a.time - b.time)[0];
       return { text: `${p.name} (${p.id}, ${p.phone}). ${up ? `Next visit ${dayLabel(s, up.day)} at ${fmt(up.time)} with ${doc(s, up.doctorId).short}.` : 'No upcoming visit booked.'}${p.balance ? ` Balance due ${money(p.balance)}.` : ''}`, actions: [{ label: 'Open profile', go: 'patients', goId: p.id }, { label: 'Book', open: { flow: 'book', patientId: p.id } }] };
     }
-    return { text: 'I can answer from today’s clinic data: who is waiting longest, which doctor is late, free slots, today’s collection, unconfirmed visits, or any patient by name.' };
+    return { text: 'That question needs the **live AI**, which isn’t switched on yet. Until then I can answer from today’s clinic data: who is waiting longest, which doctor is late, free slots, today’s collection, unconfirmed visits, or any patient by name.' };
   }
 
   /* everything Flow AI may need to answer questions about today, as plain text for the model */

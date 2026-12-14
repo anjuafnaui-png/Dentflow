@@ -122,17 +122,18 @@
     const m = { overview: P.Overview, queue: P.LiveQueue, appointments: P.Appointments, patients: P.Patients, doctors: P.Doctors, followups: P.Followups, enquiries: P.Enquiries, messages: P.Messages, billing: P.Billing, transactions: P.Transactions, notifications: P.Notifications, 'clinic-settings': P.ClinicSettings, account: window.DFA && window.DFA.Account };
     const C = m[route.page] || P.Overview; return html`<${C} id=${route.id} key=${route.page} />`;
   }
-  /* desktop scales evenly on smaller screens so the dashboard keeps its designed layout without page scroll */
+  /* only the dashboard scales a little on smaller screens (never below 85%) so it fits without page scroll.
+     The sidebar and every other page always stay full size, so text stays readable. */
   function useZoom() {
-    const calc = () => Math.max(0.7, Math.min(1, window.innerWidth / 1440, window.innerHeight / 1024));
+    const calc = () => Math.max(0.85, Math.min(1, (window.innerWidth - 260) / 1270, window.innerHeight / 900));
     const [z, setZ] = useState(calc);
     useEffect(() => { const f = () => setZ(calc()); window.addEventListener('resize', f); return () => window.removeEventListener('resize', f); }, []);
     return z;
   }
   function DesktopApp({ route, go, open }) {
     const z = useZoom(); const fit = route.page === 'overview';
-    const st = z < 1 ? { zoom: z, width: 100 / z + 'vw', height: 100 / z + 'vh' } : { height: '100vh' };
-    return html`<div className="desk" style=${st}><${Sidebar} route=${route} go=${go} /><div className="main"><${Topbar} open=${open} /><div className=${cx('main-scroll', fit && 'fit')}><${DesktopPage} route=${route} /></div></div></div>`;
+    const mz = fit && z < 1 ? { zoom: z, flex: 'none', width: `calc((100vw - 260px) / ${z})`, height: `calc(100vh / ${z})` } : undefined;
+    return html`<div className="desk" style=${{ height: '100vh' }}><${Sidebar} route=${route} go=${go} /><div className="main" style=${mz}><${Topbar} open=${open} /><div className=${cx('main-scroll', fit && 'fit')}><${DesktopPage} route=${route} /></div></div></div>`;
   }
 
   /* ---------------- mobile ---------------- */

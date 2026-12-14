@@ -126,16 +126,44 @@
     try { await sb.auth.signOut({ scope: 'local' }); } catch (e) {}
   };
 
-  /* ---------- shared clinic data: one live copy per clinic, every staff member sees the same queue, bookings and bills ---------- */
-  const clinicState = {
-    load: async (clinicId) => must(await sb.from('clinic_state').select('state, version, updated_at').eq('clinic_id', clinicId).maybeSingle()),
-    save: async (clinicId, state) => { const id = await uid(); return must(await sb.from('clinic_state').upsert({ clinic_id: clinicId, state, updated_by: id }, { onConflict: 'clinic_id' }).select('version, updated_at').single()); },
-    // calls cb(row) whenever another device saves; returns a stop function
+  /* ---------- shared clinic data: every group in its own table, one row per item ----------
+     clinic_state keeps settings and counters; the lists below each live in their own table. */
+  const TABLES = { doctors: ['clinic_doctors', 'id'], treatments: ['clinic_treatments', 'id'], patients: ['clinic_patients', 'id'], appts: ['clinic_appointments', 'id'], queue: ['clinic_queue', 'token'], payments: ['clinic_payments', 'id'], followups: ['clinic_followups', 'id'], enquiries: ['clinic_enquiries', 'id'], threads: ['clinic_messages', 'id'], waitlist: ['clinic_waitlist', 'id'] };
+  const clinicData = {
+    TABLES,
+    // { meta: {...} | null, cols: { patients: [...], ... } }
+    load: async (clinicId) => {
+      const meta = must(await sb.from('clinic_state').select('state').eq('clinic_id', clinicId).maybeSingle());
+      const cols = {};
+      await Promise.all(Object.entries(TABLES).map(async ([k, [t]]) => {
+        const rows = []; let from = 0;
+        for (;;) { const page = must(await sb.from(t).select('data, pos').eq('clinic_id', clinicId).order('pos').range(from, from + 999)); rows.push(...page); if (page.length < 1000) break; from += 1000; }
+        cols[k] = rows.map((r) => r.data);
+      }));
+      return { meta: meta ? meta.state : null, cols };
+    },
+    // writes only what changed: { meta?, put: { key: [{ id, pos, data }] }, del: { key: [id] } }
+    save: async (clinicId, client, { meta, put, del }) => {
+      const me = await uid(); const jobs = [];
+      if (meta) jobs.push(sb.from('clinic_state').upsert({ clinic_id: clinicId, state: meta, updated_by: me }, { onConflict: 'clinic_id' }).then(must));
+      for (const [k, rows] of Object.entries(put || {})) for (let i = 0; i < rows.length; i += 500)
+        jobs.push(sb.from(TABLES[k][0]).upsert(rows.slice(i, i + 500).map((r) => ({ clinic_id: clinicId, id: String(r.id), pos: r.pos, data: r.data, client, updated_by: me })), { onConflict: 'clinic_id,id' }).then(must));
+      for (const [k, ids] of Object.entries(del || {})) if (ids.length) jobs.push(sb.from(TABLES[k][0]).delete().eq('clinic_id', clinicId).in('id', ids.map(String)).then(must));
+      await Promise.all(jobs);
+    },
+    // cb({ key, type, row, old }) for changes made on other devices; key 'meta' for settings
     watch: (clinicId, cb) => {
-      const ch = sb.channel('clinic-state-' + clinicId).on('postgres_changes', { event: '*', schema: 'public', table: 'clinic_state', filter: 'clinic_id=eq.' + clinicId }, (p) => { if (p.new && p.new.state) cb(p.new); }).subscribe();
+      const ch = sb.channel('clinic-data-' + clinicId);
+      ch.on('postgres_changes', { event: '*', schema: 'public', table: 'clinic_state', filter: 'clinic_id=eq.' + clinicId }, (p) => p.new && cb({ key: 'meta', type: p.eventType, row: p.new }));
+      Object.entries(TABLES).forEach(([k, [t]]) => {
+        ch.on('postgres_changes', { event: 'INSERT', schema: 'public', table: t, filter: 'clinic_id=eq.' + clinicId }, (p) => cb({ key: k, type: 'INSERT', row: p.new }));
+        ch.on('postgres_changes', { event: 'UPDATE', schema: 'public', table: t, filter: 'clinic_id=eq.' + clinicId }, (p) => cb({ key: k, type: 'UPDATE', row: p.new }));
+        ch.on('postgres_changes', { event: 'DELETE', schema: 'public', table: t }, (p) => p.old && p.old.clinic_id === clinicId && cb({ key: k, type: 'DELETE', old: p.old }));
+      });
+      ch.subscribe();
       return () => { try { sb.removeChannel(ch); } catch (e) {} };
     },
   };
 
-  window.DFDB = { enabled, client: sb, friendly, auth, loadProfile, saveProfile, uploadAvatar, setStep, finishOnboarding, parseCSV, toPatients, importFile, importLink, requestTeam, saveDemo, deleteAccount, clinicState };
+  window.DFDB = { enabled, client: sb, friendly, auth, loadProfile, saveProfile, uploadAvatar, setStep, finishOnboarding, parseCSV, toPatients, importFile, importLink, requestTeam, saveDemo, deleteAccount, clinicData };
 })();

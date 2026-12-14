@@ -247,3 +247,28 @@ create or replace function public.clinic_state_touch() returns trigger language 
 begin new.updated_at := now(); if tg_op = 'UPDATE' then new.version := old.version + 1; end if; return new; end $$;
 create trigger clinic_state_touch before insert or update on public.clinic_state for each row execute function public.clinic_state_touch();
 alter publication supabase_realtime add table public.clinic_state;
+
+-- ---------- clinic data, one table per group (one row per item; the app writes only what changed) ----------
+-- clinic_state above keeps settings and counters. Realtime is on for all of these.
+create or replace function public.clinic_row_touch() returns trigger language plpgsql set search_path = '' as $$
+begin new.updated_at := now(); return new; end $$;
+do $$
+declare t text;
+begin
+  foreach t in array array['clinic_doctors','clinic_treatments','clinic_patients','clinic_appointments','clinic_queue','clinic_payments','clinic_followups','clinic_enquiries','clinic_messages','clinic_waitlist'] loop
+    execute format($f$
+      create table if not exists public.%1$I (
+        clinic_id uuid not null references public.clinics(id) on delete cascade, id text not null, pos integer not null default 0,
+        data jsonb not null, client text, updated_by uuid references auth.users(id) on delete set null, updated_at timestamptz not null default now(),
+        primary key (clinic_id, id));
+      alter table public.%1$I enable row level security;
+      alter table public.%1$I replica identity full;
+      create policy "members read" on public.%1$I for select to authenticated using (clinic_id = (select public.my_clinic_id()));
+      create policy "members insert" on public.%1$I for insert to authenticated with check (clinic_id = (select public.my_clinic_id()) and updated_by = (select auth.uid()));
+      create policy "members update" on public.%1$I for update to authenticated using (clinic_id = (select public.my_clinic_id())) with check (clinic_id = (select public.my_clinic_id()) and updated_by = (select auth.uid()));
+      create policy "members delete" on public.%1$I for delete to authenticated using (clinic_id = (select public.my_clinic_id()));
+      create trigger touch before update on public.%1$I for each row execute function public.clinic_row_touch();
+    $f$, t);
+    execute format('alter publication supabase_realtime add table public.%I', t);
+  end loop;
+end $$;

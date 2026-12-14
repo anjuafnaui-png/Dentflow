@@ -89,31 +89,60 @@
     const rev = useRef(0); const snapshots = useRef({}); const past = useRef([]); const future = useRef([]); const [, bump] = useState(0);
     const [toasts, setToasts] = useState([]);
     useEffect(() => { save(state); }, [state]);
-    /* live sync with the clinic's shared copy in Supabase (only when signed in to a real clinic) */
+    /* live sync with the clinic's data in Supabase (only when signed in to a real clinic).
+       Each list (patients, appointments, queue, bills…) is its own table; only changed items are written. */
     const [sync, setSync] = useState('local'); // local | loading | saving | saved | offline
-    const sy = useRef({ ready: false, last: '', timer: 0 });
+    const sy = useRef({ ready: false, meta: '', cols: {}, timer: 0 }); const [kick, setKick] = useState(0);
     const clinicId = state.clinic && state.clinic.id;
+    const stRef = useRef(state); stRef.current = state;
     useEffect(() => {
-      const DB = window.DFDB; if (!DB || !DB.enabled || !DB.clinicState || !isUuid(clinicId)) { setSync('local'); return; }
-      let alive = true, stop = null; sy.current.ready = false; setSync('loading');
-      const apply = (shared) => { const { _client, ...rest } = shared; sy.current.last = JSON.stringify(rest); setState((cur) => ({ ...cur, ...rest, user: cur.user, clinic: { ...cur.clinic, ...rest.clinic, id: cur.clinic.id, name: cur.clinic.name } })); };
-      DB.clinicState.load(clinicId).then((row) => {
+      const DB = window.DFDB; if (!DB || !DB.enabled || !DB.clinicData || !isUuid(clinicId)) { setSync('local'); return; }
+      const T = DB.clinicData.TABLES; let alive = true, stop = null; sy.current.ready = false; setSync('loading');
+      const keyOf = (k, item) => String(item[T[k][1]]);
+      const mergeMeta = (meta) => { const { _client, ...m } = meta; Object.keys(T).forEach((k) => delete m[k]); return m; };
+      DB.clinicData.load(clinicId).then(({ meta, cols }) => {
         if (!alive) return;
-        if (row && row.state && row.state.queue) apply(row.state); else sy.current.last = '';
-        sy.current.ready = true; setSync('saved');
-        stop = DB.clinicState.watch(clinicId, (r) => { if (alive && r.state._client !== CLIENT) { apply(r.state); setSync('saved'); } });
+        const has = meta || Object.values(cols).some((c) => c.length);
+        if (has) {
+          const m = meta ? mergeMeta(meta) : {};
+          setState((cur) => { const next = { ...cur, ...m, user: cur.user, now: cur.now, clinic: { ...cur.clinic, ...(m.clinic || {}), id: cur.clinic.id, name: cur.clinic.name } };
+            Object.keys(T).forEach((k) => { if (cols[k].length) next[k] = cols[k]; else if (meta && Array.isArray(meta[k])) next[k] = meta[k]; }); return next; });
+          sy.current.meta = meta && !Object.keys(T).some((k) => Array.isArray(meta[k])) ? JSON.stringify(m) : ''; // old single-copy format: rewrite once
+        } else sy.current.meta = '';
+        sy.current.cols = {}; Object.keys(T).forEach((k) => { const mp = new Map(); cols[k].forEach((it, i) => mp.set(keyOf(k, it), { pos: i, json: JSON.stringify(it) })); sy.current.cols[k] = mp; });
+        sy.current.ready = true; setSync('saved'); setKick((x) => x + 1); // upload anything the database doesn't have yet
+        stop = DB.clinicData.watch(clinicId, ({ key, type, row, old }) => {
+          if (!alive) return;
+          if (key === 'meta') { if (row.state && row.state._client === CLIENT) return; const m = mergeMeta(row.state || {}); sy.current.meta = JSON.stringify(m); setState((cur) => ({ ...cur, ...m, user: cur.user, now: cur.now, clinic: { ...cur.clinic, ...(m.clinic || {}), id: cur.clinic.id, name: cur.clinic.name } })); return; }
+          if (row && row.client === CLIENT) return;
+          const mp = sy.current.cols[key] || (sy.current.cols[key] = new Map());
+          if (type === 'DELETE') { const id = String(old.id); mp.delete(id); setState((cur) => ({ ...cur, [key]: cur[key].filter((it) => keyOf(key, it) !== id) })); return; }
+          const id = String(row.id); mp.set(id, { pos: row.pos, json: JSON.stringify(row.data) });
+          setState((cur) => { const arr = cur[key].filter((it) => keyOf(key, it) !== id); arr.splice(Math.min(row.pos, arr.length), 0, row.data); return { ...cur, [key]: arr }; });
+        });
       }).catch(() => { if (alive) { sy.current.ready = true; setSync('offline'); } });
       return () => { alive = false; if (stop) stop(); };
     }, [clinicId]);
     useEffect(() => {
-      const DB = window.DFDB; if (!sy.current.ready || !DB || !DB.enabled || !isUuid(clinicId)) return;
-      const { _client, ...rest } = sharedPart(state); const json = JSON.stringify(rest);
-      if (json === sy.current.last) return;
-      clearTimeout(sy.current.timer); setSync('saving');
+      const DB = window.DFDB; if (!sy.current.ready || !DB || !DB.enabled || !DB.clinicData || !isUuid(clinicId)) return;
+      clearTimeout(sy.current.timer);
       sy.current.timer = setTimeout(() => {
-        DB.clinicState.save(clinicId, sharedPart(state)).then(() => { sy.current.last = json; setSync('saved'); }, () => setSync('offline'));
+        const T = DB.clinicData.TABLES; const st = stRef.current; const { _client, ...shared } = sharedPart(st);
+        const meta = { ...shared }; Object.keys(T).forEach((k) => delete meta[k]); const mj = JSON.stringify(meta);
+        const put = {}, del = {}, nextCols = {}; let n = 0;
+        Object.keys(T).forEach((k) => {
+          const old = sy.current.cols[k] || new Map(); const mp = new Map();
+          (st[k] || []).forEach((it, i) => { const id = String(it[T[k][1]]); const json = JSON.stringify(it); mp.set(id, { pos: i, json }); const o = old.get(id); if (!o || o.json !== json || o.pos !== i) { (put[k] = put[k] || []).push({ id, pos: i, data: it }); n++; } });
+          old.forEach((_, id) => { if (!mp.has(id)) { (del[k] = del[k] || []).push(id); n++; } });
+          nextCols[k] = mp;
+        });
+        const metaChanged = mj !== sy.current.meta;
+        if (!n && !metaChanged) return;
+        setSync('saving');
+        DB.clinicData.save(clinicId, CLIENT, { meta: metaChanged ? { ...meta, _client: CLIENT } : null, put, del })
+          .then(() => { sy.current.cols = nextCols; sy.current.meta = mj; setSync('saved'); }, () => setSync('offline'));
       }, 800);
-    }, [state, clinicId]);
+    }, [state, clinicId, kick]);
     useEffect(() => {
       if (!state.settings.clockRunning) return;
       const t = setInterval(() => setState((s) => (s.now >= 19 * 60 ? s : { ...s, now: s.now + 1 })), state.settings.speed * 1000);
@@ -267,9 +296,13 @@
     flowLive = false; if (location.protocol === 'file:') return;
     fetch('/api/flow?ping=1').then((r) => setFlowLive(r.ok), () => {});
   }
-  function AiTag() {
+  function useFlowLive() {
     checkFlow(); const [live, setLive] = useState(flowLive);
     useEffect(() => { flowSubs.add(setLive); return () => flowSubs.delete(setLive); }, []);
+    return live;
+  }
+  function AiTag() {
+    const live = useFlowLive();
     return live ? html`<span className="tag-sample tag-live" title="Answers come from a live AI. Always check before acting.">Live AI</span>`
       : html`<span className="tag-sample" title="Flow AI is not connected to a live AI yet. Its answers are examples.">Sample answers</span>`;
   }
@@ -361,5 +394,5 @@
   window.DF = { html, React, useState, useEffect, useMemo, useRef, useContext, createContext, useCallback,
     fmt, fmtShort, fmtDur, money, initials, toneOf, dayDate, dayLabel, relDay, uid, pat, doc, avgFor, hoursFor, apptsOn, liveAppts, freeSlots,
     waitingFor, inChair, overBy, estimates, delays, lateDocs, busyWith, doctorStatus, receiptsToday, collected, balanceOf, pendingBills, URG,
-    StoreProvider, useStore, Shell, useShell, Icon, Logo, askFlow, AiTag, Btn, IconBtn, Chip, Avatar, Token, Seg, Field, Toggle, Card, Empty, AIBadge, Progress, StatusChip, STATUS, cx, useChatTools, Attachments, filesNote };
+    StoreProvider, useStore, Shell, useShell, Icon, Logo, askFlow, AiTag, useFlowLive, Btn, IconBtn, Chip, Avatar, Token, Seg, Field, Toggle, Card, Empty, AIBadge, Progress, StatusChip, STATUS, cx, useChatTools, Attachments, filesNote };
 })();

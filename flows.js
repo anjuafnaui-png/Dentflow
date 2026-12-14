@@ -198,7 +198,7 @@
     const [mode, setMode] = useState(props.patientId ? 'Registered' : 'Registered');
     const [patientId, setPatientId] = useState(props.patientId || null); const [q, setQ] = useState('');
     const [np, setNp] = useState({ name: '', phone: '', age: '', gender: 'Female', family: false, useExisting: null });
-    const [reason, setReason] = useState(''); const [urgency, setUrgency] = useState('routine'); const [doctorId, setDoctorId] = useState('any');
+    const [reason, setReason] = useState(''); const [urgency, setUrgency] = useState('routine'); const [doctorId, setDoctorId] = useState(props.doctorId || 'any');
     const [method, setMethod] = useState('UPI'); const [choice, setChoice] = useState('ai');
     const plan = L.walkinPlan(s, urgency, doctorId);
     const ready = (mode === 'Registered' ? patientId : npValid(s, np)) && plan;
@@ -487,7 +487,7 @@
     const { s, commit, undo, toast } = useStore(); const sh = useShell(); const sugg = L.suggestions(s);
     const first = (s.user.name || '').split(' ')[0];
     const [chat, setChat] = useState([]); const [q, setQ] = useState(''); const [busy, setBusy] = useState(false); const [tab, setTab] = useState('chat');
-    const box = useRef(); const inp = useRef(); const alive = useRef(true);
+    const box = useRef(); const inp = useRef(); const alive = useRef(true); const live = D.useFlowLive();
     const tools = D.useChatTools(setQ, (t) => toast(t));
     useEffect(() => () => { alive.current = false; }, []);
     useEffect(() => { if (box.current) box.current.scrollTo({ top: box.current.scrollHeight, behavior: 'smooth' }); }, [chat.length, busy]);
@@ -516,6 +516,7 @@
         : html`<div key=${i} className="fx-row"><span className="fa-orb fx-av"></span><div className="grow left"><div className="fx-b">${md(m.text)}</div>
           ${m.actions && m.actions.length > 0 && html`<div className="fx-chips">${m.actions.map((a) => html`<button type="button" key=${a.label} onClick=${() => runAction(a)}>${a.label}</button>`)}</div>`}</div></div>`)}
         ${busy && html`<div className="fx-row"><span className="fa-orb fx-av"></span><div className="fx-b fx-typing"><i></i><i></i><i></i></div></div>`}</div>
+      ${!live && html`<div className="fx-off"><${Icon} name="info" size=${16} /><span>Live AI is off, so Flow answers from today’s clinic data with ready-made replies. Your admin can switch on the live AI in settings.</span></div>`}
       ${tools.tray}
       <form className="fx-ask" onSubmit=${(e) => { e.preventDefault(); ask(q, tools.files); }}><span className="fa-orb sm"></span><input ref=${inp} value=${q} onInput=${(e) => setQ(e.target.value)} placeholder=${tools.rec ? 'Listening…' : 'Ask Flow anything…'} aria-label="Ask Flow AI" />${tools.clip}${tools.mic}<button type="submit" className="fx-send" disabled=${(!q.trim() && !tools.files.length) || busy} aria-label="Send"><${Icon} name="send" size=${18} /></button></form></section>`;
     const okPane = html`<section className="fx-ok"><div className="row"><h3 className="grow">Needs your OK</h3>${sugg.length > 0 && html`<span className="fx-count">${sugg.length}</span>`}</div>
@@ -526,6 +527,7 @@
     useEffect(() => { const k = (e) => { if (e.key === 'Escape' && !sh.confirmBox) sh.close(); }; window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k); }, [sh.confirmBox]);
     return html`<div className="fx-back" onMouseDown=${(e) => e.target === e.currentTarget && sh.close()}><div className="fx" role="dialog" aria-modal="true" aria-label="Flow AI">
       <header className="fx-head"><span className="fa-orb fx-orb"></span><div className="grow left"><b>Flow AI <${D.AiTag} /></b><small><i></i>Pending works · ${sugg.length}</small></div>
+        ${chat.length > 0 && html`<button type="button" className="fx-new" onClick=${() => { setChat([]); setQ(''); if (inp.current) inp.current.focus(); }} title="Start a new chat"><${Icon} name="edit" size=${16} />New chat</button>`}
         <button type="button" className="fx-x" onClick=${sh.close} aria-label="Minimize Flow AI" title="Minimize"><${Icon} name="shrink" size=${19} /></button></header>
       ${sh.mobile && html`<div className="fx-tabs"><button type="button" className=${cx(tab === 'chat' && 'on')} onClick=${() => setTab('chat')}>Chat</button><button type="button" className=${cx(tab === 'ok' && 'on')} onClick=${() => setTab('ok')}>Needs your OK${sugg.length ? ' · ' + sugg.length : ''}</button></div>`}
       <div className="fx-body">${(!sh.mobile || tab === 'chat') && chatPane}${(!sh.mobile || tab === 'ok') && okPane}</div></div></div>`;
