@@ -20,7 +20,7 @@ const ST=[
  ['Interview & observe','Owners, a chief dental surgeon, an administration officer and a doctor. Receptionists showed me their day.',P+'lg-day.webp'],
  ['Find patterns','I grouped every note from the visits. Paper, calls and WhatsApp still carried the real work.','@aff'],
  ['Sketch','Wireframes for my first version: KPI cards, doctor cards and today\'s schedule as a table.','@sk'],
- ['Design','Version 1 in blue with no AI, then a calmer green system with the queue at the centre.',P+'before-dash.webp'],
+ ['Design','Version 1 in blue with no AI, then a calmer green system with the queue at the centre.',P+'v1-dash.webp'],
  ['Test at the clinic','I took the receptionist screens back and had receptionists use them.',P+'dash.webp'],
  ['Iterate','From a crowded, menu-first screen to one calm screen built around who goes in next. Then I reworked the confusing stages and added Flow AI and mobile. More rounds to come.','@tr']];
 const NOTES=[['Work leaks out','#FFF1A8',['Register on paper first','Calls to confirm visits','Reports shared on WhatsApp']],['Effort decides adoption','#FFD9DF',['Skips features she doesn\'t know','Doctor ends up typing','Too many fields at a busy desk']],['Time is a guess','#D8F3C6',['Late arrivals push the day','Doctor overruns, nobody told','Search means scrolling']]];
