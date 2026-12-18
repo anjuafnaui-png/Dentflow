@@ -270,6 +270,52 @@
 .al-m .al-t{font-size:22px}
 .ob.m .ob-full>.df-logo{left:16px;top:20px}
 .ob.m .ob-big{inset:8px}.ob.m .ob-big-b{grid-template-columns:1fr;overflow:auto}
+
+/* phone polish: no sideways scroll, single-surface cards, solid action bar */
+.ob.m{overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain}
+.ob.m .ob-glow{display:none}
+.ob.m .ob-tb{height:60px;padding:0 20px}
+.ob.m .ob-stage{padding:4px 20px 28px}
+.ob.m h1{font-size:25px;letter-spacing:-.8px;line-height:1.2;margin-top:12px}
+.ob.m .ob-sub{font-size:14px;line-height:1.5;margin-top:6px}
+.ob.m .ob-badge{font-size:12px;height:28px}
+.ob.m .ob-card{padding:18px 16px;border-radius:22px;margin-top:18px;box-shadow:0 18px 40px -34px rgba(20,40,20,.55)}
+.ob.m .ob-g2{gap:14px}
+.ob.m .ob-inp{height:48px}.ob.m .ob-btn{height:48px}
+.ob.m .ob-photo{gap:12px;margin-bottom:16px}.ob.m .ob-pic{width:48px;height:48px}.ob.m .ob-photo small{display:none}
+.ob.m .ob-or{margin:12px 0}
+.ob.m .ob-fine{margin-top:12px;line-height:1.5}
+.ob.m .ob-foot{background:#EDF2EC;box-shadow:0 -1px 0 rgba(18,21,18,.06);margin:20px -20px -28px;padding:12px 20px calc(12px + env(safe-area-inset-bottom,0px))}
+.ob.m .ob-foot .ob-btn{height:48px}
+.ob.m .ob-opts{gap:8px}
+.ob.m .ob-opt{display:grid;grid-template-columns:36px 1fr;column-gap:12px;align-items:center;padding:12px 14px;border-radius:16px}
+.ob.m .ob-opt:hover{transform:none}
+.ob.m .ob-opt>.ob-row{grid-row:span 2;display:block}.ob.m .ob-opt>.ob-row .ob-tag{display:none}
+.ob.m .ob-opt b{margin-top:0;font-size:14px}.ob.m .ob-opt p{margin-top:2px}.ob.m .ob-opt em{display:none}
+.ob.m .ob-drop,.ob.m .ob-scan{margin-top:12px;padding:16px;border-radius:18px}
+.ob.m .ob-drop .ti,.ob.m .ob-scan .ti{display:none}
+.ob.m .ob-ring{zoom:.78}
+.ob.m .ob-imp-rows{display:none!important}
+.ob.m .ob-work{display:none}
+.ob.m .ob-docs{grid-template-columns:1fr 1fr!important;gap:8px!important}
+.ob.m .ob-doc{display:grid;grid-template-columns:36px 1fr;column-gap:10px;align-items:center;text-align:left;padding:10px 12px;border-radius:16px}
+.ob.m .ob-doc .avatar{grid-row:span 2;width:36px!important;height:36px!important;margin:0}
+.ob.m .ob-doc b{margin-top:0;font-size:13px;overflow:hidden;text-overflow:ellipsis}.ob.m .ob-doc small{margin-top:1px;font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ob.m .ob-doc:hover:not(:disabled){transform:none}
+.ob.m .ob-slots{gap:8px!important}.ob.m .ob-slot{height:42px;border-radius:12px;font-size:13.5px}
+.ob.m .ob-rv-card{padding:2px 16px!important}
+.ob.m .ob-rv{gap:12px;padding:14px 0;align-items:flex-start}
+.ob.m .ob-rv .ri{width:38px;height:38px;border-radius:12px}
+.ob.m .ob-edit{width:34px;padding:0;justify-content:center}.ob.m .ob-edit .lbl{display:none}
+.ob.m .ob-rv-head{flex-direction:column;align-items:flex-start;gap:6px}
+.ob.m .ob-rv-btns{flex-direction:column-reverse}
+.ob.m .ob-rv-btns .ob-btn{width:100%!important}
+.ob.m .ob-rv-btns .ob-btn{flex:none!important;height:50px}
+.ob.m .ob-stage .ob-anim{display:flex;flex-direction:column;min-height:calc(100dvh - 92px)}
+.ob.m .ob-anim>.ob-badge,.ob.m .ob-anim>.ob-backlink{align-self:flex-start}
+.ob.m .ob-anim>.ob-foot{margin-top:auto;top:auto}
+.ob.m .ob-anim>.ob-card+.ob-foot{margin-top:auto}
+.ob.m .ob-tb>.df-logo{margin-right:auto}.ob.m .ob-tb .ob-prog{margin-left:0!important}
 `;
   const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
 
@@ -631,7 +677,7 @@
           ${pwField('pw', 'Create password', 'At least 8 characters', show1, () => setShow1(!show1), v.pw && html`<span className=${v.pw.length >= 8 ? 'ok' : ''}>${v.pw.length >= 8 ? ic('check', 12) : `${v.pw.length}/8`}</span>`)}
           ${pwField('pw2', 'Confirm password', 'Type it again', show2, () => setShow2(!show2), v.pw2 && (v.pw2 === v.pw ? html`<span className="ok">${ic('check', 12)}Matches</span>` : html`<span className="bad">Doesn’t match</span>`))}
         </div>
-        ${locked}
+        ${mobile ? html`<div className="ob-lf" style=${{ marginTop: 14 }} aria-disabled="true" title="Set by your clinic manager"><span style=${{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' }}>${s.user.email} · ${s.user.role || 'Receptionist'}</span>${ic('lock', 14)}</div>` : locked}
         <button type="submit" className="ob-btn ob-blk" style=${{ marginTop: 22 }}>Create account<span className="arr">${ic('arrow', 14)}</span></button>
         <div className="ob-or">or</div>
         <button type="button" className="ob-btn ob-wht" onClick=${google} disabled=${busy}>${busy ? html`<span className="ob-spin"></span>Opening Google…` : html`${G(19)}Continue with Google`}</button>
@@ -685,12 +731,12 @@
         <div className="ob-card">
           <div className="ob-row ob-box" style=${{ padding: '10px 14px', borderRadius: 18 }}><span style=${{ width: 36, height: 42, borderRadius: 9, background: '#fff', border: '1px solid var(--ob-ln)', position: 'relative', overflow: 'hidden', flex: 'none' }}>${[9, 15, 21, 27, 33].map((y) => html`<i key=${y} style=${{ position: 'absolute', left: 7, right: 9, top: y, height: 2, borderRadius: 1, background: '#D5DED3' }}></i>`)}${!imp.done && html`<i style=${{ position: 'absolute', left: 0, right: 0, top: 4 + ((t * 34) % 34), height: 2, background: 'var(--ob-g)', boxShadow: '0 0 8px 2px rgba(45,159,84,.45)' }}></i>`}</span>
             <div style=${{ flex: 1, minWidth: 0 }}><b style=${{ fontSize: 14, display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>${imp.file}</b><div className="ob-sm">${imp.sample ? 'Sample file' : method.t}</div></div><span className="ob-tag t-g">${ic('upload', 11)}Uploaded</span></div>
-          <div className="ob-row" style=${{ gap: 32, marginTop: 20, flexWrap: mobile ? 'wrap' : 'nowrap' }}>
-            <div style=${{ position: 'relative', width: 132, height: 132, flex: 'none' }}><svg width="132" height="132" style=${{ transform: 'rotate(-90deg)' }}><defs><linearGradient id="obrg"><stop offset="0" stopColor="#8BD45E" /><stop offset="1" stopColor="#1F8E45" /></linearGradient></defs><circle cx="66" cy="66" r=${R} fill="none" stroke="#E6EEE4" strokeWidth="10" /><circle cx="66" cy="66" r=${R} fill="none" stroke="url(#obrg)" strokeWidth="10" strokeLinecap="round" strokeDasharray=${C} strokeDashoffset=${C * (1 - pct)} /></svg>
+          <div className="ob-row" style=${{ gap: mobile ? 16 : 32, marginTop: 20, flexWrap: 'nowrap' }}>
+            <div className="ob-ring" style=${{ position: 'relative', width: 132, height: 132, flex: 'none' }}><svg width="132" height="132" style=${{ transform: 'rotate(-90deg)' }}><defs><linearGradient id="obrg"><stop offset="0" stopColor="#8BD45E" /><stop offset="1" stopColor="#1F8E45" /></linearGradient></defs><circle cx="66" cy="66" r=${R} fill="none" stroke="#E6EEE4" strokeWidth="10" /><circle cx="66" cy="66" r=${R} fill="none" stroke="url(#obrg)" strokeWidth="10" strokeLinecap="round" strokeDasharray=${C} strokeDashoffset=${C * (1 - pct)} /></svg>
               <div style=${{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center', alignContent: 'center', textAlign: 'center' }}><div style=${{ fontSize: 32, fontWeight: 300, letterSpacing: -1.2, lineHeight: 1 }}>${n}</div><div className="ob-sm" style=${{ fontWeight: 600, marginTop: 4 }}>patients found</div></div></div>
-            <div style=${{ display: 'flex', flexDirection: 'column', gap: 12, flex: 1 }}>${stages.map(([lbl, a, b]) => { const d = t >= b, on = t >= a && !d; return html`<div key=${lbl} className="ob-row" style=${{ gap: 10, fontSize: 14, fontWeight: 600, color: d ? 'var(--ob-tx)' : on ? '#121512' : 'var(--ob-mu2)' }}>${d ? html`<span className="ob-chk">${ic('check', 11)}</span>` : on ? html`<span className="ob-spin"></span>` : html`<span className="ob-todo"></span>`}${lbl}${on && html`<span className="ob-sm" style=${{ marginLeft: 'auto' }}>working…</span>`}</div>`; })}</div>
+            <div style=${{ display: 'flex', flexDirection: 'column', gap: 12, flex: 1 }}>${stages.map(([lbl, a, b]) => { const d = t >= b, on = t >= a && !d; return html`<div key=${lbl} className="ob-row" style=${{ gap: 10, fontSize: 14, fontWeight: 600, color: d ? 'var(--ob-tx)' : on ? '#121512' : 'var(--ob-mu2)' }}>${d ? html`<span className="ob-chk">${ic('check', 11)}</span>` : on ? html`<span className="ob-spin"></span>` : html`<span className="ob-todo"></span>`}${lbl}${on && html`<span className="ob-sm ob-work" style=${{ marginLeft: 'auto' }}>working…</span>`}</div>`; })}</div>
           </div>
-          <div style=${{ marginTop: 18, display: 'flex', flexDirection: 'column', gap: 6 }}>${SAMPLE_ROWS.map(([nm, tr], i) => { const o = clamp(0.7 + i * 0.8, 1.1 + i * 0.8, t); return html`<div key=${nm} className="ob-prow" style=${{ opacity: o, transform: `translateY(${(1 - o) * 8}px)` }}><${Avatar} name=${nm} size=${28} /><b style=${{ fontSize: 13, flex: 1 }}>${nm}</b><span className="ob-tag t-g">${tr}</span></div>`; })}</div>
+          <div className="ob-imp-rows" style=${{ marginTop: 18, display: 'flex', flexDirection: 'column', gap: 6 }}>${SAMPLE_ROWS.map(([nm, tr], i) => { const o = clamp(0.7 + i * 0.8, 1.1 + i * 0.8, t); return html`<div key=${nm} className="ob-prow" style=${{ opacity: o, transform: `translateY(${(1 - o) * 8}px)` }}><${Avatar} name=${nm} size=${28} /><b style=${{ fontSize: 13, flex: 1 }}>${nm}</b><span className="ob-tag t-g">${tr}</span></div>`; })}</div>
           <div className="ob-row" style=${{ gap: 6, marginTop: 14, flexWrap: 'wrap', minHeight: 24, opacity: imp.done ? 1 : 0, transition: 'opacity .4s' }}><span className="ob-tag t-g"><i></i>${imp.n} patients ready</span><span className="ob-tag t-g"><i></i>3 families linked</span><span className="ob-tag t-a"><i></i>1 to check later</span></div>
         </div>
         ${foot(() => setScr('import'), 'Continue', imp.done, () => setScr('demo'))}`);
@@ -738,10 +784,10 @@
         ['cal', 'Practice booking', booked ? `Anjali Menon · ${doc.short} · ${tfull(demo.time)}` : 'Not done', html`<span className="ob-tag t-w">Practice only, not saved</span>`, () => setScr('demo')],
       ];
       body = page(640, html`
-        <div className="ob-row" style=${{ gap: 18 }}><div style=${{ position: 'relative' }}><${Avatar} name=${v.name || s.user.name} photo=${v.photo} size=${64} /><span style=${{ position: 'absolute', right: -4, bottom: -2, width: 24, height: 24, borderRadius: '50%', background: 'var(--ob-lime)', border: '3px solid #fff', display: 'grid', placeItems: 'center' }}>${ic('check', 11)}</span></div>
+        <div className="ob-row ob-rv-head" style=${{ gap: 18 }}><div style=${{ position: 'relative' }}><${Avatar} name=${v.name || s.user.name} photo=${v.photo} size=${mobile ? 52 : 64} /><span style=${{ position: 'absolute', right: -4, bottom: -2, width: 24, height: 24, borderRadius: '50%', background: 'var(--ob-lime)', border: '3px solid #fff', display: 'grid', placeItems: 'center' }}>${ic('check', 11)}</span></div>
           <div><h1 style=${{ marginTop: 0 }}>You’re all set${fn ? html`, <em>${fn}</em>` : ''}</h1><div className="ob-sub" style=${{ marginTop: 2 }}>Here’s what you set up. Change anything now or later.</div></div></div>
-        <div className="ob-card" style=${{ padding: '10px 30px' }}>${rows.map(([k, t, d, tg, go]) => html`<div key=${t} className="ob-rv"><span className="ri">${ic(k, 19)}</span><div style=${{ flex: 1, minWidth: 0 }}><div style=${{ fontSize: 15, fontWeight: 700 }}>${t}</div><div className="ob-sm" style=${{ fontSize: 12.5, marginTop: 2 }}>${d}</div><div className="ob-row" style=${{ gap: 6, marginTop: 8, flexWrap: 'wrap' }}>${tg}</div></div><button type="button" className="ob-edit" onClick=${go} aria-label=${'Edit ' + t}>${ic('edit', 13)}Edit</button></div>`)}</div>
-        <div className="ob-row" style=${{ marginTop: 20, gap: 12, flexWrap: mobile ? 'wrap' : 'nowrap' }}><button type="button" className="ob-btn ob-wht" style=${{ width: mobile ? '100%' : 'auto', padding: '0 24px' }} onClick=${() => setScr('demo')}>Go back and edit</button>
+        <div className="ob-card ob-rv-card" style=${{ padding: '10px 30px' }}>${rows.map(([k, t, d, tg, go]) => html`<div key=${t} className="ob-rv"><span className="ri">${ic(k, 19)}</span><div style=${{ flex: 1, minWidth: 0 }}><div style=${{ fontSize: 15, fontWeight: 700 }}>${t}</div><div className="ob-sm" style=${{ fontSize: 12.5, marginTop: 2 }}>${d}</div><div className="ob-row" style=${{ gap: 6, marginTop: 8, flexWrap: 'wrap' }}>${tg}</div></div><button type="button" className="ob-edit" onClick=${go} aria-label=${'Edit ' + t}>${ic('edit', 13)}<span className="lbl">Edit</span></button></div>`)}</div>
+        <div className="ob-row ob-rv-btns" style=${{ marginTop: 20, gap: 10, flexWrap: mobile ? 'wrap' : 'nowrap' }}><button type="button" className="ob-btn ob-wht" style=${{ width: mobile ? '100%' : 'auto', padding: '0 24px' }} onClick=${() => setScr('demo')}>Go back and edit</button>
           <button type="button" className="ob-btn ob-blk" style=${{ flex: 1, padding: '0 9px 0 24px', justifyContent: 'space-between' }} onClick=${() => onDone(fn)}>Open my dashboard<span className="arr">${ic('arrow', 14)}</span></button></div>`);
     }
 

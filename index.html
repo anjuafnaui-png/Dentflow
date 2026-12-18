@@ -1645,6 +1645,20 @@ table th, .tbl th, .page table th { font-size: 12px; } .acct-lock .lock-tag, .pa
 .ov2 .lv-emptyhd { gap: 8px; align-items: center; }
 .ov2 .lv-emptyhd small { color: var(--muted); font-size: 13px; }
 .ov2 .lv-only > .lv-then { width: 100%; }
+
+/* phone polish: scrollable filter rows, compact queue cards */
+.mob .seg-scroll { max-width: 100%; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; flex-wrap: nowrap; }
+.mob .seg-scroll::-webkit-scrollbar { display: none; }
+.mob .seg-scroll .seg-item { flex: none; }
+.mob .seg-fill .seg-item { padding-left: 6px; padding-right: 6px; white-space: nowrap; }
+.mob .qc { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "top top" "menu menu" "meter meter" "tags act"; column-gap: 8px; row-gap: 10px; padding: 14px; }
+.mob .qc > .qc-top { grid-area: top; } .mob .qc > .menu { grid-area: menu; }
+.mob .qc > .qc-tags { grid-area: tags; align-self: center; } .mob .qc > .qc-act { grid-area: act; align-self: center; }
+.mob .qc > .qc-meter, .mob .qc > .qc-line { grid-area: meter; }
+.mob .gap-card small { display: none; }
+.mob .mobile-page .page-head h1 { display: none; }
+.mob .mobile-page .page-head p { font-size: 14px; margin-top: 0; }
+.mob .tx-card { padding: 14px 16px; } .mob .tx-amt { font-size: 22px; margin: 6px 0; }
 </style>
 </head>
 <body>
