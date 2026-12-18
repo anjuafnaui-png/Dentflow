@@ -117,7 +117,8 @@ nav .in{display:flex;align-items:center;gap:20px;height:62px;padding-left:max(5v
 .dcol{display:flex;flex-direction:column;align-items:center;gap:16px}
 .vs{font-family:var(--serif);font-style:italic;font-size:42px;color:var(--lime)}
 .wa{width:min(320px,100%)}
-.wa .scr{height:600px;display:flex;flex-direction:column;background:#EFEAE2;color:#111B21;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif}
+.wa{border-radius:15% / 7%}.wa .scr{border-radius:12.4% / 5.8%}
+.wa .scr{height:auto;aspect-ratio:9/19.5;display:flex;flex-direction:column;background:#EFEAE2;color:#111B21;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif}
 .wa .sb{background:#F7F8FA;color:#111;flex:none}
 .wa .tp{flex:none;background:#F7F8FA;padding:4px 10px 8px 6px;display:flex;gap:8px;align-items:center;border-bottom:1px solid #E3E5E8}
 .wa .tp .bk{width:20px;height:20px;flex:none;stroke:#007AFF;fill:none;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
@@ -175,7 +176,7 @@ nav .in{display:flex;align-items:center;gap:20px;height:62px;padding-left:max(5v
 .dfapp .act{display:flex;gap:8px;margin-top:16px}
 .dfapp .act span{flex:1;text-align:center;font-size:13px;font-weight:700;padding:9px;border-radius:10px;border:1px solid #DCE5D9}
 .dfapp .act span:first-child{background:#23974A;color:#fff;border-color:#23974A}
-@media(max-width:900px){.demo{grid-template-columns:minmax(0,1fr)}.vs{text-align:center}.wa .scr{height:540px}}
+@media(max-width:900px){.demo{grid-template-columns:minmax(0,1fr)}.vs{text-align:center}.wa{width:min(300px,82vw)}}
 
 /* process */
 .steps{position:relative;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:10px;margin-top:clamp(36px,5vw,60px)}
@@ -498,7 +499,7 @@ html[data-theme=light] .goal .card:last-child{background-image:radial-gradient(2
  #story .w{grid-template-rows:1fr auto auto auto auto 1fr}
  #story .lab{grid-row:2}#story h2{grid-row:3}#story .lede{grid-row:4}#story .w>.note{grid-row:5;text-align:left!important}
  #story .demo{grid-column:2;grid-row:1/-1;margin-top:0;gap:18px}
- #story .wa .scr{height:clamp(440px,calc(100svh - 230px),600px)}
+ #story .wa{width:min(330px,calc((100svh - 62px - 150px)*.44))}
  .steps{margin-top:28px}.sdet{margin-top:22px}
  .sdet .vis{width:min(100%,calc((100svh - 560px)*1.6));justify-self:end}
  .res2,.bento,.ai,.mob,.vis,.hot{margin-top:28px}
