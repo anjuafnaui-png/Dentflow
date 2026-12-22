@@ -271,51 +271,83 @@
 .ob.m .ob-full>.df-logo{left:16px;top:20px}
 .ob.m .ob-big{inset:8px}.ob.m .ob-big-b{grid-template-columns:1fr;overflow:auto}
 
-/* phone polish: no sideways scroll, single-surface cards, solid action bar */
-.ob.m{overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain}
+/* ===== phone onboarding v2: light, spacious, one surface ===== */
+.ob.m{overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;background:radial-gradient(120% 300px at 80% 0%,#D9F2DF 0%,rgba(246,248,245,0) 70%) no-repeat,#F6F8F5;color:#111612}
 .ob.m .ob-glow{display:none}
-.ob.m .ob-tb{height:60px;padding:0 20px}
-.ob.m .ob-stage{padding:4px 20px 28px}
-.ob.m h1{font-size:25px;letter-spacing:-.8px;line-height:1.2;margin-top:12px}
-.ob.m .ob-sub{font-size:14px;line-height:1.5;margin-top:6px}
-.ob.m .ob-badge{font-size:12px;height:28px}
-.ob.m .ob-card{padding:18px 16px;border-radius:22px;margin-top:18px;box-shadow:0 18px 40px -34px rgba(20,40,20,.55)}
-.ob.m .ob-g2{gap:14px}
-.ob.m .ob-inp{height:48px}.ob.m .ob-btn{height:48px}
-.ob.m .ob-photo{gap:12px;margin-bottom:16px}.ob.m .ob-pic{width:48px;height:48px}.ob.m .ob-photo small{display:none}
-.ob.m .ob-or{margin:12px 0}
-.ob.m .ob-fine{margin-top:12px;line-height:1.5}
-.ob.m .ob-foot{background:#EDF2EC;box-shadow:0 -1px 0 rgba(18,21,18,.06);margin:20px -20px -28px;padding:12px 20px calc(12px + env(safe-area-inset-bottom,0px))}
-.ob.m .ob-foot .ob-btn{height:48px}
-.ob.m .ob-opts{gap:8px}
-.ob.m .ob-opt{display:grid;grid-template-columns:36px 1fr;column-gap:12px;align-items:center;padding:12px 14px;border-radius:16px}
-.ob.m .ob-opt:hover{transform:none}
-.ob.m .ob-opt>.ob-row{grid-row:span 2;display:block}.ob.m .ob-opt>.ob-row .ob-tag{display:none}
-.ob.m .ob-opt b{margin-top:0;font-size:14px}.ob.m .ob-opt p{margin-top:2px}.ob.m .ob-opt em{display:none}
-.ob.m .ob-drop,.ob.m .ob-scan{margin-top:12px;padding:16px;border-radius:18px}
-.ob.m .ob-drop .ti,.ob.m .ob-scan .ti{display:none}
-.ob.m .ob-ring{zoom:.78}
-.ob.m .ob-imp-rows{display:none!important}
-.ob.m .ob-work{display:none}
-.ob.m .ob-docs{grid-template-columns:1fr 1fr!important;gap:8px!important}
-.ob.m .ob-doc{display:grid;grid-template-columns:36px 1fr;column-gap:10px;align-items:center;text-align:left;padding:10px 12px;border-radius:16px}
-.ob.m .ob-doc .avatar{grid-row:span 2;width:36px!important;height:36px!important;margin:0}
-.ob.m .ob-doc b{margin-top:0;font-size:13px;overflow:hidden;text-overflow:ellipsis}.ob.m .ob-doc small{margin-top:1px;font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.ob.m .ob-doc:hover:not(:disabled){transform:none}
-.ob.m .ob-slots{gap:8px!important}.ob.m .ob-slot{height:42px;border-radius:12px;font-size:13.5px}
-.ob.m .ob-rv-card{padding:2px 16px!important}
-.ob.m .ob-rv{gap:12px;padding:14px 0;align-items:flex-start}
-.ob.m .ob-rv .ri{width:38px;height:38px;border-radius:12px}
-.ob.m .ob-edit{width:34px;padding:0;justify-content:center}.ob.m .ob-edit .lbl{display:none}
-.ob.m .ob-rv-head{flex-direction:column;align-items:flex-start;gap:6px}
-.ob.m .ob-rv-btns{flex-direction:column-reverse}
-.ob.m .ob-rv-btns .ob-btn{width:100%!important}
-.ob.m .ob-rv-btns .ob-btn{flex:none!important;height:50px}
-.ob.m .ob-stage .ob-anim{display:flex;flex-direction:column;min-height:calc(100dvh - 92px)}
+.ob.m .ob-tb{height:58px;padding:6px 24px 0;gap:10px}.ob.m .ob-tb>.df-logo{margin-right:auto}
+.ob.m .ob-mflo{margin-left:0;height:36px;padding:0 12px 0 5px;gap:7px;font-size:13px;box-shadow:0 0 0 1px #E6EBE5,0 1px 2px rgba(0,0,0,.06)}
+.ob-mprog{display:flex;align-items:center;gap:6px;padding:12px 24px 0}.ob-mprog span{flex:1;height:4px;border-radius:9px;background:#DDE5DC;transition:background .4s}.ob-mprog span.on{background:#1F9D4D}
+.ob-mprog em{font-style:normal;font-size:12px;font-weight:700;color:#6B756D;margin-left:6px;white-space:nowrap}
+.ob.m .ob-stage{padding:22px 24px 0}
+.ob.m .ob-stage .ob-anim{display:flex;flex-direction:column;min-height:calc(100dvh - 116px)}
 .ob.m .ob-anim>.ob-badge,.ob.m .ob-anim>.ob-backlink{align-self:flex-start}
-.ob.m .ob-anim>.ob-foot{margin-top:auto;top:auto}
-.ob.m .ob-anim>.ob-card+.ob-foot{margin-top:auto}
-.ob.m .ob-tb>.df-logo{margin-right:auto}.ob.m .ob-tb .ob-prog{margin-left:0!important}
+.ob.m h1{font-size:28px;font-weight:800;letter-spacing:-.025em;line-height:1.15;margin-top:14px}.ob.m .ob-anim>h1:first-child{margin-top:0}
+.ob.m .ob-sub{font-size:15px;line-height:1.5;color:#6B756D;margin-top:8px}
+.ob.m .ob-badge{height:32px;padding:0 12px 0 4px;font-size:13px;box-shadow:0 0 0 1px #E6EBE5;background:#fff}.ob.m .ob-badge .ob-ini{width:24px;height:24px;background:#1F5C4A}
+.ob.m .ob-card{background:transparent;padding:0;box-shadow:none;border-radius:0;margin-top:24px}
+.ob.m .ob-card.ob-keep,.ob.m .ob-box,.ob.m .ob-opt,.ob.m .ob-doc,.ob.m .ob-invite{background:#fff;border:0;border-radius:20px;box-shadow:0 0 0 1px #E6EBE5,0 8px 24px -18px rgba(20,40,25,.25)}
+.ob.m .ob-card.ob-keep{padding:18px;margin-top:22px}
+.ob.m .ob-lab{font-size:13px;color:#3B453D;margin-bottom:8px}
+.ob.m .ob-inp{height:50px;border-radius:14px;border:0;box-shadow:0 0 0 1px #DCE3DA;background:#fff}
+.ob.m .ob-inp:focus-within{box-shadow:0 0 0 2px #1F9D4D}
+.ob.m .ob-btn{height:54px;font-size:15.5px}
+.ob.m .ob-blk{background:#111612}.ob.m .ob-blk .arr{background:#7EE09F;color:#0B3B1C}
+.ob.m .ob-wht{background:#fff;border:0;box-shadow:0 0 0 1px #DCE3DA}
+.ob.m .ob-g2{grid-template-columns:1fr;gap:14px}
+/* join */
+.ob-mform{display:flex;flex-direction:column;gap:14px;margin-top:22px;flex:1}
+.ob.m .ob-gbtn{height:50px;font-size:15px;gap:10px}
+.ob.m .ob-or{margin:2px 0}
+.ob.m .ob-photo{margin:0;gap:12px}.ob.m .ob-pic{width:46px;height:46px}.ob.m .ob-photo small{display:none}.ob.m .ob-photo b{font-size:14px}
+.ob-invite{display:flex;align-items:center;gap:12px;padding:12px 16px}.ob-invite small{display:block;font-size:12.5px;color:#6B756D}.ob-invite b{display:block;font-size:14.5px;margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ob-invite .grow{min-width:0;flex:1}
+.ob.m .ob-fine{margin-top:0;line-height:1.5}
+.ob-mform>.ob-foot{margin-top:auto}
+/* footer: round back + dark primary, pinned to the bottom */
+.ob.m .ob-foot{position:sticky;bottom:0;z-index:6;display:flex;align-items:center;gap:12px;margin:20px -24px 0;padding:12px 24px calc(22px + env(safe-area-inset-bottom,0px));background:linear-gradient(rgba(246,248,245,0),#F6F8F5 28%);flex-wrap:nowrap}
+.ob.m .ob-anim>.ob-foot{margin-top:auto}
+.ob.m .ob-foot .ob-blk{flex:1;min-width:0;justify-content:space-between;padding:0 10px 0 24px;height:56px}
+.ob.m .ob-foot .ob-blk:disabled{padding:0 24px}
+.ob.m .ob-foot .ob-rback{flex:none;width:56px;height:56px;padding:0;justify-content:center}
+.ob-mskip{margin-top:auto;padding-top:16px;text-align:center}.ob-mskip+.ob-foot{margin-top:0!important}
+.ob.m .ob-mskip .ob-skip{font-size:14px;color:#6B756D}
+/* import */
+.ob.m .ob-opts{grid-template-columns:1fr;gap:12px}
+.ob.m .ob-opt{display:grid;grid-template-columns:44px 1fr;column-gap:14px;align-items:center;padding:16px}
+.ob.m .ob-opt:hover{transform:none}.ob.m .ob-opt.on{box-shadow:0 0 0 2px #1F9D4D,0 8px 24px -18px rgba(20,40,25,.25)}
+.ob.m .ob-opt>.ob-row{grid-row:span 2;display:block}.ob.m .ob-opt>.ob-row .ob-tag{display:none}
+.ob.m .ob-ico{width:44px;height:44px;border-radius:14px;background:#E8F5EC;color:#167A3B}.ob.m .ob-opt.on .ob-ico{background:#E8F5EC;color:#167A3B}
+.ob.m .ob-opt b{margin-top:0;font-size:15.5px}.ob.m .ob-opt p{margin-top:2px;font-size:13px}.ob.m .ob-opt em{display:none}
+.ob.m .ob-drop,.ob.m .ob-scan{margin-top:12px;padding:18px;border-radius:20px;flex-direction:column;align-items:stretch;gap:12px;text-align:center}
+.ob.m .ob-drop{border:1.5px dashed #B9D9C3;background:#F3FAF5}
+.ob.m .ob-drop .ti,.ob.m .ob-scan .ti{display:none}
+.ob.m .ob-drop>div,.ob.m .ob-scan>div{width:100%}
+.ob.m .ob-drop .ob-btn,.ob.m .ob-drop>button,.ob.m .ob-drop form button,.ob.m .ob-scan>button{width:100%;justify-content:center;height:46px}
+.ob.m .ob-card:not(.ob-keep)>.ob-row:last-child{justify-content:center;margin-top:16px!important}
+/* importing */
+.ob.m .ob-ring{zoom:.8}.ob.m .ob-imp-rows{display:none!important}.ob.m .ob-work{display:none}
+.ob.m .ob-keep .ob-box{box-shadow:none;background:#F4F7F3}
+/* booking */
+.ob.m .ob-box{padding:14px 16px!important}
+.ob.m .ob-docs{grid-template-columns:1fr 1fr!important;gap:10px!important}
+.ob.m .ob-doc{display:grid;grid-template-columns:36px 1fr;column-gap:10px;align-items:center;text-align:left;padding:12px}
+.ob.m .ob-doc .avatar{grid-row:span 2;width:36px!important;height:36px!important;margin:0}
+.ob.m .ob-doc b{margin-top:0;font-size:14px;overflow:hidden;text-overflow:ellipsis}.ob.m .ob-doc small{margin-top:1px;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ob.m .ob-doc:hover:not(:disabled){transform:none}.ob.m .ob-doc.on{box-shadow:0 0 0 2px #1F9D4D}
+.ob.m .ob-slots{gap:10px!important}.ob.m .ob-slot{height:46px;border-radius:14px;font-size:14.5px;border:0;box-shadow:0 0 0 1px #DCE3DA}
+.ob.m .ob-slot.on{background:#111612;box-shadow:none}.ob.m .ob-slot:disabled{background:#EFF2EE;box-shadow:none;color:#B5BCB5}
+/* review */
+.ob-okbig{width:44px;height:44px;border-radius:50%;background:#1F9D4D;color:#fff;display:grid;place-items:center}
+.ob.m .ob-rv-av{display:none}
+.ob.m .ob-rv-head{flex-direction:column;align-items:flex-start;gap:16px}.ob.m .ob-rv-head h1{margin-top:0}
+.ob.m .ob-rv-card{padding:4px 16px!important}
+.ob.m .ob-rv{gap:14px;padding:16px 0;align-items:flex-start}
+.ob.m .ob-rv .ri{width:44px;height:44px;border-radius:14px;background:#E8F5EC;color:#167A3B}
+.ob.m .ob-edit{background:none;height:auto;padding:2px 0;color:#167A3B;font-size:13.5px}.ob.m .ob-edit svg{display:none}
+.ob.m .ob-rv-btns{flex-direction:column;margin-top:auto!important;padding:20px 0 28px;gap:6px!important}
+.ob.m .ob-rv-btns .ob-btn{width:100%!important;flex:none!important;height:56px}
+.ob.m .ob-rv-btns .ob-wht{order:2;background:none;box-shadow:none;color:#6B756D;height:44px}
+/* setup */
+.ob.m .ob-full>.df-logo{left:24px;top:22px}
 `;
   const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
 
@@ -643,12 +675,12 @@
     const flow = html`<${FlowCard} msgs=${msgs} typing=${typing} chips=${chips} onAsk=${ask} askRef=${askRef} onExpand=${mobile ? null : () => setBig(true)} />`;
     const flowMsgs = msgs.filter((m) => !m.me); const unread = sheet ? 0 : Math.max(0, flowMsgs.length - seen.current);
     useEffect(() => { if (!mobile) return; if (sheet) { seen.current = flowMsgs.length; return; } }, [flowMsgs.length, sheet, mobile]);
-    const top = html`<div className="ob-tb">${mobile && html`<${D.Logo} size=${22} />`}${at < 3 && html`<div className="ob-prog" style=${mobile ? { marginLeft: 'auto' } : null}>${[0, 1, 2].map((i) => html`<i key=${i} className=${cx(i <= at && 'f')}></i>`)}</div><span className="t">Step ${at + 1} of 3</span>`}
+    const top = mobile ? html`<div className="ob-tb"><${D.Logo} size=${22} /><button type="button" className="ob-mflo" onClick=${() => { setSheet(true); setPeek(null); }} aria-label="Open Flow AI"><span className="ob-orb" style=${{ width: 26, height: 26 }}></span><b>Flow</b>${unread > 0 && html`<i>${unread}</i>`}</button></div>${at < 3 && html`<div className="ob-mprog">${[0, 1, 2].map((i) => html`<span key=${i} className=${cx(i <= at && 'on')}></span>`)}<em>Step ${at + 1} of 3</em></div>`}` : html`<div className="ob-tb">${mobile && html`<${D.Logo} size=${22} />`}${at < 3 && html`<div className="ob-prog" style=${mobile ? { marginLeft: 'auto' } : null}>${[0, 1, 2].map((i) => html`<i key=${i} className=${cx(i <= at && 'f')}></i>`)}</div><span className="t">Step ${at + 1} of 3</span>`}
       <button type="button" className="ob-pill" onClick=${help}>${ic('help', 16)}Need help?</button>
       ${mobile && html`<button type="button" className="ob-mflo" onClick=${() => { setSheet(true); setPeek(null); }} aria-label="Open Flow AI"><span className="ob-orb" style=${{ width: 30, height: 30 }}></span><b>Flow</b>${unread > 0 && html`<i>${unread}</i>`}</button>`}</div>`;
     const page = (w, body) => html`<div className="ob-main">${top}<div className="ob-stage"><${Fit} key=${scr} w=${w} on=${!mobile}>${body}</${Fit}></div></div>`;
     const err = (k) => tried && errs[k];
-    const foot = (onBack, cta, ok, onGo, onSkip) => html`<div className="ob-foot"><button type="button" className="ob-btn ob-wht" onClick=${onBack}>${ic('back', 15)}Back</button>
+    const foot = (onBack, cta, ok, onGo, onSkip) => mobile ? html`${onSkip && html`<div className="ob-mskip"><button type="button" className="ob-skip" onClick=${onSkip}>Skip for now</button></div>`}<div className="ob-foot"><button type="button" className="ob-btn ob-wht ob-rback" aria-label="Back" onClick=${onBack}>${ic('back', 20)}</button><button type="button" className="ob-btn ob-blk" disabled=${!ok} onClick=${onGo}>${cta}<span className="arr">${ic('arrow', 14)}</span></button></div>` : html`<div className="ob-foot"><button type="button" className="ob-btn ob-wht" onClick=${onBack}>${ic('back', 15)}Back</button>
       ${onSkip && html`<button type="button" className="ob-skip" onClick=${onSkip}>Skip for now</button>`}<div style=${{ flex: 1 }}></div>
       <button type="button" className="ob-btn ob-blk" disabled=${!ok} onClick=${onGo}>${cta}<span className="arr">${ic('arrow', 14)}</span></button></div>`;
     const phoneInput = (auto) => html`<div className=${cx('ob-inp', err('phone') && 'bad')}><span className="ob-cc">+91 ${ic('chevd', 13)}</span><input value=${spaced(pd)} onInput=${upd('phone')} placeholder="Enter your mobile number" inputMode="tel" autoComplete="tel-national" autoFocus=${auto} aria-label="Mobile number" /></div>${err('phone') && html`<span className="ob-err">${errs.phone}</span>`}`;
@@ -664,7 +696,23 @@
     const pwField = (k, label, ph, shown, toggle, extra) => html`<label><div className="ob-lab">${label}${extra}</div><div className=${cx('ob-inp', err(k) && 'bad')}><input type=${shown ? 'text' : 'password'} value=${v[k]} onInput=${upd(k)} placeholder=${ph} autoComplete="new-password" /><button type="button" className="eye" aria-label=${shown ? 'Hide password' : 'Show password'} aria-pressed=${shown} onClick=${toggle}>${ic(shown ? 'eyeoff' : 'eye', 17)}</button></div>${err(k) && html`<span className="ob-err">${errs[k]}</span>`}</label>`;
 
     let body;
-    if (scr === 'join') body = page(660, html`
+    if (scr === 'join' && mobile) body = page(660, html`
+      <span className="ob-badge"><span className="ob-ini">${INVITE.ini}</span>${INVITE.by} invited you</span>
+      <h1>Join <em>${short}</em>${clinic.slice(short.length)}</h1><div className="ob-sub">${INVITE.place} · Set up your login to start at the front desk.</div>
+      <form className="ob-mform" onSubmit=${create} noValidate>
+        <button type="button" className="ob-btn ob-wht ob-gbtn" onClick=${google} disabled=${busy}>${busy ? html`<span className="ob-spin"></span>Opening Google…` : html`${G(18)}Continue with Google`}</button>
+        <div className="ob-or">or set a password</div>
+        ${photoRow(false)}
+        <label><div className="ob-lab">Full name${nameOk(v.name) && html`<span className="ok">${ic('check', 12)}</span>`}</div><div className=${cx('ob-inp', err('name') && 'bad')}><input value=${v.name} onInput=${upd('name')} placeholder="Enter your full name" autoComplete="name" /></div>${err('name') && html`<span className="ob-err">${errs.name}</span>`}</label>
+        <label><div className="ob-lab">Mobile number${phoneOk(v.phone) && html`<span className="ok">${ic('check', 12)}</span>`}</div>${phoneInput(false)}</label>
+        ${pwField('pw', 'Create password', 'At least 8 characters', show1, () => setShow1(!show1), v.pw && html`<span className=${v.pw.length >= 8 ? 'ok' : ''}>${v.pw.length >= 8 ? ic('check', 12) : `${v.pw.length}/8`}</span>`)}
+        ${pwField('pw2', 'Confirm password', 'Type it again', show2, () => setShow2(!show2), v.pw2 && (v.pw2 === v.pw ? html`<span className="ok">${ic('check', 12)}Matches</span>` : html`<span className="bad">Doesn’t match</span>`))}
+        <div className="ob-invite" title="Set by your clinic manager"><div className="grow"><small>Email · from invite</small><b>${s.user.email}</b></div><span className="ob-tag t-w">${ic('lock', 11)}${s.user.role || 'Receptionist'}</span></div>
+        <div className="ob-fine ob-have">Already joined? <button type="button" className="ob-link" onClick=${onLogin || google} disabled=${busy}>Sign in</button></div>
+        <div className="ob-foot"><button type="submit" className="ob-btn ob-blk">Create account<span className="arr">${ic('arrow', 14)}</span></button></div>
+      </form>`);
+
+    else     if (scr === 'join') body = page(660, html`
       <span className="ob-badge"><span className="ob-ini">${INVITE.ini}</span><b>${INVITE.by}</b> · ${INVITE.byRole} invited you</span>
       <h1>Join <em>${short}</em>${clinic.slice(short.length)}</h1><div className="ob-sub">${INVITE.place} · Set up your login to start at the front desk.</div>
       <form className="ob-card" onSubmit=${create} noValidate>
@@ -728,7 +776,7 @@
       const R = 56, C = 2 * Math.PI * R;
       body = page(640, html`
         <h1 style=${{ marginTop: 0 }}>${imp.done ? html`Your patients are <em>in</em>` : html`Bringing in your <em>patients</em>`}</h1><div className="ob-sub">${imp.done ? 'Have a quick look, then try your first booking.' : 'Hang on a few seconds while Flow AI reads your file.'}</div>
-        <div className="ob-card">
+        <div className="ob-card ob-keep">
           <div className="ob-row ob-box" style=${{ padding: '10px 14px', borderRadius: 18 }}><span style=${{ width: 36, height: 42, borderRadius: 9, background: '#fff', border: '1px solid var(--ob-ln)', position: 'relative', overflow: 'hidden', flex: 'none' }}>${[9, 15, 21, 27, 33].map((y) => html`<i key=${y} style=${{ position: 'absolute', left: 7, right: 9, top: y, height: 2, borderRadius: 1, background: '#D5DED3' }}></i>`)}${!imp.done && html`<i style=${{ position: 'absolute', left: 0, right: 0, top: 4 + ((t * 34) % 34), height: 2, background: 'var(--ob-g)', boxShadow: '0 0 8px 2px rgba(45,159,84,.45)' }}></i>`}</span>
             <div style=${{ flex: 1, minWidth: 0 }}><b style=${{ fontSize: 14, display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>${imp.file}</b><div className="ob-sm">${imp.sample ? 'Sample file' : method.t}</div></div><span className="ob-tag t-g">${ic('upload', 11)}Uploaded</span></div>
           <div className="ob-row" style=${{ gap: mobile ? 16 : 32, marginTop: 20, flexWrap: 'nowrap' }}>
@@ -784,9 +832,9 @@
         ['cal', 'Practice booking', booked ? `Anjali Menon · ${doc.short} · ${tfull(demo.time)}` : 'Not done', html`<span className="ob-tag t-w">Practice only, not saved</span>`, () => setScr('demo')],
       ];
       body = page(640, html`
-        <div className="ob-row ob-rv-head" style=${{ gap: 18 }}><div style=${{ position: 'relative' }}><${Avatar} name=${v.name || s.user.name} photo=${v.photo} size=${mobile ? 52 : 64} /><span style=${{ position: 'absolute', right: -4, bottom: -2, width: 24, height: 24, borderRadius: '50%', background: 'var(--ob-lime)', border: '3px solid #fff', display: 'grid', placeItems: 'center' }}>${ic('check', 11)}</span></div>
+        <div className="ob-row ob-rv-head" style=${{ gap: 18 }}>${mobile && html`<span className="ob-okbig">${ic('check', 22)}</span>`}<div className="ob-rv-av" style=${{ position: 'relative' }}><${Avatar} name=${v.name || s.user.name} photo=${v.photo} size=${mobile ? 52 : 64} /><span style=${{ position: 'absolute', right: -4, bottom: -2, width: 24, height: 24, borderRadius: '50%', background: 'var(--ob-lime)', border: '3px solid #fff', display: 'grid', placeItems: 'center' }}>${ic('check', 11)}</span></div>
           <div><h1 style=${{ marginTop: 0 }}>You’re all set${fn ? html`, <em>${fn}</em>` : ''}</h1><div className="ob-sub" style=${{ marginTop: 2 }}>Here’s what you set up. Change anything now or later.</div></div></div>
-        <div className="ob-card ob-rv-card" style=${{ padding: '10px 30px' }}>${rows.map(([k, t, d, tg, go]) => html`<div key=${t} className="ob-rv"><span className="ri">${ic(k, 19)}</span><div style=${{ flex: 1, minWidth: 0 }}><div style=${{ fontSize: 15, fontWeight: 700 }}>${t}</div><div className="ob-sm" style=${{ fontSize: 12.5, marginTop: 2 }}>${d}</div><div className="ob-row" style=${{ gap: 6, marginTop: 8, flexWrap: 'wrap' }}>${tg}</div></div><button type="button" className="ob-edit" onClick=${go} aria-label=${'Edit ' + t}>${ic('edit', 13)}<span className="lbl">Edit</span></button></div>`)}</div>
+        <div className="ob-card ob-keep ob-rv-card" style=${{ padding: '10px 30px' }}>${rows.map(([k, t, d, tg, go]) => html`<div key=${t} className="ob-rv"><span className="ri">${ic(k, 19)}</span><div style=${{ flex: 1, minWidth: 0 }}><div style=${{ fontSize: 15, fontWeight: 700 }}>${t}</div><div className="ob-sm" style=${{ fontSize: 12.5, marginTop: 2 }}>${d}</div><div className="ob-row" style=${{ gap: 6, marginTop: 8, flexWrap: 'wrap' }}>${tg}</div></div><button type="button" className="ob-edit" onClick=${go} aria-label=${'Edit ' + t}>${ic('edit', 13)}<span className="lbl">Edit</span></button></div>`)}</div>
         <div className="ob-row ob-rv-btns" style=${{ marginTop: 20, gap: 10, flexWrap: mobile ? 'wrap' : 'nowrap' }}><button type="button" className="ob-btn ob-wht" style=${{ width: mobile ? '100%' : 'auto', padding: '0 24px' }} onClick=${() => setScr('demo')}>Go back and edit</button>
           <button type="button" className="ob-btn ob-blk" style=${{ flex: 1, padding: '0 9px 0 24px', justifyContent: 'space-between' }} onClick=${() => onDone(fn)}>Open my dashboard<span className="arr">${ic('arrow', 14)}</span></button></div>`);
     }
