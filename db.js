@@ -115,6 +115,12 @@
   const importLink = (url) => createImport({ method: 'link', source: url }).then(() => ({ n: 0, dup: 0, check: 0, queued: true }));
   const requestTeam = () => createImport({ method: 'team', source: 'Migration team request' });
 
+  /* ---------- patient files (X-rays, photos, reports): private bucket, one folder per clinic ---------- */
+  const uploadPatientFile = async (patientId, file) => { const p = await loadProfile(); if (!p || !p.clinic) throw new Error('Your account isn’t linked to a clinic yet.');
+    const path = `${p.clinic.id}/${patientId}/${Date.now()}-${file.name.replace(/[^\w.\-]+/g, '_')}`;
+    must(await sb.storage.from('patient-files').upload(path, file, { contentType: file.type || 'application/octet-stream' })); return path; };
+  const patientFileUrl = async (path) => must(await sb.storage.from('patient-files').createSignedUrl(path, 600)).signedUrl;
+
   /* ---------- practice booking (onboarding step 3) ---------- */
   const saveDemo = async ({ patient, doctor, minutes }) => { const id = await uid(); must(await sb.from('demo_bookings').insert({ user_id: id, patient_name: patient, doctor_name: doctor, slot_minutes: minutes })); };
 
@@ -165,5 +171,5 @@
     },
   };
 
-  window.DFDB = { enabled, client: sb, friendly, auth, loadProfile, saveProfile, uploadAvatar, setStep, finishOnboarding, parseCSV, toPatients, importFile, importLink, requestTeam, saveDemo, deleteAccount, clinicData };
+  window.DFDB = { enabled, client: sb, friendly, auth, loadProfile, saveProfile, uploadAvatar, setStep, finishOnboarding, parseCSV, toPatients, importFile, importLink, requestTeam, saveDemo, uploadPatientFile, patientFileUrl, deleteAccount, clinicData };
 })();

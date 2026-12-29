@@ -723,6 +723,12 @@
       const n = sample ? 248 : m === 'scan' ? 61 : m === 'link' ? 132 : 248;
       setImp((x) => ({ ...x, method: m, file, n, done: false, skipped: false, queued: false, sample }));
       setScr('importing');
+      /* a real CSV goes straight into the clinic's patient list (duplicates by phone are skipped) */
+      const fo = fileObj.current;
+      if (!sample && m !== 'link' && fo && /\.csv$/i.test(fo.name) && window.DFDB && window.DFDB.toPatients) fo.text().then((t) => { const { rows } = window.DFDB.toPatients(t); if (!rows.length || !alive.current) return;
+        set((x) => { const n = JSON.parse(JSON.stringify(x)); const known = new Set(n.patients.map((p) => String(p.phone || '').replace(/\D/g, '').slice(-10)).filter(Boolean)); let k = 0;
+          rows.forEach((r) => { if (r.phone && known.has(r.phone)) return; known.add(r.phone); window.DFL.ops.createPatient(n, { name: r.name, phone: r.phone || '', age: r.age || '', gender: r.gender || '', source: 'Import' }); k++; });
+          setImp((y) => ({ ...y, n: k })); return n; }); }).catch(() => {});
       if (DB && !sample) {
         const job = m === 'link' ? DB.importLink(file) : DB.importFile(m, fileObj.current);
         job.then((r) => alive.current && setImp((x) => ({ ...x, n: r && r.n ? r.n : x.n, queued: !!(r && r.queued) }))).catch(() => {});

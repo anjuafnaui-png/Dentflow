@@ -397,15 +397,15 @@
   /* ================= Patients ================= */
   const FChips = ({ items, value, onChange }) => html`<div className="fchips" role="tablist">${items.map(([k, l, c]) => html`<button type="button" role="tab" key=${k} aria-selected=${value === k} className=${cx(value === k && 'on')} onClick=${() => onChange(k)}>${l}${c != null && html`<b>${c}</b>`}</button>`)}</div>`;
   function Patients({ id, mobile }) {
-    const { s } = useStore(); const sh = useShell(); const [q, setQ] = useState(''); const [f, setF] = useState('All');
+    const { s } = useStore(); const sh = useShell(); const [q, setQ] = useState(''); const [f, setF] = useState('All'); const [imp, setImp] = useState(false);
     if (id) return html`<${Profile} id=${id} mobile=${mobile} />`;
     let list = q ? F.searchPatients(s, q) : s.patients;
     if (f === 'Ongoing treatment') list = list.filter((p) => p.plan); if (f === 'Balance due') list = list.filter((p) => p.balance > 0); if (f === 'New') list = list.filter((p) => p.isNew || !p.timeline.length);
     const isToday = (p) => s.appts.some((a) => a.patientId === p.id && a.day === 0 && !['cancelled', 'moved'].includes(a.status)); if (f === 'Today') list = list.filter(isToday);
     const cnt = { ong: s.patients.filter((p) => p.plan).length, bal: s.patients.filter((p) => p.balance > 0), nw: s.patients.filter((p) => p.isNew || !p.timeline.length).length, td: s.patients.filter(isToday).length };
     const next = (p) => s.appts.filter((a) => a.patientId === p.id && ['confirmed', 'unconfirmed'].includes(a.status) && (a.day > 0 || a.time >= s.now)).sort((a, b) => a.day - b.day || a.time - b.time)[0];
-    return html`<div className="page">
-      ${!mobile && html`<${PageHead} title="Patients" sub=${`${s.patients.length} patients · search by name, phone or ID`}><${Btn} icon="upload" onClick=${() => sh.toast('Import works from CSV, Excel or scanned paper registers in the full product')}>Import records</${Btn}><${Btn} v="primary" icon="userplus" onClick=${() => sh.open('register')}>New registration</${Btn}><//>`}
+    return html`<div className="page">${imp && html`<${ImportPatients} onClose=${() => setImp(false)} />`}
+      ${!mobile && html`<${PageHead} title="Patients" sub=${`${s.patients.length} patients · search by name, phone or ID`}><${Btn} icon="upload" onClick=${() => setImp(true)}>Import records</${Btn}><${Btn} v="primary" icon="userplus" onClick=${() => sh.open('register')}>New registration</${Btn}><//>`}
       ${mobile ? html`<div className="row wrap gap-sm"><div className="search-big grow"><${Icon} name="search" size=${18} /><input id="pt-q" value=${q} onInput=${(e) => setQ(e.target.value)} placeholder="Search name, phone or patient ID" /></div><${Seg} size="sm" items=${['All', 'Ongoing treatment', 'Balance due', 'New']} value=${f} onChange=${setF} /></div>`
       : html`<div className="pt-bar"><div className="search-big grow"><${Icon} name="search" size=${18} /><input id="pt-q" value=${q} onInput=${(e) => setQ(e.target.value)} placeholder="Search by name, phone number or patient ID" /></div><${FChips} items=${[['All', 'All', s.patients.length], ['Ongoing treatment', 'Ongoing treatment', cnt.ong], ['Balance due', 'Balance due', cnt.bal.length], ['Today', 'Booked today', cnt.td], ['New', 'New', cnt.nw]]} value=${f} onChange=${setF} /></div>
       <div className="pt-stats">${[['pulse', 'Ongoing treatment', cnt.ong, 'Ongoing treatment', ''], ['calendar', 'Booked today', cnt.td, 'Today', 'b'], ['rupee', 'Balance due', money(cnt.bal.reduce((a, p) => a + p.balance, 0)), 'Balance due', 'r'], ['userplus', 'New patients', cnt.nw, 'New', 'a']].map(([ic, l, v, k, t]) => html`<button type="button" key=${l} className=${cx('pt-stat', f === k && 'on')} onClick=${() => setF(f === k ? 'All' : k)}><span className=${'pt-si pt-si-' + (t || 'g')}><${Icon} name=${ic} size=${17} /></span><span className="grow left"><small>${l}</small><b>${v}</b></span><${Icon} name="chevronright" size=${16} className="muted" /></button>`)}</div>`}
@@ -419,6 +419,50 @@
         </tbody></table></div></section>`}</div>`;
   }
 
+  /* ---------- import patients from the Patients page: CSV goes straight in; Excel, scans and links go to the DentFlow team ---------- */
+  const DBon = () => (window.DFDB && window.DFDB.enabled ? window.DFDB.auth.session().then((x) => (x ? window.DFDB : null)).catch(() => null) : Promise.resolve(null));
+  function ImportPatients({ onClose }) {
+    const { s, commit } = useStore(); const sh = useShell(); const ref = useRef();
+    const [file, setFile] = useState(null); const [res, setRes] = useState(null); const [err, setErr] = useState(''); const [busy, setBusy] = useState(false); const [link, setLink] = useState('');
+    const known = new Set(s.patients.map((p) => String(p.phone || '').replace(/\D/g, '').slice(-10)).filter(Boolean));
+    const pick = async (f) => { setErr(''); setRes(null); setFile(f); if (!f) return;
+      if (/\.csv$/i.test(f.name)) { try { const { rows, matched } = window.DFDB.toPatients(await f.text()); if (!rows.length) return setErr('No patients found in this file.');
+          const fresh = rows.filter((r) => !r.phone || !known.has(r.phone)); setRes({ rows: fresh, dup: rows.length - fresh.length, bad: fresh.filter((r) => !/^[6-9]\d{9}$/.test(r.phone || '')).length, matched }); } catch (e) { setErr(e.message || 'Couldn’t read this file.'); } }
+      else setRes({ queued: true }); };
+    const addCsv = () => { const rows = res.rows; commit((n) => { rows.forEach((r) => L.ops.createPatient(n, { name: r.name, phone: r.phone || '', age: r.age || '', gender: r.gender || '', source: 'Import' })); }, `${rows.length} patient${rows.length === 1 ? '' : 's'} added from ${file.name}`);
+      DBon().then((DB) => DB && DB.importFile('app', file).catch(() => {})); onClose(); };
+    const sendTeam = (what) => { setBusy(true); DBon().then((DB) => { if (!DB) { setBusy(false); return setErr('Sign in with your clinic account to send files to our team.'); }
+      return (what === 'link' ? DB.importLink(link.trim()) : what === 'team' ? DB.requestTeam() : DB.importFile(/\.(xlsx?|csv)$/i.test(file.name) ? 'app' : 'scan', file)).then(() => { sh.toast('Sent to the DentFlow team · we’ll add them within 1 working day'); onClose(); }); })
+      .catch((e) => { setBusy(false); setErr((window.DFDB.friendly && window.DFDB.friendly(e)) || 'Couldn’t send it. Try again.'); }); };
+    return html`<div className="cf-back" onMouseDown=${(e) => e.target === e.currentTarget && onClose()}><div className="cf" role="dialog" aria-modal="true" aria-label="Import patients">
+      <div className="row gap-sm cf-h"><span className="cf-ic"><${Icon} name="upload" size=${21} /></span><h2 className="grow">Import patients</h2><button type="button" className="cf-x" aria-label="Close" onClick=${onClose}><${Icon} name="x" size=${18} /></button></div>
+      <p className="muted small" style=${{ margin: '10px 0 14px' }}>A CSV file is added right away. Excel files, scanned registers and Google Sheets go to our team, who add them within 1 working day.</p>
+      <input ref=${ref} type="file" hidden accept=".csv,.xlsx,.xls,.pdf,image/*" onChange=${(e) => { pick(e.target.files[0]); e.target.value = ''; }} />
+      <button type="button" className="imp-drop" onClick=${() => ref.current.click()}><${Icon} name="upload" size=${20} /><span className="grow left"><b>${file ? file.name : 'Choose a file'}</b><small>CSV, Excel, PDF or photos of your register</small></span><span className="imp-btn">${file ? 'Change' : 'Browse'}</span></button>
+      ${res && !res.queued && html`<div className="imp-res"><div><b>${res.rows.length}</b><small>new patients</small></div><div><b>${res.dup}</b><small>already here</small></div><div><b>${res.bad}</b><small>phone to check</small></div></div><small className="muted">Columns found: ${res.matched.join(', ')}</small>`}
+      ${res && res.queued && html`<div className="note"><${Icon} name="sparkles" size=${18} /><div className="grow"><b>Our team will add these</b><small>We read Excel, PDFs and photos for you, then check duplicates by phone.</small></div></div>`}
+      ${!file && html`<div className="row gap-sm" style=${{ marginTop: 14 }}><div className="search-big grow"><${Icon} name="send" size=${16} /><input id="imp-link" value=${link} onInput=${(e) => setLink(e.target.value)} placeholder="Or paste a Google Sheets link" /></div><${Btn} disabled=${!/^https?:\/\/(docs|drive)\.google\.com\//.test(link.trim()) || busy} onClick=${() => sendTeam('link')}>Send</${Btn}></div>`}
+      ${err && html`<p className="err small" style=${{ marginTop: 10 }}>${err}</p>`}
+      <div className="cf-foot"><button type="button" className="cf-link" onClick=${() => sendTeam('team')} disabled=${busy}>Let our team move it for free</button><span className="grow"></span>
+        ${res && !res.queued ? html`<${Btn} v="primary" icon="check" disabled=${!res.rows.length} onClick=${addCsv}>Add ${res.rows.length} patient${res.rows.length === 1 ? '' : 's'}</${Btn}>` : html`<${Btn} v="primary" disabled=${!res || busy} onClick=${() => sendTeam('file')}>${busy ? 'Sending…' : 'Send to our team'}</${Btn}>`}</div></div></div>`;
+  }
+  /* ---------- patient files: stored in the clinic's private folder when signed in, in this browser otherwise ---------- */
+  function UploadBtn({ p }) {
+    const { s, commit } = useStore(); const sh = useShell(); const ref = useRef(); const [busy, setBusy] = useState(false);
+    const add = (f) => { if (!f) return; if (f.size > 20e6) return sh.toast('Pick a file under 20 MB');
+      const rec = (extra) => commit((n) => { const x = n.patients.find((y) => y.id === p.id); x.files = [{ id: 'F' + Date.now(), name: f.name, type: f.type, size: f.size, day: 0, time: n.now, by: (s.user.name || 'Reception').split(' ')[0], ...extra }, ...(x.files || [])]; }, `${f.name} added to ${p.name.split(' ')[0]}’s files`);
+      setBusy(true); DBon().then((DB) => { if (DB) return DB.uploadPatientFile(p.id, f).then((path) => rec({ path }));
+        if (f.size > 1.5e6) { sh.toast('Sign in with your clinic account to upload files over 1.5 MB'); return; }
+        return new Promise((ok) => { const r = new FileReader(); r.onload = () => { rec({ url: r.result }); ok(); }; r.readAsDataURL(f); }); })
+        .catch((e) => sh.toast((window.DFDB && window.DFDB.friendly && window.DFDB.friendly(e)) || 'Upload failed. Try again.')).then(() => setBusy(false)); };
+    return html`<input ref=${ref} type="file" hidden accept="image/*,.pdf,.stl,.dcm" onChange=${(e) => { add(e.target.files[0]); e.target.value = ''; }} /><${Btn} size="sm" v="ghost" icon="upload" disabled=${busy} onClick=${() => ref.current.click()}>${busy ? 'Uploading…' : 'Upload'}</${Btn}>`;
+  }
+  function PFiles({ p }) {
+    const sh = useShell(); const files = p.files || []; if (!files.length) return null;
+    const open = (f) => { if (f.url) { const w = window.open(); if (w) w.document.write(`<title>${f.name}</title><iframe src="${f.url}" style="border:0;position:fixed;inset:0;width:100%;height:100%"></iframe>`); return; }
+      if (f.path && window.DFDB && window.DFDB.enabled) window.DFDB.patientFileUrl(f.path).then((u) => window.open(u, '_blank', 'noopener')).catch(() => sh.toast('Sign in to open this file')); };
+    return html`<div className="pfiles">${files.map((f) => html`<button type="button" key=${f.id} className="pfile" onClick=${() => open(f)}><span className="pfile-ic"><${Icon} name=${/^image\//.test(f.type) ? 'image' : 'receipt'} size=${17} /></span><span className="grow left"><b>${f.name}</b><small>${f.by ? f.by + ' · ' : ''}${f.day === 0 ? 'Today' : ''} ${fmt(f.time)} · ${Math.max(1, Math.round(f.size / 1024))} KB</small></span><${Icon} name="chevronright" size=${16} /></button>`)}</div>`;
+  }
   function Profile({ id, mobile }) {
     const { s, commit } = useStore(); const sh = useShell(); const p = pat(s, id); const [tab, setTab] = useState('Overview'); const [note, setNote] = useState('');
     const up = s.appts.filter((a) => a.patientId === id && ['confirmed', 'unconfirmed'].includes(a.status) && (a.day > 0 || a.time >= s.now)).sort((a, b) => a.day - b.day || a.time - b.time)[0];
@@ -444,8 +488,8 @@
         <div className="stack">
           <section className="card"><header className="card-head"><h3>Treatment notes</h3><div className="grow"></div><${Btn} size="sm" v="ghost" onClick=${() => setTab('Treatment notes')}>See all ${dd.recs.length}</${Btn}></header>
             <${C.Records} dd=${dd} s=${s} limit=${3} onTooth=${(n) => { setTooth(n); setTab('Dental chart'); }} /></section>
-          <section className="card"><header className="card-head"><h3>X-rays & images</h3><div className="grow"></div><${Btn} size="sm" v="ghost" icon="upload" onClick=${() => sh.toast('Uploads are view-only for receptionists in this demo')}>Upload</${Btn}></header>
-            <${C.Images} dd=${dd} p=${p} s=${s} compact /></section>
+          <section className="card"><header className="card-head"><h3>X-rays & images</h3><div className="grow"></div><${UploadBtn} p=${p} /></header>
+            <${PFiles} p=${p} /><${C.Images} dd=${dd} p=${p} s=${s} compact /></section>
           <section className="card"><header className="card-head"><h3>Basic details</h3><div className="grow"></div><${Btn} size="sm" v="ghost" icon="edit" onClick=${() => sh.open('editPatient', { patientId: id })}>Edit</${Btn}></header>
             <div className="kv"><span>Allergies</span><b>${p.allergies}</b></div><div className="kv"><span>Emergency contact</span><b>${p.family || '—'}</b></div><div className="kv"><span>Found us via</span><b>${p.source || 'Referral'}</b></div></section></div></div>`}
       ${tab === 'Dental chart' && html`<div className="pf-chart">
@@ -458,7 +502,7 @@
           <${C.Records} dd=${dd} s=${s} onTooth=${(n) => { setTooth(n); setTab('Dental chart'); }} /></section>
         <div className="stack"><${ClinicalCard} p=${p} s=${s} req=${req} reqStatus=${reqStatus} note=${note} setNote=${setNote} />
           ${p.plan && html`<section className="card"><header className="card-head"><h3>${p.plan.name} plan</h3><div className="grow"></div><${Chip} tone="info">Step ${p.plan.step} of ${p.plan.of}<//></header><div className="pf-steps">${Array.from({ length: p.plan.of }, (_, i) => html`<i key=${i} className=${cx(i < p.plan.step - 1 && 'done', i === p.plan.step - 1 && 'now')}></i>`)}</div><small className="muted">${p.plan.of - p.plan.step} visit${p.plan.of - p.plan.step === 1 ? '' : 's'} left</small></section>`}</div></div>`}
-      ${tab === 'X-rays & images' && html`<section className="card"><header className="card-head"><h3>X-rays & images</h3><div className="grow"></div><${Btn} size="sm" v="ghost" icon="upload" onClick=${() => sh.toast('Uploads are view-only for receptionists in this demo')}>Upload</${Btn}></header><${C.Images} dd=${dd} p=${p} s=${s} /></section>`}
+      ${tab === 'X-rays & images' && html`<section className="card"><header className="card-head"><h3>X-rays & images</h3><div className="grow"></div><${UploadBtn} p=${p} /></header><${PFiles} p=${p} /><${C.Images} dd=${dd} p=${p} s=${s} /></section>`}
       ${tab === 'Visit timeline' && html`<${Timeline} p=${p} s=${s} />`}
       ${tab === 'Billing' && html`<section className="card card-flush"><div className="table-wrap"><table className="table"><thead><tr><th>Receipt</th><th>Type</th><th>Method</th><th>Time</th><th className="right">Amount</th></tr></thead><tbody>${pays.length ? pays.map((x) => html`<tr key=${x.id}><td>${x.id}</td><td>${x.type}</td><td>${x.method}</td><td>${fmt(x.time)}</td><td className="right num">${money(x.amount)}</td></tr>`) : html`<tr><td colSpan="5" className="muted">No payments today. Earlier payments are in the visit timeline.</td></tr>`}</tbody></table></div></section>`}
     </div>`;
